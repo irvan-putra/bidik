@@ -53,14 +53,13 @@ class MainActivityRenderTest {
         assertTrue("the page-capture Run button must be gone", !findButton(root, "Run capture"))
         assertTrue("the old Menu button must be gone", !findButton(root, "Menu"))
 
-        // Options: every choice visible at once. Value rows show every
-        // segment; on/off options carry full-width labels that cannot
+        // Options: sliders show the chosen value in their label;
+        // on/off options carry full-width labels that cannot
         // truncate ("Motion" must never render as "Motio").
-        assertTrue("Start delay label missing", findText(root, "Start delay"))
-        assertTrue("Auto-stop label missing", findText(root, "Auto-stop"))
-        for (segment in listOf("off", "3s", "5s", "10s", "15s", "30s", "1m", "2m", "5m")) {
-            assertTrue("segment $segment missing", findButton(root, segment))
-        }
+        assertTrue("Start delay label missing", findText(root, "Start delay: off"))
+        assertTrue("Auto-stop label missing", findText(root, "Auto-stop: off"))
+        assertTrue("Start delay slider missing", findSeekBar(root))
+        assertTrue("no leftover segment buttons", !findButton(root, "3s") && !findButton(root, "3S"))
         assertTrue(findText(root, "Hide system bars"))
         assertTrue(findText(root, "Microphone"))
         assertTrue(findText(root, "Motion log (CSV sidecar)"))
@@ -137,6 +136,16 @@ class MainActivityRenderTest {
             if (v is android.view.ViewGroup) {
                 for (i in 0 until v.childCount) {
                     if (findText(v.getChildAt(i), label)) return true
+                }
+            }
+            return false
+        }
+
+        fun findSeekBar(v: View): Boolean {
+            if (v is android.widget.SeekBar) return true
+            if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    if (findSeekBar(v.getChildAt(i))) return true
                 }
             }
             return false
