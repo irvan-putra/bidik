@@ -16,7 +16,8 @@ input[type=number]{font:inherit;width:6.5em;padding:6px;border-radius:8px;border
 <p>Pick a screen recording from your device. This page finds a stretch that plays as a seamless loop and exports it as a looping GIF.</p>
 <p class="mut">The video stays on your device: nothing is uploaded.</p>
 <p class="mut">This page is a separate JavaScript version of the Bidik Android app's loop search and GIF writer.</p>
-<div class="card"><label class="btn">Choose a video<input id="f" type="file" accept="video/*"></label><span id="fn" class="mut"></span>
+<div class="card"><label class="btn">Choose a video<input id="f" type="file" accept="video/*"></label><button id="rec" hidden>Record screen</button><span id="fn" class="mut"></span>
+<p class="mut" id="phonenote" hidden>Recording in the browser works on desktop only. On a phone, record with the <a href="https://github.com/irvan-putra/bidik/releases">Bidik app</a>, then come back and choose the video here.</p>
 <video id="v" controls playsinline muted preload="auto" style="margin-top:8px" hidden></video>
 <button id="an" disabled>Find loops</button> <button id="stop1" class="alt" hidden>Stop</button> <span id="ast" class="mut"></span></div>
 <div class="card" id="res" hidden><h2>Loop</h2><div id="cands"></div><p id="note" class="mut"></p>
