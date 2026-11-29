@@ -149,4 +149,15 @@ object RecordingStore {
             .put("bytes", bytes)
             .toString()
     }
+
+    /**
+     * One-line inventory of the recordings dir for the diagnostics
+     * log: app-generated file names with byte sizes. Logged around
+     * every save and delete so a vanishing file shows up in the log.
+     */
+    fun inventory(context: Context): String {
+        val files = listSharable(context)
+        if (files.isEmpty()) return "empty"
+        return files.joinToString(" ") { "${it.name}:${it.length()}" }
+    }
 }

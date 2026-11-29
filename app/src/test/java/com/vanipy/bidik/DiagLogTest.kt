@@ -36,7 +36,7 @@ class DiagLogTest {
         log.parentFile?.deleteRecursively()
         val url = "https://example.com/private/path?token=secret-value"
         val pageId = "private-page-identifier"
-        val error = WebViewCaptureEngine.CaptureException("page load failed or timed out: $url $pageId")
+        val error = RuntimeException("page load failed or timed out: $url $pageId")
         val detail = "page_index=1 category=${DiagLog.errorCategory(error)}"
         DiagLog.log(c, "capture", "failed", ms = 321, detail = detail)
         val text = DiagLog.fullText(c)
@@ -52,7 +52,7 @@ class DiagLogTest {
         val c = app()
         val log = File(c.filesDir, "logs/events.log")
         log.parentFile?.deleteRecursively()
-        val error = WebViewCaptureEngine.CaptureException("host does not resolve: internal.example.test")
+        val error = RuntimeException("host does not resolve: internal.example.test")
         DiagLog.log(c, "capture", "failed", detail = "category=${DiagLog.errorCategory(error)}")
         val text = DiagLog.fullText(c)
         assertTrue(text.contains("dns_resolution_failed"))

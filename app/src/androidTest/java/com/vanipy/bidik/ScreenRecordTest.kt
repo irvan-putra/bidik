@@ -356,7 +356,7 @@ class ScreenRecordTest {
         val recording = waitForRecording(30_000, before)
         assertNotNull(recording)
 
-        val result = LoopAnalyzer.analyze(recording!!)
+        val result = LoopAnalyzer.analyze(recording!!).result
         // Evidence first: whatever the assertions decide, the analyzed
         // clip and the search's own numbers land in the artifact.
         recording.copyTo(java.io.File(evidenceDir(), "loop-source-" + recording.name), overwrite = true)
@@ -540,7 +540,7 @@ class ScreenRecordTest {
         val recording = waitForRecording(30_000, before)
         assertNotNull(recording)
 
-        val result = LoopAnalyzer.analyze(recording!!)
+        val result = LoopAnalyzer.analyze(recording!!).result
         assertTrue(
             "confident loop reported for a screen that never repeats: ${result.candidates}",
             result.candidates.isEmpty()
