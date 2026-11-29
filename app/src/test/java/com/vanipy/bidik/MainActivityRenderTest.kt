@@ -44,7 +44,7 @@ class MainActivityRenderTest {
         root.layout(0, 0, w, h)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bmp))
-        val out = File("/tmp/bidik-main-activity.png")
+        val out = File("build/reports/bidik-main-activity.png").apply { parentFile?.mkdirs() }
         FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("render missing: $out", out.exists() && out.length() > 5_000)
 
