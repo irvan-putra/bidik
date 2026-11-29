@@ -185,14 +185,20 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             addView(delaySlider, LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(delayField)
+            addView(delayField, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { rightMargin = 24 })
         })
         optionsBox.addView(autoStopLabel)
         optionsBox.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(autoStopSlider, LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(autoStopField)
+            addView(autoStopField, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { rightMargin = 24 })
         })
         val (barsRow, barsSw) = optionSwitch("Hide system bars") {
             RecordOptions.setBarsHidden(this@MainActivity, it)
