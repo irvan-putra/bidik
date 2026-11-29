@@ -235,7 +235,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             addView(sectionHeader("Screen recording"))
             addView(optionsBox)
-            addView(Space(this).apply {
+            addView(android.widget.Space(this).apply {
                 minimumHeight = (28 * resources.displayMetrics.density).toInt()
             })
             addView(recordBtn)
