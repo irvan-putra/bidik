@@ -19,5 +19,5 @@ Download the APK from the latest release on the
 
 ## License
 
-GNU General Public License v2.0, the same license as HandBrake. See
+GNU General Public License v2.0. See
 [LICENSE](LICENSE).
