@@ -15,10 +15,7 @@ input[type=number]{font:inherit;width:6.5em;padding:6px;border-radius:8px;border
 <h1>Bidik loop &amp; GIF maker</h1>
 <p>Pick a screen recording from your device. This page finds a stretch that plays as a seamless loop and exports it as a looping GIF.</p>
 <p class="mut">The video stays on your device: nothing is uploaded.</p>
-<details class="mut"><summary>Details</summary>
-<p>This page is a separate JavaScript version of the Bidik Android app's loop search and GIF writer. It is not validated on a real phone yet.</p>
-<p>GIFs are capped at 20 s, use a fixed 216-colour palette with dithering, and a long clip is analysed only for its first 80 s.</p>
-</details>
+<p class="mut">This page is a separate JavaScript version of the Bidik Android app's loop search and GIF writer.</p>
 <div class="card"><label class="btn">Choose a video<input id="f" type="file" accept="video/*"></label><span id="fn" class="mut"></span>
 <video id="v" controls playsinline muted preload="auto" style="margin-top:8px" hidden></video>
 <button id="an" disabled>Find loops</button> <span id="ast" class="mut"></span></div>
