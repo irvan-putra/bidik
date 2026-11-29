@@ -306,7 +306,7 @@ class TrimDialogTest {
 
     private fun pixelOf(file: File, x: Int, y: Int): IntArray {
         val bmp = BitmapFactory.decodeFile(file.absolutePath)
-            ?: fail("could not decode screenshot $file")
+            ?: throw AssertionError("could not decode screenshot $file")
         val px = bmp.getPixel(x.coerceIn(0, bmp.width - 1), y.coerceIn(0, bmp.height - 1))
         return intArrayOf(Color.red(px), Color.green(px), Color.blue(px))
     }
