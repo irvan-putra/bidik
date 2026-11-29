@@ -15,14 +15,11 @@ import java.io.FileOutputStream
  * marker. The result lands next to the recordings (app-private files
  * dir) and leaves the phone only through the same manual share action
  * as a video.
- *
- * A span longer than [MAX_EXPORT_MS] is refused: GIF has no real
- * compression for long video, and a multi-minute GIF would be hundreds
- * of megabytes.
+ * Long spans are allowed; the Cancel export button is the guard, and
+ * the trim dialog warns when a picked span does not loop.
  */
 object GifExporter {
 
-    const val MAX_EXPORT_MS = 20_000L
     const val DEFAULT_FPS = 10
     const val DEFAULT_MAX_WIDTH = 480
 
@@ -53,9 +50,6 @@ object GifExporter {
     ): Outcome {
         require(startMs >= 0) { "start must be 0s or later" }
         require(endMs > startMs) { "end must be after start" }
-        require(endMs - startMs <= MAX_EXPORT_MS) {
-            "a GIF export is capped at ${MAX_EXPORT_MS / 1000}s"
-        }
         val retriever = if (decodeFrameAt == null) MediaMetadataRetriever() else null
         try {
             val videoMs = if (retriever != null) {
