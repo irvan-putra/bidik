@@ -202,4 +202,180 @@ object FrameDecoder {
             null
         }
     }
+
+    /** One decoded frame reduced to its luma grid, with its clip time. */
+    class TimedGrid(val timeMs: Long, val luma: ByteArray)
+
+    /**
+     * Decodes the whole clip ONCE, sequentially, and reduces every
+     * frame to a luma grid: the loop search's fast path. Per-sample
+     * seeking (the 0.1.12 path) makes every 5fps sample decode from
+     * the previous keyframe again, minutes on a hardware decoder; one
+     * sequential pass costs the clip's frame count exactly once. Runs
+     * as a single worker task so the one-decoder-session rule still
+     * holds; it stops early (partial grids stay usable) when the
+     * caller cancels, the budget runs out, the grid cap is hit, or a
+     * preview/export decode is waiting behind it. Null means the
+     * sequential path failed and the caller should fall back to
+     * per-sample seeking.
+     */
+    fun gridsForAnalysis(
+        path: String,
+        gridW: Int,
+        gridH: Int,
+        maxGrids: Int,
+        budgetMs: Long,
+        onProgress: (done: Int, total: Int) -> Unit,
+        shouldStop: () -> Boolean
+    ): List<TimedGrid>? =
+        submit(PRIORITY_ANALYSIS) {
+            extractGridsOnWorker(path, gridW, gridH, maxGrids, budgetMs, onProgress, shouldStop)
+        } as List<TimedGrid>?
+
+    private fun extractGridsOnWorker(
+        path: String,
+        gridW: Int,
+        gridH: Int,
+        maxGrids: Int,
+        budgetMs: Long,
+        onProgress: (done: Int, total: Int) -> Unit,
+        shouldStop: () -> Boolean
+    ): List<TimedGrid>? {
+        closeOnWorker()
+        val extractor = android.media.MediaExtractor()
+        var codec: android.media.MediaCodec? = null
+        try {
+            extractor.setDataSource(path)
+            var track = -1
+            var format: android.media.MediaFormat? = null
+            for (i in 0 until extractor.trackCount) {
+                val f = extractor.getTrackFormat(i)
+                val mime = f.getString(android.media.MediaFormat.KEY_MIME) ?: continue
+                if (mime.startsWith("video/")) {
+                    track = i
+                    format = f
+                    break
+                }
+            }
+            if (track < 0 || format == null) return null
+            extractor.selectTrack(track)
+            val durationUs =
+                if (format.containsKey(android.media.MediaFormat.KEY_DURATION)) {
+                    format.getLong(android.media.MediaFormat.KEY_DURATION)
+                } else 0L
+            val total = if (durationUs > 0) {
+                (durationUs / 1_000_000.0 * CaptureEngine.FRAME_RATE).toInt() + 1
+            } else 0
+            val c = android.media.MediaCodec.createDecoderByType(
+                format.getString(android.media.MediaFormat.KEY_MIME)!!
+            )
+            codec = c
+            c.configure(format, null, null, 0)
+            c.start()
+            val out = ArrayList<TimedGrid>()
+            val info = android.media.MediaCodec.BufferInfo()
+            val deadline = System.currentTimeMillis() + budgetMs
+            var inputDone = false
+            var outputDone = false
+            while (!outputDone) {
+                if (shouldStop()) break
+                if (System.currentTimeMillis() > deadline) break
+                // A waiting preview or export decode preempts the pass:
+                // the trim dialog stays responsive, the search works
+                // with the grids it has.
+                val head = queue.peek()
+                if (head != null && head.priority < PRIORITY_ANALYSIS) break
+                if (!inputDone) {
+                    when (val idx = c.dequeueInputBuffer(10_000)) {
+                        in 0..Int.MAX_VALUE -> {
+                            val buf = c.getInputBuffer(idx)!!
+                            buf.clear()
+                            val n = extractor.readSampleData(buf, 0)
+                            if (n < 0) {
+                                c.queueInputBuffer(
+                                    idx, 0, 0, 0,
+                                    android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                                )
+                                inputDone = true
+                            } else {
+                                c.queueInputBuffer(idx, 0, n, extractor.sampleTime, 0)
+                                extractor.advance()
+                            }
+                        }
+                    }
+                }
+                val o = c.dequeueOutputBuffer(info, 10_000)
+                if (o >= 0) {
+                    if (info.size > 0) {
+                        val img = try { c.getOutputImage(o) } catch (e: Exception) { null }
+                        if (img != null) {
+                            try {
+                                out.add(
+                                    TimedGrid(
+                                        info.presentationTimeUs / 1000L,
+                                        lumaGridOf(img, gridW, gridH)
+                                    )
+                                )
+                            } finally {
+                                img.close()
+                            }
+                        }
+                    }
+                    c.releaseOutputBuffer(o, false)
+                    onProgress(out.size, if (total > 0) total else out.size)
+                    if (info.flags and android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 ||
+                        out.size >= maxGrids
+                    ) {
+                        outputDone = true
+                    }
+                }
+            }
+            return out
+        } catch (e: Exception) {
+            return null
+        } finally {
+            try { codec?.stop() } catch (_: Exception) { }
+            try { codec?.release() } catch (_: Exception) { }
+            extractor.release()
+        }
+    }
+
+    /**
+     * Reduces a decoder Image's luma plane to a grid by 2x2 sampling
+     * per cell: matching grids need stability, not exact averages,
+     * and a full per-pixel pass over 1080p frames would take minutes.
+     */
+    private fun lumaGridOf(img: android.media.Image, gridW: Int, gridH: Int): ByteArray {
+        val plane = img.planes[0]
+        val rowStride = plane.rowStride
+        val pixelStride = plane.pixelStride
+        val buf = plane.buffer
+        val w = img.width
+        val h = img.height
+        val out = ByteArray(gridW * gridH)
+        for (gy in 0 until gridH) {
+            val y0 = gy * h / gridH
+            val y1 = (gy + 1) * h / gridH
+            val yStep = ((y1 - y0) / 2).coerceAtLeast(1)
+            for (gx in 0 until gridW) {
+                val x0 = gx * w / gridW
+                val x1 = (gx + 1) * w / gridW
+                val xStep = ((x1 - x0) / 2).coerceAtLeast(1)
+                var sum = 0
+                var n = 0
+                var y = y0
+                while (y < y1) {
+                    var x = x0
+                    while (x < x1) {
+                        sum += buf.get(y * rowStride + x * pixelStride).toInt() and 0xFF
+                        n++
+                        x += xStep
+                    }
+                    y += yStep
+                }
+                out[gy * gridW + gx] = (sum / n.coerceAtLeast(1)).toByte()
+            }
+        }
+        return out
+    }
 }

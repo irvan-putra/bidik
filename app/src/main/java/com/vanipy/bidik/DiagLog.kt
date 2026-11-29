@@ -42,7 +42,9 @@ object DiagLog {
             Regex("code=-?\\d+"),
             Regex("t=\\d+(?: category=$category)?"),
             Regex("delay=\\d+ autostop=\\d+ bars=(?:shown|hidden)"),
+            Regex("delay=\\d+ autostop=\\d+ bars=(?:shown|hidden) sound=(?:on|off|unavailable) motion=(?:true|false) dot=(?:true|false) shake=(?:true|false)"),
             Regex("frames=\\d+"),
+            Regex("store=(?:empty|[A-Za-z0-9.\\-]+:\\d+(?: [A-Za-z0-9.\\-]+:\\d+)*)"),
         )
         return if (allowed.any { it.matches(detail) } || detail == "already in progress") {
             detail

@@ -74,6 +74,16 @@ object LoopFinder {
 
     data class Candidate(val startMs: Long, val endMs: Long, val seam: Double)
 
+    /**
+     * Plain endpoint similarity with every cell weighted equally:
+     * the wraparound check for a hand-picked export span, where no
+     * motion weights exist. 1.0 means identical frames.
+     */
+    fun seamScore(a: Frame, b: Frame): Double {
+        val weights = DoubleArray(a.gridW * a.gridH) { 1.0 / (a.gridW * a.gridH) }
+        return similarity(a, b, weights)
+    }
+
     class Result(
         val candidates: List<Candidate>,
         /** Strongest pair below the seam threshold, when no candidate qualifies. */
