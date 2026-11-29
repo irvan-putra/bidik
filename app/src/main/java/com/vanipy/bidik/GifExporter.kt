@@ -48,7 +48,8 @@ object GifExporter {
         fps: Int = DEFAULT_FPS,
         maxWidth: Int = DEFAULT_MAX_WIDTH,
         onProgress: ((done: Int, total: Int) -> Unit)? = null,
-        decodeFrameAt: ((timeUs: Long) -> Bitmap?)? = null
+        decodeFrameAt: ((timeUs: Long) -> Bitmap?)? = null,
+        shouldStop: (() -> Boolean)? = null
     ): Outcome {
         require(startMs >= 0) { "start must be 0s or later" }
         require(endMs > startMs) { "end must be after start" }
@@ -79,6 +80,9 @@ object GifExporter {
             var t = startMs
             var done = 0
             while (t < stopMs) {
+                if (shouldStop?.invoke() == true) {
+                    throw java.util.concurrent.CancellationException("export cancelled")
+                }
                 val bitmap = if (decodeFrameAt != null) {
                     decodeFrameAt(t * 1000L)
                 } else {
