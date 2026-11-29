@@ -72,8 +72,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var recordBtn: Button
     private lateinit var recordingsBox: LinearLayout
     private var updatingOptions = false
-    private lateinit var delayRow: LinearLayout
-    private lateinit var autoStopRow: LinearLayout
+    private lateinit var delayLabel: TextView
+    private lateinit var delaySlider: android.widget.SeekBar
+    private lateinit var autoStopLabel: TextView
+    private lateinit var autoStopSlider: android.widget.SeekBar
     private lateinit var barsSwitch: android.widget.Switch
     private var soundSwitch: android.widget.Switch? = null
     private lateinit var micSwitch: android.widget.Switch
@@ -132,10 +134,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         recordingsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        // Recording options, all visible at once: segmented value rows
-        // for start delay and auto-stop (no repeated tap-to-cycle),
+        // Recording options, all visible at once: sliders for start
+        // delay and auto-stop (no repeated tap-to-cycle),
         // switches for the on/off extras with full-width labels that
-        // cannot truncate. The current value's segment reads disabled.
+        // cannot truncate.
         fun optionSwitch(label: String, onChange: (Boolean) -> Unit):
                 Pair<LinearLayout, android.widget.Switch> {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -153,19 +155,30 @@ class MainActivity : AppCompatActivity() {
             row.addView(sw)
             return row to sw
         }
-        delayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        autoStopRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        // Value options are discrete-step sliders with the chosen
+        // value in the label: every value stays visible, and nothing
+        // can look greyed-out or truncated.
+        delayLabel = TextView(this).apply { setPadding(24, 8, 12, 0) }
+        delaySlider = android.widget.SeekBar(this).apply {
+            max = RecordOptions.DELAY_CHOICES.size - 1
+        }
+        autoStopLabel = TextView(this).apply { setPadding(24, 8, 12, 0) }
+        autoStopSlider = android.widget.SeekBar(this).apply {
+            max = RecordOptions.AUTOSTOP_CHOICES.size - 1
+        }
+        delaySlider.setOnSeekBarChangeListener(sliderListener { step ->
+            RecordOptions.setDelaySeconds(this, RecordOptions.DELAY_CHOICES[step])
+            renderRecordSection()
+        })
+        autoStopSlider.setOnSeekBarChangeListener(sliderListener { step ->
+            RecordOptions.setAutoStopSeconds(this, RecordOptions.AUTOSTOP_CHOICES[step])
+            renderRecordSection()
+        })
         val optionsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        optionsBox.addView(TextView(this).apply {
-            text = "Start delay"
-            setPadding(24, 8, 12, 0)
-        })
-        optionsBox.addView(delayRow)
-        optionsBox.addView(TextView(this).apply {
-            text = "Auto-stop"
-            setPadding(24, 8, 12, 0)
-        })
-        optionsBox.addView(autoStopRow)
+        optionsBox.addView(delayLabel)
+        optionsBox.addView(delaySlider)
+        optionsBox.addView(autoStopLabel)
+        optionsBox.addView(autoStopSlider)
         val (barsRow, barsSw) = optionSwitch("Hide system bars") {
             RecordOptions.setBarsHidden(this@MainActivity, it)
         }
@@ -285,16 +298,15 @@ class MainActivity : AppCompatActivity() {
         val activeName = RecordingStore.activeName(this)
         recordBtn.text = if (activeName != null) "Stop recording" else "Record screen"
         updatingOptions = true
-        buildSegments(delayRow, RecordOptions.DELAY_CHOICES, RecordOptions.delaySeconds(this),
-            { v -> if (v == 0) "off" else "${v}s" }) { v ->
-            RecordOptions.setDelaySeconds(this, v)
-            renderRecordSection()
-        }
-        buildSegments(autoStopRow, RecordOptions.AUTOSTOP_CHOICES, RecordOptions.autoStopSeconds(this),
-            { v -> if (v == 0) "off" else if (v < 60) "${v}s" else "${v / 60}m" }) { v ->
-            RecordOptions.setAutoStopSeconds(this, v)
-            renderRecordSection()
-        }
+        val delay = RecordOptions.delaySeconds(this)
+        delayLabel.text = "Start delay: " +
+            (if (delay == 0) "off" else "$delay s")
+        delaySlider.progress = RecordOptions.DELAY_CHOICES.indexOf(delay)
+        val autoStop = RecordOptions.autoStopSeconds(this)
+        autoStopLabel.text = "Auto-stop: " +
+            (if (autoStop == 0) "off" else if (autoStop < 60) "$autoStop s"
+             else "${autoStop / 60} m")
+        autoStopSlider.progress = RecordOptions.AUTOSTOP_CHOICES.indexOf(autoStop)
         barsSwitch.isChecked = RecordOptions.barsHidden(this)
         soundSwitch?.isChecked = RecordOptions.soundEnabled(this)
         micSwitch.isChecked = RecordOptions.micEnabled(this)
@@ -350,27 +362,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * One segmented value row: every choice visible, the current one
-     * disabled so it reads as pressed. Rebuilt on each render.
-     */
-    private fun buildSegments(
-        row: LinearLayout,
-        choices: IntArray,
-        current: Int,
-        format: (Int) -> String,
-        onPick: (Int) -> Unit
-    ) {
-        row.removeAllViews()
-        for (c in choices) {
-            val b = Button(this).apply {
-                text = format(c)
-                isEnabled = c != current
-                setOnClickListener { onPick(c) }
+    /** Slider callback that only fires on real user drags. */
+    private fun sliderListener(onStep: (Int) -> Unit) =
+        object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(
+                seekBar: android.widget.SeekBar, progress: Int, fromUser: Boolean
+            ) {
+                if (fromUser && !updatingOptions) onStep(progress)
             }
-            row.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
+
+            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar) {}
+            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar) {}
         }
-    }
 
     internal fun shareRecording(file: File) {
         val uri = androidx.core.content.FileProvider.getUriForFile(
