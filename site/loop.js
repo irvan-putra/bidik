@@ -4,6 +4,7 @@
 const GRID_W = 64, GRID_H = 36, COARSE_FPS = 5, FINE_FPS = 20, MAX_COARSE_FRAMES = 400, REFINE_WINDOW_MS = 400;
 const MIN_LOOP_MS = 400, RANK_SEAM_EPSILON = 0.005, CONTINUATION_TOLERANCE = 0.05, DENSITY_STEP = 4, DENSITY_MIN_STEPS = 3;
 const MAX_EXPORT_MS = 20000;
+function stopped() { const e = new Error("Stopped."); e.stopped = true; return e; }
 
 /* ---------- LoopFinder ---------- */
 function simW(a, b, w) {
@@ -78,23 +79,23 @@ async function sampleGrid(video, ms) {
   for (let i = 0; i < luma.length; i++) luma[i] = Math.trunc((d[i*4] + d[i*4+1] + d[i*4+2]) / 3);
   return luma;
 }
-async function analyze(video, maskTop = 0, maskBottom = 0, onProgress) {
+async function analyze(video, maskTop = 0, maskBottom = 0, onProgress, signal) {
   const durationMs = Math.round(video.duration * 1000), stepMs = Math.trunc(1000 / COARSE_FPS);
   const count = Math.min(Math.trunc(durationMs / stepMs) + 1, MAX_COARSE_FRAMES), skipTop = Math.trunc(GRID_H * maskTop), skipBottom = Math.trunc(GRID_H * maskBottom);
   const frames = [];
-  for (let k = 0; k < count; k++) { const t = k * stepMs; if (t >= durationMs) break; frames.push({t, luma: await sampleGrid(video, t), skipTop, skipBottom}); if (onProgress) onProgress(frames.length, count); }
+  for (let k = 0; k < count; k++) { if (signal && signal.aborted) throw stopped(); const t = k * stepMs; if (t >= durationMs) break; frames.push({t, luma: await sampleGrid(video, t), skipTop, skipBottom}); if (onProgress) onProgress(frames.length, count); }
   const coarse = findLoops(frames), top = coarse.candidates[0]; if (!top) return coarse;
   const w = activityWeights(frames); if (!w) return coarse;
-  const refined = await refine(video, top, skipTop, skipBottom, w, durationMs); if (!refined) return coarse;
+  const refined = await refine(video, top, skipTop, skipBottom, w, durationMs, signal); if (!refined) return coarse;
   return {candidates: rankCandidates([refined, ...coarse.candidates.slice(1)], coarse.candidates.length), bestEffort: null};
 }
-async function windowGrids(video, center, durationMs) {
+async function windowGrids(video, center, durationMs, signal) {
   const step = Math.trunc(1000 / FINE_FPS), out = []; let t = Math.max(0, center - REFINE_WINDOW_MS);
-  while (t <= center + REFINE_WINDOW_MS && t < durationMs) { out.push([t, await sampleGrid(video, t)]); t += step; }
+  while (t <= center + REFINE_WINDOW_MS && t < durationMs) { if (signal && signal.aborted) throw stopped(); out.push([t, await sampleGrid(video, t)]); t += step; }
   return out.length ? out : null;
 }
-async function refine(video, coarse, skipTop, skipBottom, w, durationMs) {
-  const sg = await windowGrids(video, coarse.start, durationMs), eg = await windowGrids(video, coarse.end, durationMs); if (!sg || !eg) return null;
+async function refine(video, coarse, skipTop, skipBottom, w, durationMs, signal) {
+  const sg = await windowGrids(video, coarse.start, durationMs, signal), eg = await windowGrids(video, coarse.end, durationMs, signal); if (!sg || !eg) return null;
   const fr = (t, luma) => ({t, luma, skipTop, skipBottom}); let bestStart = null, bs = -1;
   for (const [t, luma] of sg) { const s = simW(fr(t, luma), fr(coarse.end, eg[0][1]), w); if (s > bs) { bs = s; bestStart = fr(t, luma); } }
   if (!bestStart) return null; let best = null;
@@ -135,7 +136,7 @@ function writeGif(width, height, frames, delayCs) {
     o.w(0x2C); o.w(0); o.w(0); o.w(0); o.w(0); o.w(width); o.w(width >> 8); o.w(height); o.w(height >> 8); o.w(0); o.w(8); writeLzw(o, f); o.w(0); }
   o.w(0x3B); return o.done();
 }
-async function exportGif(video, startMs, endMs, fps = 10, maxWidth = 480, onProgress) {
+async function exportGif(video, startMs, endMs, fps = 10, maxWidth = 480, onProgress, signal) {
   if (!(startMs >= 0)) throw new Error("start must be 0 s or later");
   if (!(endMs > startMs)) throw new Error("end must be after start");
   if (endMs - startMs > MAX_EXPORT_MS) throw new Error("a GIF export is capped at " + MAX_EXPORT_MS / 1000 + " s");
@@ -144,7 +145,7 @@ async function exportGif(video, startMs, endMs, fps = 10, maxWidth = 480, onProg
   const vw = video.videoWidth, vh = video.videoHeight, W = Math.min(vw, maxWidth), H = Math.max(1, Math.trunc(vh * W / vw));
   const cv = Object.assign(document.createElement("canvas"), {width: W, height: H}), cx = cv.getContext("2d", {willReadFrequently: true}), frames = [];
   let t = startMs, done = 0;
-  while (t < stop) { await seekTo(video, t); cx.drawImage(video, 0, 0, W, H); frames.push(mapToPalette(cx.getImageData(0, 0, W, H).data, W, H)); done++; if (onProgress) onProgress(done, total); t += step; }
+  while (t < stop) { if (signal && signal.aborted) throw stopped(); await seekTo(video, t); cx.drawImage(video, 0, 0, W, H); frames.push(mapToPalette(cx.getImageData(0, 0, W, H).data, W, H)); done++; if (onProgress) onProgress(done, total); t += step; }
   if (!frames.length) throw new Error("no frames decoded in the chosen span");
   const bytes = writeGif(W, H, frames, Math.max(1, Math.trunc(100 / fps)));
   return {bytes, frames: frames.length, width: W, height: H, durationMs: stop - startMs};
