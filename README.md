@@ -21,3 +21,7 @@ Download the APK from the latest release on the
 
 GNU General Public License v2.0. See
 [LICENSE](LICENSE).
+
+---
+
+Built with AI assistance (Instinct and others). Not everything has been reviewed by Irvan.
