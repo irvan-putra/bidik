@@ -32,7 +32,7 @@ object DiagLog {
 
     /** Keep only small, known-safe detail shapes. Never pass free-form text. */
     internal fun sanitize(detail: String): String {
-        val category = "(?:dns_resolution_failed|private_address_blocked|cgnat_address_blocked|ula_address_blocked|page_load_failed_or_timed_out|invalid_url_host|network_timeout|io_error|operation_failed)"
+        val category = "(?:dns_resolution_failed|private_address_blocked|cgnat_address_blocked|ula_address_blocked|page_load_failed_or_timed_out|invalid_url_host|network_timeout|io_error|out_of_memory|operation_failed)"
         val allowed = listOf(
             Regex("category=$category"),
             Regex("page_index=\\d+(?: of \\d+)?(?: category=$category)?"),
@@ -44,6 +44,10 @@ object DiagLog {
             Regex("delay=\\d+ autostop=\\d+ bars=(?:shown|hidden)"),
             Regex("delay=\\d+ autostop=\\d+ bars=(?:shown|hidden) sound=(?:on|off|unavailable) motion=(?:true|false) dot=(?:true|false) shake=(?:true|false)"),
             Regex("frames=\\d+"),
+            Regex("frames=\\d+ bytes=\\d+"),
+            Regex("span=\\d+ fps=\\d+"),
+            Regex("span=\\d+"),
+            Regex("path=(?:sequential|seek) sampled=\\d+ of \\d+ candidates=\\d+"),
             Regex("store=(?:empty|[A-Za-z0-9.\\-]+:\\d+(?: [A-Za-z0-9.\\-]+:\\d+)*)"),
         )
         return if (allowed.any { it.matches(detail) } || detail == "already in progress") {
@@ -63,6 +67,7 @@ object DiagLog {
             message.startsWith("host resolves to a ula address:") -> "ula_address_blocked"
             message.startsWith("page load failed or timed out:") -> "page_load_failed_or_timed_out"
             message.startsWith("no host:") -> "invalid_url_host"
+            error is OutOfMemoryError -> "out_of_memory"
             error is java.net.UnknownHostException -> "dns_resolution_failed"
             error is java.net.SocketTimeoutException -> "network_timeout"
             error is java.io.IOException -> "io_error"
