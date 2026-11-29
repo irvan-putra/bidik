@@ -122,6 +122,10 @@ object LoopAnalyzer {
         durationMs: Long? = null,
         sampler: ((timeUs: Long) -> ByteArray?)? = null,
         onProgress: ((sampled: Int, total: Int) -> Unit)? = null,
+        // Post-sampling stages: the seek fallback spends real time in
+        // matching and endpoint refinement, and a frozen "sampling N of
+        // N" line reads as a hang (the 0.1.13 "seems stuck?" report).
+        onStage: ((stage: String, done: Int, total: Int) -> Unit)? = null,
         shouldStop: (() -> Boolean)? = null,
         budgetMs: Long = Long.MAX_VALUE
     ): Analysis {
@@ -150,6 +154,7 @@ object LoopAnalyzer {
                 frames.add(LoopFinder.Frame(t, GRID_W, GRID_H, grid, skipTop, skipBottom))
                 onProgress?.invoke(frames.size, frameCount)
             }
+            onStage?.invoke("matching frames", 0, 1)
             val coarse = LoopFinder.find(frames)
             val top = coarse.candidates.firstOrNull()
                 ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
@@ -161,8 +166,9 @@ object LoopAnalyzer {
             // the match at 20 fps too.
             val weights = LoopFinder.activityWeights(frames)
                 ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
-            val refined = refine(sample, top, skipTop, skipBottom, weights)
-                ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
+            val refined = refine(sample, top, skipTop, skipBottom, weights) { done, total ->
+                onStage?.invoke("refining loop edges", done, total)
+            } ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
             // The refined seam is measured at 20 fps: it is the more
             // honest score. A coarse top that only LOOKED seamless at
             // 5 fps (sampling aliasing) must not keep the top slot over
@@ -188,10 +194,20 @@ object LoopAnalyzer {
         coarse: LoopFinder.Candidate,
         skipTop: Int,
         skipBottom: Int,
-        weights: DoubleArray
+        weights: DoubleArray,
+        onSample: ((done: Int, total: Int) -> Unit)? = null
     ): LoopFinder.Candidate? {
-        val startGrid = window(sample, coarse.startMs) ?: return null
-        val endGrid = window(sample, coarse.endMs) ?: return null
+        val perWindow = (2 * REFINE_WINDOW_MS / (1000L / FINE_FPS)).toInt() + 1
+        var done = 0
+        // With the seek fallback each fine frame is its own decode, so
+        // this is the slow stage after sampling: report every frame.
+        val startGrid = window(sample, coarse.startMs) { n ->
+            onSample?.invoke(done + n, 2 * perWindow)
+        } ?: return null
+        done += startGrid.size
+        val endGrid = window(sample, coarse.endMs) { n ->
+            onSample?.invoke(done + n, 2 * perWindow)
+        } ?: return null
         fun frameAt(t: Long, luma: ByteArray) =
             LoopFinder.Frame(t, GRID_W, GRID_H, luma, skipTop, skipBottom)
         var bestStart: LoopFinder.Frame? = null
@@ -224,7 +240,8 @@ object LoopAnalyzer {
     /** Frames at [FINE_FPS] within ±[REFINE_WINDOW_MS] of [centerMs]. */
     private fun window(
         sample: (Long) -> ByteArray?,
-        centerMs: Long
+        centerMs: Long,
+        onSample: ((Int) -> Unit)? = null
     ): List<Pair<Long, ByteArray>>? {
         val stepMs = 1000L / FINE_FPS
         val out = ArrayList<Pair<Long, ByteArray>>()
@@ -232,6 +249,7 @@ object LoopAnalyzer {
         while (t <= centerMs + REFINE_WINDOW_MS) {
             val grid = sample(t * 1000L) ?: return if (out.isEmpty()) null else out
             out.add(t to grid)
+            onSample?.invoke(out.size)
             t += stepMs
         }
         return if (out.isEmpty()) null else out

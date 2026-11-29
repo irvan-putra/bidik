@@ -582,9 +582,13 @@ class MainActivity : AppCompatActivity() {
         exportRow.addView(cancelExportBtn, LinearLayout.LayoutParams(0, -2, 1f))
         box.addView(exportRow)
         box.addView(exactBox)
+        // ScrollView: with loop candidates listed, the content can
+        // outgrow the dialog, and an unscrollable LinearLayout then
+        // clips the bottom views mid-button (the 0.1.13 empty-bar
+        // export buttons on the A24).
         val dialog = AlertDialog.Builder(this)
             .setTitle("trim ${file.name}")
-            .setView(box)
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
             .setNegativeButton("Close", null)
             .show()
 
@@ -739,6 +743,7 @@ class MainActivity : AppCompatActivity() {
                         )?.let { LoopAnalyzer.gridOf(it) }
                     },
                     onProgress = { sampled, total -> reportProgress("sampling", sampled, total) },
+                    onStage = { stage, done, total -> reportProgress(stage, done, total) },
                     shouldStop = { searchCancelled.get() }
                 )
             } catch (e: Exception) {
@@ -758,11 +763,13 @@ class MainActivity : AppCompatActivity() {
                         "searched ${final.sampledFrames} of ${final.totalFrames} frames (time limit) - "
                     else -> ""
                 }
+                val tookSecs = (System.currentTimeMillis() - searchStart) / 1000
+                val took = " (took ${tookSecs}s)"
                 if (result.candidates.isEmpty()) {
                     val base = if (result.bestEffort != null) {
-                        "no clean loop found; best guess filled in - adjust by hand"
+                        "no clean loop found$took; best guess filled in - adjust by hand"
                     } else {
-                        "no loop found in this recording; type the span by hand"
+                        "no loop found in this recording$took; type the span by hand"
                     }
                     val motionCsv = java.io.File(
                         RecordingStore.dir(this@MainActivity),
@@ -772,7 +779,7 @@ class MainActivity : AppCompatActivity() {
                         " (motion capture was on for this recording; a moving dot or shake breaks the loop match - re-record with motion, dot and shake off)"
                     } else ""
                 } else {
-                    state.text = prefix + "loop points found; tap one or adjust by hand:"
+                    state.text = prefix + "loop points found$took; tap one or adjust by hand:"
                 }
                 val fill = result.candidates.firstOrNull() ?: result.bestEffort
                 if (fill != null) {
