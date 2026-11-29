@@ -9,6 +9,39 @@ $("f").onchange = e => {
 let cur = null;
 function showStop(on) { $("stop1").hidden = !on; $("stop2").hidden = !on; }
 $("stop1").onclick = $("stop2").onclick = () => { if (cur) cur.abort(); };
+// Desktop-only screen recording straight into the page. Hidden where
+// getDisplayMedia does not exist (Android Chrome has no screen
+// capture from a page); phones get a pointer to the app instead.
+let recorder = null, recStream = null, chunks = [];
+function loadClip(u, name) {
+  if (url) URL.revokeObjectURL(url);
+  url = u; v.hidden = false; v.src = url; $("res").hidden = true; $("an").disabled = true; $("ast").textContent = "Loading...";
+  $("fn").textContent = " " + name;
+  v.onloadedmetadata = () => { $("ast").textContent = `Length ${v.duration.toFixed(1)} s.`; $("an").disabled = false; };
+}
+if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+  $("rec").hidden = false;
+  $("rec").onclick = async () => {
+    if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+    try { recStream = await navigator.mediaDevices.getDisplayMedia({video: true, audio: false}); }
+    catch (e) { $("ast").textContent = "Screen capture was not allowed."; return; }
+    chunks = [];
+    const mime = MediaRecorder.isTypeSupported("video/mp4") ? "video/mp4" : "video/webm";
+    recorder = new MediaRecorder(recStream, {mimeType: mime});
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      recStream.getTracks().forEach(t => t.stop());
+      $("rec").textContent = "Record screen";
+      loadClip(URL.createObjectURL(new Blob(chunks, {type: mime})), "screen recording");
+    };
+    recorder.start();
+    $("rec").textContent = "Stop recording";
+    $("ast").textContent = "Recording the screen. Stop with this button or the browser's control; keep it under a few minutes.";
+    recStream.getVideoTracks()[0].onended = () => { if (recorder.state === "recording") recorder.stop(); };
+  };
+} else {
+  $("phonenote").hidden = false;
+}
 function setSpan(a, b) { $("s").value = (a / 1000).toFixed(2); $("e").value = (b / 1000).toFixed(2); }
 $("an").onclick = async () => {
   $("an").disabled = true; v.pause(); $("res").hidden = true;
