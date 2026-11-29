@@ -107,7 +107,7 @@ class MainActivityRenderTest {
 
     @Test
     fun recordingRowsShowGifAndShareActions() {
-        // A saved MP4 must offer the end-user GIF export and share
+        // A saved MP4 must offer the end-user trim export and share
         // actions directly on its row.
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         val dir = RecordingStore.dir(app)
@@ -118,7 +118,7 @@ class MainActivityRenderTest {
         val activity = controller.get()
         Thread.sleep(1500)
         val root = activity.window.decorView
-        assertTrue("GIF action missing on a saved mp4 row", findButton(root, "GIF"))
+        assertTrue("Trim action missing on a saved mp4 row", findButton(root, "Trim"))
         assertTrue("Share action missing on a saved mp4 row", findButton(root, "Share"))
         assertTrue("View action missing on a saved mp4 row", findButton(root, "View"))
         assertTrue("Delete action missing on a saved mp4 row", findButton(root, "Delete"))
