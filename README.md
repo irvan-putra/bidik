@@ -43,16 +43,14 @@ Feature status:
 | GIF loop export (auto loop-point detection with manual trim fallback) | implemented; emulator verification pending |
 | Account backup/export | not built |
 | Real-Chrome capture mode | not planned for v1 |
-| In-app auto-update from releases | planned follow-up |
 | Signed test-APK workflow (manual, exact-commit tests first) | implemented, first release pending |
 
 ## Releases
 
-The signed test APK v0.1.2 is published as a direct [GitHub release asset](https://github.com/irvan-putra/bidik/releases/download/v0.1.2/bidik-v0.1.2.apk) (`bidik-v0.1.2.apk`, no ZIP); see the [release page](https://github.com/irvan-putra/bidik/releases/tag/v0.1.2). It adds opt-in screen recording (per-session system consent, silent local MP4, manual share) and adaptive/themed launcher icons. The recording flow is verified on an API 34 emulator - consent accept and deny, stop and save, playable video, and elapsed time kept through stillness (see [docs/verification/screen-recording-runtime.md](docs/verification/screen-recording-runtime.md)) - but not yet on a physical phone. Known 0.1.2 defect: its recorder shortens the video when the screen is still (a 6s still recording comes out ~1.7s); the corrected pipeline ships in [v0.1.3](https://github.com/irvan-putra/bidik/releases/tag/v0.1.3). A v0.1.4 test release with the recording options and GIF loop export above is in preparation. This remains a prototype and the unverified live path described above is not a verified phone-to-relay service.
+The signed test APK is published as a direct [GitHub release asset](https://github.com/irvan-putra/bidik/releases/download/v0.1.9/bidik-v0.1.9.apk) (`bidik-v0.1.9.apk`, no ZIP); see the [release page](https://github.com/irvan-putra/bidik/releases/tag/v0.1.9). Earlier releases (v0.1.0-v0.1.8) were removed from the Releases page on 2026-11-29; their tags remain in git history. Opt-in screen recording (per-session system consent, silent local MP4, manual share) is verified on an API 34 emulator - consent accept and deny, stop and save, playable video, and elapsed time kept through stillness (see [docs/verification/screen-recording-runtime.md](docs/verification/screen-recording-runtime.md)) - but not yet on a physical phone. This remains a prototype and the unverified live path described above is not a verified phone-to-relay service.
 
-Earlier: [v0.1.1](https://github.com/irvan-putra/bidik/releases/tag/v0.1.1), [v0.1.0](https://github.com/irvan-putra/bidik/releases/tag/v0.1.0).
 
-Builds come from the manual `sign test apk` workflow, which tests the exact commit without any secrets before a separate minimal job signs the unsigned APK. An in-app updater that pulls new releases is a planned follow-up.
+Builds come from the manual `sign test apk` workflow, which tests the exact commit without any secrets before a separate minimal job signs the unsigned APK.
 
 ## Jin link (parked)
 
