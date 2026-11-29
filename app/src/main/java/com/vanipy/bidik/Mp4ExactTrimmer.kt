@@ -149,14 +149,27 @@ object Mp4ExactTrimmer {
             val inInfo = MediaCodec.BufferInfo()
             val outInfo = MediaCodec.BufferInfo()
             val readBuffer = ByteBuffer.allocateDirect(2 * 1024 * 1024)
+            // Hard stall bound: a wedged codec must fail loudly with the
+            // loop state, never hang the caller.
+            val stallDeadlineMs = System.currentTimeMillis() + 120_000L
 
             while (!encoderDone) {
-                // Feed the decoder from the seek point onward.
-                if (!decoderEosQueued && !endSeen) {
+                if (System.currentTimeMillis() > stallDeadlineMs) {
+                    throw IOException(
+                        "exact trim stalled " +
+                            "(fed=${decoderEosQueued} decoderDone=${decoderEosSeen} " +
+                            "endSeen=${endSeen} eosSent=${encoderEosSignalled} " +
+                            "frames=${videoSamples} baseUs=${baseUs})"
+                    )
+                }
+                // Feed the decoder from the seek point until the first
+                // sample at or past the end, then queue EOS: the decoder
+                // drains every in-span frame before its EOS output.
+                if (!decoderEosQueued) {
                     val inIdx = decoder.dequeueInputBuffer(0)
                     if (inIdx >= 0) {
                         val pts = videoExtractor.sampleTime
-                        if (pts < 0) {
+                        if (pts < 0 || pts >= endUs) {
                             decoder.queueInputBuffer(
                                 inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM
                             )
