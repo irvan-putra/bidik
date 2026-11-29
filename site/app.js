@@ -10,7 +10,7 @@ function setSpan(a, b) { $("s").value = (a / 1000).toFixed(2); $("e").value = (b
 $("an").onclick = async () => {
   $("an").disabled = true; v.pause(); $("res").hidden = true;
   try {
-    const r = await BidikLoop.analyze(v, +$("mt").value / 100, +$("mb").value / 100, (d, t) => { $("ast").textContent = `Sampling frames ${d} of ${t}...`; });
+    const r = await BidikLoop.analyze(v, 0, 0, (d, t) => { $("ast").textContent = `Sampling frames ${d} of ${t}...`; });
     $("res").hidden = false; $("cands").replaceChildren(); $("out").replaceChildren(); $("xst").textContent = "";
     const list = r.candidates.length ? r.candidates : (r.bestEffort ? [r.bestEffort] : []);
     for (const c of list) { const b = document.createElement("button"); b.className = "alt"; b.textContent = `${(c.start / 1000).toFixed(2)}-${(c.end / 1000).toFixed(2)} s (${((c.end - c.start) / 1000).toFixed(2)} s, seam ${(c.seam * 100).toFixed(1)}%)`; b.onclick = () => setSpan(c.start, c.end); $("cands").appendChild(b); }
