@@ -98,6 +98,10 @@ class RetrieverFrameSource(file: File) : FrameSource {
 
     override fun durationMs(): Long = duration
 
+    // MediaMetadataRetriever is not thread-safe: the timeline's
+    // thumbnail loader thread and the dialog's preview coroutines share
+    // this one instance, so every native call is serialized.
+    @Synchronized
     override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap? {
         val full = try {
             retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
@@ -111,6 +115,7 @@ class RetrieverFrameSource(file: File) : FrameSource {
         return scaled
     }
 
+    @Synchronized
     override fun close() {
         try { retriever.release() } catch (e: Exception) { /* release is best-effort */ }
     }
@@ -121,7 +126,10 @@ class TrimTimelineView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    /** startMs, endMs, scrubbing, scrubMs after every visible change. */
+    /** startMs, endMs, scrubbing, previewMs after every visible
+     *  change. previewMs is the frame the host preview should show: the
+     *  scrub position while scrubbing, the dragged handle's time while
+     *  a handle moves, and the start handle's time at rest. */
     var listener: ((Long, Long, Boolean, Long) -> Unit)? = null
 
     private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -182,7 +190,13 @@ class TrimTimelineView @JvmOverloads constructor(
 
     private fun notifyChanged() {
         val s = selection ?: return
-        listener?.invoke(s.startMs, s.endMs, scrubbing, scrubMs)
+        val previewMs = when {
+            scrubbing -> scrubMs
+            dragTarget == DRAG_START -> s.startMs
+            dragTarget == DRAG_END -> s.endMs
+            else -> s.startMs
+        }
+        listener?.invoke(s.startMs, s.endMs, scrubbing, previewMs)
     }
 
     // ---- slot math (internal for host tests) ----------------------------
