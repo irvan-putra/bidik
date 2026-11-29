@@ -13,8 +13,12 @@ input[type=number]{font:inherit;width:6.5em;padding:6px;border-radius:8px;border
 .mut{color:var(--mut);font-size:.9em}a{color:var(--ac)}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}img{max-width:100%;border-radius:8px}
 </style></head><body><main>
 <h1>Bidik loop and GIF maker</h1>
-<p>Pick a screen recording from your device. This page looks for a stretch that plays as a seamless loop, lets you trim it by hand, and exports it as a looping GIF. It is the loop-and-GIF part of the Bidik Android app, re-written for the browser.</p>
-<p class="mut">The video stays on your device: nothing is uploaded. It does not capture web pages or record the screen; that stays in the Android app, where it uses the phone's own WebView and screen-recording consent. This version is a separate JavaScript reimplementation of Bidik's loop search and GIF writer, tested on synthetic clips only. It is not verified to match the Android build, and neither one is validated on a real phone yet. GIFs are capped at 20 s, use a fixed 216-colour palette with dithering, and a long clip is analysed only for its first 80 s.</p>
+<p>Pick a screen recording from your device. This page finds a stretch that plays as a seamless loop and exports it as a looping GIF.</p>
+<p class="mut">The video stays on your device: nothing is uploaded.</p>
+<details class="mut"><summary>Details</summary>
+<p>This page is a separate JavaScript version of the Bidik Android app's loop search and GIF writer. It is not validated on a real phone yet.</p>
+<p>GIFs are capped at 20 s, use a fixed 216-colour palette with dithering, and a long clip is analysed only for its first 80 s.</p>
+</details>
 <div class="card"><label class="btn">Choose a video<input id="f" type="file" accept="video/*"></label><span id="fn" class="mut"></span>
 <video id="v" controls playsinline muted preload="auto" style="margin-top:8px" hidden></video>
 <div class="row"><label>Ignore top <input id="mt" type="number" min="0" max="40" value="0"> %</label><label>bottom <input id="mb" type="number" min="0" max="40" value="0"> %</label></div>
