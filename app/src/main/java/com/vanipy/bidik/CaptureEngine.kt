@@ -657,7 +657,7 @@ internal class CaptureEngine(
         private val BASE_QUAD = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
 
         private const val MIME_TYPE = "video/avc"
-        private const val FRAME_RATE = 30
+        internal const val FRAME_RATE = 30
         private const val FRAME_INTERVAL_MS = 33L
         private const val EGL_RECORDABLE_ANDROID = 0x3142
         private const val DRAIN_TIMEOUT_NS = 3_000_000_000L

@@ -628,15 +628,19 @@ class MainActivity : AppCompatActivity() {
         }
         val state = TextView(this).apply { text = "looking for loop points..." }
         val candidatesBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // Start/end are frame numbers at the 30fps capture cadence:
+        // whole numbers, matching the frames the preview and the
+        // thumbnail strip actually show.
+        val fps = CaptureEngine.FRAME_RATE.toLong()
+        fun msToFrame(timeMs: Long): Long = Math.round(timeMs * fps / 1000.0)
+        fun frameToMs(frame: Long): Long = frame * 1000L / fps
         val startField = EditText(this).apply {
-            hint = "start (seconds)"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            hint = "start (frame)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
         }
         val endField = EditText(this).apply {
-            hint = "end (seconds)"
-            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
-                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            hint = "end (frame)"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
         }
         val exportBtn = Button(this).apply { text = "Export GIF" }
 
@@ -682,14 +686,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
         timeline.listener = { startMs, endMs, _, previewMs ->
-            startField.setText((startMs / 1000.0).toString())
-            endField.setText((endMs / 1000.0).toString())
+            startField.setText(msToFrame(startMs).toString())
+            endField.setText(msToFrame(endMs).toString())
             showFrameAt(previewMs)
         }
         fun applyFieldsToHandles() {
-            val s = (startField.text.toString().toDoubleOrNull() ?: return) * 1000
-            val e = (endField.text.toString().toDoubleOrNull() ?: return) * 1000
-            timeline.setSpan(s.toLong(), e.toLong())
+            val s = startField.text.toString().toLongOrNull() ?: return
+            val e = endField.text.toString().toLongOrNull() ?: return
+            timeline.setSpan(frameToMs(s), frameToMs(e))
         }
         startField.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) applyFieldsToHandles() }
         endField.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) applyFieldsToHandles() }
@@ -735,17 +739,17 @@ class MainActivity : AppCompatActivity() {
                 }
                 val fill = result.candidates.firstOrNull() ?: result.bestEffort
                 if (fill != null) {
-                    startField.setText((fill.startMs / 1000.0).toString())
-                    endField.setText((fill.endMs / 1000.0).toString())
+                    startField.setText(msToFrame(fill.startMs).toString())
+                    endField.setText(msToFrame(fill.endMs).toString())
                 }
                 for (c in result.candidates) {
                     candidatesBox.addView(Button(this@MainActivity).apply {
-                        text = "%.1fs to %.1fs - seam %d%%".format(
-                            c.startMs / 1000.0, c.endMs / 1000.0, (c.seam * 100).toInt()
+                        text = "frames %d to %d - seam %d%%".format(
+                            msToFrame(c.startMs), msToFrame(c.endMs), (c.seam * 100).toInt()
                         )
                         setOnClickListener {
-                            startField.setText((c.startMs / 1000.0).toString())
-                            endField.setText((c.endMs / 1000.0).toString())
+                            startField.setText(msToFrame(c.startMs).toString())
+                            endField.setText(msToFrame(c.endMs).toString())
                             timeline.setSpan(c.startMs, c.endMs)
                         }
                     })
@@ -754,10 +758,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         exportBtn.setOnClickListener {
-            val startMs = ((startField.text.toString().toDoubleOrNull() ?: -1.0) * 1000).toLong()
-            val endMs = ((endField.text.toString().toDoubleOrNull() ?: -1.0) * 1000).toLong()
-            if (startMs < 0 || endMs <= startMs) {
-                state.text = "start/end need numbers, end after start"
+            val startFrame = startField.text.toString().toLongOrNull() ?: -1L
+            val endFrame = endField.text.toString().toLongOrNull() ?: -1L
+            val startMs = frameToMs(startFrame)
+            val endMs = frameToMs(endFrame)
+            if (startFrame < 0 || endFrame <= startFrame) {
+                state.text = "start/end need frame numbers, end after start"
                 return@setOnClickListener
             }
             exportBtn.isEnabled = false
