@@ -28,10 +28,94 @@ object LoopAnalyzer {
     private const val FINE_FPS = 20
     private const val MAX_COARSE_FRAMES = 400
     private const val REFINE_WINDOW_MS = 400L
+    /** Wall-clock limit for one loop search; partial samples are used. */
+    const val SEARCH_BUDGET_MS = 45_000L
+    /** Cap on the sequential grid extraction (80s at 30fps). */
+    const val MAX_SEARCH_GRIDS = 2400
     // 64x36 keeps small on-screen animations (a few dp of a widget)
     // resolvable in the matching grids; 32x18 averaged them away.
     const val GRID_W = 64
     const val GRID_H = 36
+
+    /** Outcome of one search: the matcher's result plus how it ran. */
+    class Analysis(
+        val result: LoopFinder.Result,
+        val sampledFrames: Int,
+        val totalFrames: Int,
+        val stoppedEarly: Boolean,
+        val cancelled: Boolean,
+    )
+
+    /**
+     * Pure matching pass over an already-decoded grid sequence (the
+     * fast path: FrameDecoder.gridsForAnalysis decodes the clip once,
+     * sequentially, so no per-sample seeking happens at all). The
+     * coarse pass picks the grid nearest each 5fps tick; the refine
+     * windows read the full-rate sequence straight from memory.
+     */
+    fun analyzeFrames(frames: List<LoopFinder.Frame>): LoopFinder.Result {
+        if (frames.size < 3) return LoopFinder.Result(emptyList(), null)
+        val stepMs = 1000L / COARSE_FPS
+        val coarse = ArrayList<LoopFinder.Frame>()
+        var idx = 0
+        var tick = 0L
+        val last = frames.last().timeMs
+        while (tick * stepMs <= last) {
+            val target = tick * stepMs
+            while (idx + 1 < frames.size &&
+                Math.abs(frames[idx + 1].timeMs - target) <= Math.abs(frames[idx].timeMs - target)
+            ) {
+                idx++
+            }
+            if (coarse.isEmpty() || coarse.last() !== frames[idx]) coarse.add(frames[idx])
+            tick++
+        }
+        val coarseResult = LoopFinder.find(coarse)
+        val top = coarseResult.candidates.firstOrNull() ?: return coarseResult
+        val weights = LoopFinder.activityWeights(coarse) ?: return coarseResult
+        val refined = refineFromFrames(frames, top, weights) ?: return coarseResult
+        val reranked = LoopFinder.rankCandidates(
+            listOf(refined) + coarseResult.candidates.drop(1),
+            coarseResult.candidates.size
+        )
+        return LoopFinder.Result(reranked, null)
+    }
+
+    /** Endpoint refinement reading the full-rate grid sequence. */
+    private fun refineFromFrames(
+        all: List<LoopFinder.Frame>,
+        coarse: LoopFinder.Candidate,
+        weights: DoubleArray
+    ): LoopFinder.Candidate? {
+        fun window(centerMs: Long): List<LoopFinder.Frame> = all.filter {
+            it.timeMs >= centerMs - REFINE_WINDOW_MS && it.timeMs <= centerMs + REFINE_WINDOW_MS
+        }
+        val startW = window(coarse.startMs)
+        val endW = window(coarse.endMs)
+        if (startW.isEmpty() || endW.isEmpty()) return null
+        val endAnchor = endW.minByOrNull {
+            Math.abs(it.timeMs - coarse.endMs)
+        } ?: return null
+        var bestStart: LoopFinder.Frame? = null
+        var bestStartSeam = -1.0
+        for (f in startW) {
+            val seam = LoopFinder.similarity(f, endAnchor, weights)
+            if (seam > bestStartSeam) {
+                bestStartSeam = seam
+                bestStart = f
+            }
+        }
+        val start = bestStart ?: return null
+        var best: LoopFinder.Candidate? = null
+        for (f in endW) {
+            if (f.timeMs - start.timeMs < LoopFinder.MIN_LOOP_MS) continue
+            val seam = LoopFinder.similarity(start, f, weights)
+            if (best == null || seam > best.seam) {
+                best = LoopFinder.Candidate(start.timeMs, f.timeMs, seam)
+            }
+        }
+        return best
+    }
 
     fun analyze(
         src: File,
@@ -39,22 +123,29 @@ object LoopAnalyzer {
         maskBottomFraction: Float = 0f,
         durationMs: Long? = null,
         sampler: ((timeUs: Long) -> ByteArray?)? = null,
-        onProgress: ((sampled: Int, total: Int) -> Unit)? = null
-    ): LoopFinder.Result {
+        onProgress: ((sampled: Int, total: Int) -> Unit)? = null,
+        shouldStop: (() -> Boolean)? = null,
+        budgetMs: Long = SEARCH_BUDGET_MS
+    ): Analysis {
         val retriever = if (sampler == null) MediaMetadataRetriever() else null
+        val startedMs = System.currentTimeMillis()
+        var stoppedEarly = false
+        var cancelled = false
         try {
             retriever?.setDataSource(src.absolutePath)
             val sample: (Long) -> ByteArray? = sampler
                 ?: { timeUs -> sampleGrid(retriever!!, timeUs) }
             val clipMs = durationMs ?: retriever
                 ?.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                ?: return LoopFinder.Result(emptyList(), null)
+                ?: return Analysis(LoopFinder.Result(emptyList(), null), 0, 0, false, false)
             val stepMs = 1000L / COARSE_FPS
             val frameCount = ((clipMs / stepMs).toInt() + 1).coerceAtMost(MAX_COARSE_FRAMES)
             val skipTop = (GRID_H * maskTopFraction).toInt()
             val skipBottom = (GRID_H * maskBottomFraction).toInt()
             val frames = ArrayList<LoopFinder.Frame>(frameCount)
             for (k in 0 until frameCount) {
+                if (shouldStop?.invoke() == true) { cancelled = true; break }
+                if (System.currentTimeMillis() - startedMs > budgetMs) { stoppedEarly = true; break }
                 val t = k * stepMs
                 if (t >= clipMs) break
                 val grid = sample(t * 1000L) ?: break
@@ -62,12 +153,18 @@ object LoopAnalyzer {
                 onProgress?.invoke(frames.size, frameCount)
             }
             val coarse = LoopFinder.find(frames)
-            val top = coarse.candidates.firstOrNull() ?: return coarse
+            val top = coarse.candidates.firstOrNull()
+                ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
+            if (cancelled || stoppedEarly) {
+                return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
+            }
             // Refine scores endpoints against the same motion weights the
             // coarse pass found, so a small animated region keeps driving
             // the match at 20 fps too.
-            val weights = LoopFinder.activityWeights(frames) ?: return coarse
-            val refined = refine(sample, top, skipTop, skipBottom, weights) ?: return coarse
+            val weights = LoopFinder.activityWeights(frames)
+                ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
+            val refined = refine(sample, top, skipTop, skipBottom, weights)
+                ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
             // The refined seam is measured at 20 fps: it is the more
             // honest score. A coarse top that only LOOKED seamless at
             // 5 fps (sampling aliasing) must not keep the top slot over
@@ -77,7 +174,7 @@ object LoopAnalyzer {
                 listOf(refined) + coarse.candidates.drop(1),
                 coarse.candidates.size
             )
-            return LoopFinder.Result(reranked, null)
+            return Analysis(LoopFinder.Result(reranked, null), frames.size, frameCount, false, false)
         } finally {
             retriever?.release()
         }

@@ -38,17 +38,6 @@ import java.io.File
  * prototype was removed in 0.1.12; the last commit with it is tagged
  * `pre-pairing-removal`.)
  */
-/**
- * One-at-a-time gate for capture runs. The Run button and a second tap
- * while a run is active can fire together; overlapping runs would
- * collide on the run directory.
- */
-internal class RunGate {
-    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
-    fun tryAcquire(): Boolean = busy.compareAndSet(false, true)
-    fun release() = busy.set(false)
-}
-
 class MainActivity : AppCompatActivity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -58,9 +47,7 @@ class MainActivity : AppCompatActivity() {
      *  trim test, which cannot reach the dialog's custom views through
      *  the emulator's accessibility tree. */
     internal var trimDialogViews: Pair<android.widget.ImageView, TrimTimelineView>? = null
-    private lateinit var listView: LinearLayout
     internal lateinit var status: TextView
-    private lateinit var progress: ProgressBar
 
     // Per-session system consent for screen recording. The result token
     // backs exactly one recording session and is handed to the service.
@@ -84,14 +71,15 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var recordBtn: Button
     private lateinit var recordingsBox: LinearLayout
-    private lateinit var delayBtn: Button
-    private lateinit var autoStopBtn: Button
-    private lateinit var barsBtn: Button
-    private var soundBtn: Button? = null
-    private lateinit var micBtn: Button
-    private lateinit var motionBtn: Button
-    private lateinit var dotBtn: Button
-    private lateinit var shakeBtn: Button
+    private var updatingOptions = false
+    private lateinit var delayRow: LinearLayout
+    private lateinit var autoStopRow: LinearLayout
+    private lateinit var barsSwitch: android.widget.Switch
+    private var soundSwitch: android.widget.Switch? = null
+    private lateinit var micSwitch: android.widget.Switch
+    private lateinit var motionSwitch: android.widget.Switch
+    private lateinit var dotSwitch: android.widget.Switch
+    private lateinit var shakeSwitch: android.widget.Switch
 
     private val recordStatusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -138,87 +126,78 @@ class MainActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
         status = TextView(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(24, 8, 24, 8) }
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            visibility = View.GONE
-        }
         val diagnosticsBtn = Button(this).apply {
             text = "Diagnostics"
             setOnClickListener { showDiagnostics() }
         }
 
-        listView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         recordingsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val runBtn = Button(this).apply {
-            text = "Run capture"
-            setOnClickListener { runCapture() }
-        }
-        val optionsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        delayBtn = Button(this).apply {
-            setOnClickListener { RecordOptions.cycleDelay(this@MainActivity); renderRecordSection() }
-        }
-        autoStopBtn = Button(this).apply {
-            setOnClickListener { RecordOptions.cycleAutoStop(this@MainActivity); renderRecordSection() }
-        }
-        barsBtn = Button(this).apply {
-            setOnClickListener {
-                RecordOptions.setBarsHidden(this@MainActivity, !RecordOptions.barsHidden(this@MainActivity))
-                renderRecordSection()
-            }
-        }
-        optionsRow.addView(delayBtn, LinearLayout.LayoutParams(0, -2, 1f))
-        optionsRow.addView(autoStopBtn, LinearLayout.LayoutParams(0, -2, 1f))
-        optionsRow.addView(barsBtn, LinearLayout.LayoutParams(0, -2, 1f))
-        // Second row: the opt-in capture extras. Game sound needs Android
-        // 10's AudioPlaybackCapture, so its button exists only there; mic,
-        // motion, dot and shake work everywhere. All default off.
-        val captureRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        if (RecordOptions.soundSupported()) {
-            soundBtn = Button(this).apply {
-                setOnClickListener {
-                    RecordOptions.setSoundEnabled(
-                        this@MainActivity, !RecordOptions.soundEnabled(this@MainActivity)
-                    )
+        // Recording options, all visible at once: segmented value rows
+        // for start delay and auto-stop (no repeated tap-to-cycle),
+        // switches for the on/off extras with full-width labels that
+        // cannot truncate. The current value's segment reads disabled.
+        fun optionSwitch(label: String, onChange: (Boolean) -> Unit):
+                Pair<LinearLayout, android.widget.Switch> {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(TextView(this).apply {
+                text = label
+                setPadding(24, 8, 12, 8)
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            val sw = android.widget.Switch(this)
+            sw.setOnCheckedChangeListener { _, isOn ->
+                if (!updatingOptions) {
+                    onChange(isOn)
                     renderRecordSection()
                 }
             }
-            captureRow.addView(soundBtn, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(sw)
+            return row to sw
         }
-        micBtn = Button(this).apply {
-            setOnClickListener {
-                RecordOptions.setMicEnabled(
-                    this@MainActivity, !RecordOptions.micEnabled(this@MainActivity)
-                )
-                renderRecordSection()
+        delayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        autoStopRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val optionsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        optionsBox.addView(TextView(this).apply {
+            text = "Start delay"
+            setPadding(24, 8, 12, 0)
+        })
+        optionsBox.addView(delayRow)
+        optionsBox.addView(TextView(this).apply {
+            text = "Auto-stop"
+            setPadding(24, 8, 12, 0)
+        })
+        optionsBox.addView(autoStopRow)
+        val (barsRow, barsSw) = optionSwitch("Hide system bars") {
+            RecordOptions.setBarsHidden(this@MainActivity, it)
+        }
+        barsSwitch = barsSw
+        optionsBox.addView(barsRow)
+        if (RecordOptions.soundSupported()) {
+            val (row, sw) = optionSwitch("Game sound") {
+                RecordOptions.setSoundEnabled(this@MainActivity, it)
             }
+            soundSwitch = sw
+            optionsBox.addView(row)
         }
-        motionBtn = Button(this).apply {
-            setOnClickListener {
-                RecordOptions.setMotionEnabled(
-                    this@MainActivity, !RecordOptions.motionEnabled(this@MainActivity)
-                )
-                renderRecordSection()
-            }
+        val (micRow, micSw) = optionSwitch("Microphone") {
+            RecordOptions.setMicEnabled(this@MainActivity, it)
         }
-        dotBtn = Button(this).apply {
-            setOnClickListener {
-                RecordOptions.setDotEnabled(
-                    this@MainActivity, !RecordOptions.dotEnabled(this@MainActivity)
-                )
-                renderRecordSection()
-            }
+        micSwitch = micSw
+        optionsBox.addView(micRow)
+        val (motionRow, motionSw) = optionSwitch("Motion log (CSV sidecar)") {
+            RecordOptions.setMotionEnabled(this@MainActivity, it)
         }
-        shakeBtn = Button(this).apply {
-            setOnClickListener {
-                RecordOptions.setShakeEnabled(
-                    this@MainActivity, !RecordOptions.shakeEnabled(this@MainActivity)
-                )
-                renderRecordSection()
-            }
+        motionSwitch = motionSw
+        optionsBox.addView(motionRow)
+        val (dotRow, dotSw) = optionSwitch("Motion dot in the video") {
+            RecordOptions.setDotEnabled(this@MainActivity, it)
         }
-        captureRow.addView(micBtn, LinearLayout.LayoutParams(0, -2, 1f))
-        captureRow.addView(motionBtn, LinearLayout.LayoutParams(0, -2, 1f))
-        captureRow.addView(dotBtn, LinearLayout.LayoutParams(0, -2, 1f))
-        captureRow.addView(shakeBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        dotSwitch = dotSw
+        optionsBox.addView(dotRow)
+        val (shakeRow, shakeSw) = optionSwitch("Handycam shake") {
+            RecordOptions.setShakeEnabled(this@MainActivity, it)
+        }
+        shakeSwitch = shakeSw
+        optionsBox.addView(shakeRow)
         recordBtn = Button(this).apply {
             setOnClickListener { onRecordClicked() }
         }
@@ -231,26 +210,23 @@ class MainActivity : AppCompatActivity() {
         val mainColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(sectionHeader("Screen recording"))
-            addView(optionsRow)
-            addView(captureRow)
+            addView(optionsBox)
             addView(recordBtn)
             addView(recordingsBox)
-            addView(sectionHeader("Page captures"))
-            addView(runBtn)
-            addView(listView)
         }
         val mainScroll = ScrollView(this).apply { addView(mainColumn) }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(header)
             addView(status)
-            addView(progress)
             addView(mainScroll, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(diagnosticsBtn)
         }
 
         setContentView(content)
         DiagLog.log(this, "app", "open")
+        DiagLog.log(this, "store", "inventory",
+            detail = "store=" + RecordingStore.inventory(this))
 
         val filter = IntentFilter(ScreenRecordService.ACTION_STATUS)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -260,15 +236,8 @@ class MainActivity : AppCompatActivity() {
             registerReceiver(recordStatusReceiver, filter)
         }
         renderRecordSection()
-        refreshList()
     }
 
-    internal val runGate = RunGate()
-
-    // Queues run on the local file transport: capture-queue.json in the
-    // app's files dir in, result files out.
-    private val localTransport by lazy { LocalQueueTransport(filesDir) }
-    internal fun currentTransport(): QueueTransport = localTransport
 
     /**
      * Android requires the RECORD_AUDIO runtime grant for app-sound
@@ -315,15 +284,24 @@ class MainActivity : AppCompatActivity() {
     internal fun renderRecordSection() {
         val activeName = RecordingStore.activeName(this)
         recordBtn.text = if (activeName != null) "Stop recording" else "Record screen"
-        delayBtn.text = "start delay: ${RecordOptions.delayLabel(RecordOptions.delaySeconds(this))}"
-        autoStopBtn.text = "auto-stop: ${RecordOptions.autoStopLabel(RecordOptions.autoStopSeconds(this))}"
-        barsBtn.text = if (RecordOptions.barsHidden(this)) "system bars: hidden" else "system bars: shown"
-        soundBtn?.text =
-            if (RecordOptions.soundEnabled(this)) "game sound: on" else "game sound: off"
-        micBtn.text = if (RecordOptions.micEnabled(this)) "mic: on" else "mic: off"
-        motionBtn.text = if (RecordOptions.motionEnabled(this)) "motion: on" else "motion: off"
-        dotBtn.text = if (RecordOptions.dotEnabled(this)) "dot: on" else "dot: off"
-        shakeBtn.text = if (RecordOptions.shakeEnabled(this)) "shake: on" else "shake: off"
+        updatingOptions = true
+        buildSegments(delayRow, RecordOptions.DELAY_CHOICES, RecordOptions.delaySeconds(this),
+            { v -> if (v == 0) "off" else "${v}s" }) { v ->
+            RecordOptions.setDelaySeconds(this, v)
+            renderRecordSection()
+        }
+        buildSegments(autoStopRow, RecordOptions.AUTOSTOP_CHOICES, RecordOptions.autoStopSeconds(this),
+            { v -> if (v == 0) "off" else if (v < 60) "${v}s" else "${v / 60}m" }) { v ->
+            RecordOptions.setAutoStopSeconds(this, v)
+            renderRecordSection()
+        }
+        barsSwitch.isChecked = RecordOptions.barsHidden(this)
+        soundSwitch?.isChecked = RecordOptions.soundEnabled(this)
+        micSwitch.isChecked = RecordOptions.micEnabled(this)
+        motionSwitch.isChecked = RecordOptions.motionEnabled(this)
+        dotSwitch.isChecked = RecordOptions.dotEnabled(this)
+        shakeSwitch.isChecked = RecordOptions.shakeEnabled(this)
+        updatingOptions = false
         recordingsBox.removeAllViews()
         val recordings = RecordingStore.listSharable(this)
         if (recordings.isNotEmpty()) {
@@ -332,8 +310,12 @@ class MainActivity : AppCompatActivity() {
                 setPadding(24, 16, 24, 4)
             })
             for (file in recordings) {
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                row.addView(TextView(this).apply {
+                // The name goes on its own full-width line: four wide
+                // buttons beside it squeezed it to zero width (the
+                // "video is gone" scare: the row was there, the name
+                // was not).
+                val entry = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                entry.addView(TextView(this).apply {
                     val bytes = file.length()
                     val size = if (bytes < 1024 * 1024) {
                         "${bytes / 1024} KB"
@@ -341,8 +323,9 @@ class MainActivity : AppCompatActivity() {
                         "${bytes / (1024 * 1024)} MB"
                     }
                     text = "${file.name}  $size"
-                    setPadding(24, 20, 24, 20)
-                }, LinearLayout.LayoutParams(0, -2, 1f))
+                    setPadding(24, 20, 24, 4)
+                })
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 if (file.extension == "mp4") {
                     row.addView(Button(this).apply {
                         text = "Trim"
@@ -361,8 +344,31 @@ class MainActivity : AppCompatActivity() {
                     text = "Delete"
                     setOnClickListener { confirmDeleteRecording(file) }
                 })
-                recordingsBox.addView(row)
+                entry.addView(row)
+                recordingsBox.addView(entry)
             }
+        }
+    }
+
+    /**
+     * One segmented value row: every choice visible, the current one
+     * disabled so it reads as pressed. Rebuilt on each render.
+     */
+    private fun buildSegments(
+        row: LinearLayout,
+        choices: IntArray,
+        current: Int,
+        format: (Int) -> String,
+        onPick: (Int) -> Unit
+    ) {
+        row.removeAllViews()
+        for (c in choices) {
+            val b = Button(this).apply {
+                text = format(c)
+                isEnabled = c != current
+                setOnClickListener { onPick(c) }
+            }
+            row.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
         }
     }
 
@@ -419,6 +425,8 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Delete") { _, _ ->
                 if (RecordingStore.delete(this, file.name)) {
                     DiagLog.log(this, "record", "deleted", detail = file.name)
+                    DiagLog.log(this, "store", "inventory",
+                        detail = "store=" + RecordingStore.inventory(this))
                 }
                 renderRecordSection()
             }
@@ -573,10 +581,69 @@ class MainActivity : AppCompatActivity() {
         // crops away, so a clock change there cannot break a match. Its
         // sampling goes through the same FrameDecoder gate at the lowest
         // priority, so it can no longer starve or break the preview.
+        // The loop search decodes the clip ONCE, sequentially, into
+        // luma grids (FrameDecoder.gridsForAnalysis), then matches in
+        // memory: the 0.1.12 per-sample seek pass made each of ~76
+        // samples decode from the previous keyframe again, minutes on
+        // a hardware decoder, with no progress shown - the "search
+        // never ends" report. If the sequential pass fails it falls
+        // back to the seek sampler, now with a time budget and a skip
+        // button. Sampling shares the app-wide FrameDecoder gate at
+        // the lowest priority, so the preview keeps working meanwhile.
         val bands = if (RecordOptions.barsHidden(this)) SystemBars.bands(this) else null
         val metrics = resources.displayMetrics
+        val searchCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val skipSearchBtn = Button(this).apply {
+            text = "Skip search"
+            setOnClickListener { searchCancelled.set(true) }
+        }
+        box.addView(skipSearchBtn, box.indexOfChild(candidatesBox) + 1)
         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            val result = try {
+            val searchStart = System.currentTimeMillis()
+            val path = file.absolutePath
+            val clipMs = frameSource.durationMs()
+            val totalFrames = if (clipMs > 0) (clipMs * fps / 1000L).toInt() + 1 else 0
+            fun reportProgress(stage: String, done: Int, total: Int) {
+                val secs = (System.currentTimeMillis() - searchStart) / 1000
+                launch(kotlinx.coroutines.Dispatchers.Main) {
+                    state.text = "loop search: $stage $done of $total (${secs}s)..."
+                }
+            }
+            val grids = FrameDecoder.gridsForAnalysis(
+                path,
+                LoopAnalyzer.GRID_W,
+                LoopAnalyzer.GRID_H,
+                LoopAnalyzer.MAX_SEARCH_GRIDS,
+                LoopAnalyzer.SEARCH_BUDGET_MS,
+                onProgress = { done, total -> reportProgress("reading frames", done, total) },
+                shouldStop = { searchCancelled.get() }
+            )
+            val analysis: LoopAnalyzer.Analysis? = if (grids != null && grids.size >= 3) {
+                reportProgress("comparing", grids.size, grids.size)
+                val skipTop = (LoopAnalyzer.GRID_H *
+                    (if (bands != null && metrics.heightPixels > 0) {
+                        bands.topPx.toFloat() / metrics.heightPixels
+                    } else 0f)).toInt()
+                val skipBottom = (LoopAnalyzer.GRID_H *
+                    (if (bands != null && metrics.heightPixels > 0) {
+                        bands.bottomPx.toFloat() / metrics.heightPixels
+                    } else 0f)).toInt()
+                val frames = grids.map {
+                    LoopFinder.Frame(
+                        it.timeMs, LoopAnalyzer.GRID_W, LoopAnalyzer.GRID_H,
+                        it.luma, skipTop, skipBottom
+                    )
+                }
+                val found = LoopAnalyzer.analyzeFrames(frames)
+                LoopAnalyzer.Analysis(
+                    found, grids.size, totalFrames,
+                    stoppedEarly = totalFrames > 0 && grids.size < totalFrames - 1,
+                    cancelled = searchCancelled.get()
+                )
+            } else {
+                null
+            }
+            val final: LoopAnalyzer.Analysis = analysis ?: try {
                 LoopAnalyzer.analyze(
                     file,
                     maskTopFraction = if (bands != null && metrics.heightPixels > 0) {
@@ -585,29 +652,48 @@ class MainActivity : AppCompatActivity() {
                     maskBottomFraction = if (bands != null && metrics.heightPixels > 0) {
                         bands.bottomPx.toFloat() / metrics.heightPixels
                     } else 0f,
-                    durationMs = frameSource.durationMs(),
+                    durationMs = clipMs,
                     sampler = { timeUs ->
                         FrameDecoder.frameAt(
-                            file.absolutePath, timeUs, 320,
+                            path, timeUs, 320,
                             FrameDecoder.PRIORITY_ANALYSIS
                         )?.let { LoopAnalyzer.gridOf(it) }
-                    }
+                    },
+                    onProgress = { sampled, total -> reportProgress("sampling", sampled, total) },
+                    shouldStop = { searchCancelled.get() }
                 )
             } catch (e: Exception) {
                 launch(kotlinx.coroutines.Dispatchers.Main) {
                     state.text = "loop search failed; type the span by hand"
+                    skipSearchBtn.visibility = android.view.View.GONE
                 }
                 return@launch
             }
             launch(kotlinx.coroutines.Dispatchers.Main) {
+                skipSearchBtn.visibility = android.view.View.GONE
+                val result = final.result
+                val prefix = when {
+                    final.cancelled ->
+                        "search skipped after ${final.sampledFrames} frames - "
+                    final.stoppedEarly ->
+                        "searched ${final.sampledFrames} of ${final.totalFrames} frames (time limit) - "
+                    else -> ""
+                }
                 if (result.candidates.isEmpty()) {
-                    state.text = if (result.bestEffort != null) {
+                    val base = if (result.bestEffort != null) {
                         "no clean loop found; best guess filled in - adjust by hand"
                     } else {
                         "no loop found in this recording; type the span by hand"
                     }
+                    val motionCsv = java.io.File(
+                        RecordingStore.dir(this@MainActivity),
+                        file.nameWithoutExtension + ".motion.csv"
+                    ).exists()
+                    state.text = prefix + base + if (motionCsv) {
+                        " (motion capture was on for this recording; a moving dot or shake breaks the loop match - re-record with motion, dot and shake off)"
+                    } else ""
                 } else {
-                    state.text = "loop points found; tap one or adjust by hand:"
+                    state.text = prefix + "loop points found; tap one or adjust by hand:"
                 }
                 val fill = result.candidates.firstOrNull() ?: result.bestEffort
                 if (fill != null) {
@@ -638,42 +724,44 @@ class MainActivity : AppCompatActivity() {
                 state.text = "start/end need frame numbers, end after start"
                 return@setOnClickListener
             }
+            // Wraparound check: a GIF loops instantly, so a span whose
+            // first and last frames differ visibly (a page switch
+            // inside it, say) flashes every cycle. Warn before
+            // exporting; exporting anyway stays possible.
             exportBtn.isEnabled = false
-            state.text = "exporting..."
+            state.text = "checking the loop wraparound..."
             scope.launch(kotlinx.coroutines.Dispatchers.Default) {
-                try {
-                    val target = RecordingStore.newGifFile(this@MainActivity)
-                    val partial = java.io.File(cacheDir, target.name + ".part")
-                    partial.delete()
-                    val outcome = GifExporter.export(file, startMs, endMs, partial,
-                        onProgress = { done, total ->
-                            launch(kotlinx.coroutines.Dispatchers.Main) {
-                                state.text = "exporting frame $done of about $total..."
-                            }
-                        },
-                        decodeFrameAt = { timeUs ->
-                            FrameDecoder.frameAt(
-                                file.absolutePath, timeUs,
-                                GifExporter.DEFAULT_MAX_WIDTH,
-                                FrameDecoder.PRIORITY_EXPORT
+                val a = FrameDecoder.frameAt(
+                    file.absolutePath, startMs * 1000L, 320,
+                    FrameDecoder.PRIORITY_EXPORT
+                )?.let { LoopAnalyzer.gridOf(it) }
+                val b = FrameDecoder.frameAt(
+                    file.absolutePath, endMs * 1000L, 320,
+                    FrameDecoder.PRIORITY_EXPORT
+                )?.let { LoopAnalyzer.gridOf(it) }
+                val seam = if (a != null && b != null) {
+                    LoopFinder.seamScore(
+                        LoopFinder.Frame(startMs, LoopAnalyzer.GRID_W, LoopAnalyzer.GRID_H, a),
+                        LoopFinder.Frame(endMs, LoopAnalyzer.GRID_W, LoopAnalyzer.GRID_H, b)
+                    )
+                } else 1.0
+                launch(kotlinx.coroutines.Dispatchers.Main) {
+                    if (seam < 0.90) {
+                        exportBtn.isEnabled = true
+                        state.text = "span does not loop - adjust or export anyway"
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("This span does not loop")
+                            .setMessage(
+                                "The first and last frames match only ${(seam * 100).toInt()}%, " +
+                                    "so the GIF will jump at the wraparound. Export anyway?"
                             )
-                        })
-                    if (!partial.renameTo(target) || outcome.bytes <= 0) {
-                        partial.delete()
-                        throw java.io.IOException("could not move the GIF into place")
-                    }
-                    DiagLog.log(this@MainActivity, "gif", "exported",
-                        detail = "frames=${outcome.frames}")
-                    launch(kotlinx.coroutines.Dispatchers.Main) {
-                        state.text = "saved ${target.name} (${outcome.width}x${outcome.height}, " +
-                            "${outcome.frames} frames, loops forever)"
-                        exportBtn.isEnabled = true
-                        renderRecordSection()
-                    }
-                } catch (e: Exception) {
-                    launch(kotlinx.coroutines.Dispatchers.Main) {
-                        state.text = "GIF export failed: ${e.message}"
-                        exportBtn.isEnabled = true
+                            .setPositiveButton("Export anyway") { _, _ ->
+                                runGifExport(file, startMs, endMs, exportBtn, state)
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    } else {
+                        runGifExport(file, startMs, endMs, exportBtn, state)
                     }
                 }
             }
@@ -709,6 +797,8 @@ class MainActivity : AppCompatActivity() {
                         }
                         DiagLog.log(this@MainActivity, "mp4trim", "exported",
                             detail = "frames=${outcome.videoSamples}")
+                        DiagLog.log(this@MainActivity, "store", "inventory",
+                            detail = "store=" + RecordingStore.inventory(this@MainActivity))
                         launch(kotlinx.coroutines.Dispatchers.Main) {
                             state.text = "saved ${target.name} (${outcome.videoSamples} frames" +
                                 (if (outcome.audioSamples > 0) ", with sound" else "") +
@@ -730,6 +820,8 @@ class MainActivity : AppCompatActivity() {
                         }
                         DiagLog.log(this@MainActivity, "mp4trim", "exported",
                             detail = "frames=${outcome.videoSamples}")
+                        DiagLog.log(this@MainActivity, "store", "inventory",
+                            detail = "store=" + RecordingStore.inventory(this@MainActivity))
                         launch(kotlinx.coroutines.Dispatchers.Main) {
                             val snap = outcome.actualStartMs - startMs
                             state.text = "saved ${target.name} (${outcome.videoSamples} frames" +
@@ -756,64 +848,65 @@ class MainActivity : AppCompatActivity() {
         renderRecordSection()
     }
 
-    private fun refreshList(after: (() -> Unit)? = null) {
-        scope.launch {
-            val queue = try { currentTransport().fetchQueue() } catch (e: Exception) {
-                status.text = "queue sync failed: ${e.message}"
-                emptyList()
+    /** GIF export body, run after the wraparound check passes. */
+    private fun runGifExport(
+        file: File,
+        startMs: Long,
+        endMs: Long,
+        exportBtn: Button,
+        state: TextView
+    ) {
+        exportBtn.isEnabled = false
+        state.text = "exporting..."
+        scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            try {
+                val target = RecordingStore.newGifFile(this@MainActivity)
+                val partial = java.io.File(cacheDir, target.name + ".part")
+                partial.delete()
+                val outcome = GifExporter.export(file, startMs, endMs, partial,
+                    onProgress = { done, total ->
+                        launch(kotlinx.coroutines.Dispatchers.Main) {
+                            state.text = "exporting frame $done of about $total..."
+                        }
+                    },
+                    decodeFrameAt = { timeUs ->
+                        FrameDecoder.frameAt(
+                            file.absolutePath, timeUs,
+                            GifExporter.DEFAULT_MAX_WIDTH,
+                            FrameDecoder.PRIORITY_EXPORT
+                        )
+                    })
+                if (!partial.renameTo(target) || outcome.bytes <= 0) {
+                    partial.delete()
+                    throw java.io.IOException("could not move the GIF into place")
+                }
+                DiagLog.log(this@MainActivity, "gif", "exported",
+                    detail = "frames=${outcome.frames}")
+                DiagLog.log(this@MainActivity, "store", "inventory",
+                    detail = "store=" + RecordingStore.inventory(this@MainActivity))
+                launch(kotlinx.coroutines.Dispatchers.Main) {
+                    state.text = "saved ${target.name} (${outcome.width}x${outcome.height}, " +
+                        "${outcome.frames} frames, loops forever)"
+                    exportBtn.isEnabled = true
+                    renderRecordSection()
+                }
+            } catch (e: Exception) {
+                launch(kotlinx.coroutines.Dispatchers.Main) {
+                    state.text = "GIF export failed: ${e.message}"
+                    exportBtn.isEnabled = true
+                }
             }
-            listView.removeAllViews()
-            for (job in queue) {
-                listView.addView(TextView(this@MainActivity).apply {
-                    text = "${job.id}  ${job.url}"
-                    setPadding(24, 20, 24, 20)
-                })
-            }
-            if (queue.isEmpty()) {
-                listView.addView(TextView(this@MainActivity).apply {
-                    text = "no pages queued"
-                    setPadding(24, 20, 24, 20)
-                })
-            }
-            after?.invoke()
         }
     }
 
-    private fun runCapture() {
-        // One run at a time: two taps while a run is active collide on
-        // the run directory without this gate.
-        if (!runGate.tryAcquire()) {
-            status.text = "a run is already in progress"
-            DiagLog.log(this, "run", "rejected", detail = "already in progress")
-            return
-        }
-        progress.visibility = View.VISIBLE
-        status.text = "running..."
-        scope.launch {
-            try {
-                // Every run archives into its own unique directory.
-                // Captures are kept, never auto-deleted, and are gone
-                // only when the app's data is cleared.
-                val outDir = newRunDir(filesDir)
-                val outcome = try {
-                    CaptureRunner(this@MainActivity, currentTransport(), outDir).runOnce()
-                } catch (e: Exception) {
-                    status.text = "run failed: ${e.message}"
-                    progress.visibility = View.GONE
-                    return@launch
-                }
-                progress.visibility = View.GONE
-                status.text = "done: ${outcome.ok} ok, ${outcome.failed} failed"
-            } finally {
-                runGate.release()
-            }
-        }
-    }
 
     internal fun showDiagnostics() {
         val view = ScrollView(this).apply {
             addView(TextView(this@MainActivity).apply {
-                text = DiagLog.tail(this@MainActivity)
+                text = DiagLog.tail(this@MainActivity) +
+                    "
+
+recordings dir: " + RecordingStore.inventory(this@MainActivity)
                 setPadding(24, 16, 24, 16)
                 typeface = android.graphics.Typeface.MONOSPACE
                 textSize = 11f
@@ -840,13 +933,6 @@ class MainActivity : AppCompatActivity() {
             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(android.content.Intent.createChooser(intent, "Share diagnostics"))
-    }
-
-    internal fun newRunDir(base: File): File {
-        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss-SSS", java.util.Locale.US)
-            .format(java.util.Date())
-        val suffix = (1000..9999).random()
-        return File(base, "captures/run-$stamp-$suffix")
     }
 
     override fun onDestroy() {

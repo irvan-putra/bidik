@@ -3,10 +3,9 @@
     "permissions_baseline": [
       "android.permission.FOREGROUND_SERVICE",
       "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
-      "android.permission.INTERNET",
       "android.permission.POST_NOTIFICATIONS",
       "android.permission.RECORD_AUDIO"
     ],
-    "permissions_note": "FOREGROUND_SERVICE_DATA_SYNC removed in 0.1.12 with the DeltaChat pairing transport it served (pre-removal commit tagged pre-pairing-removal). MediaProjection foreground-service permission required for the screen recorder targeting API34. RECORD_AUDIO authorized 2026-11-20 for optional game-sound and microphone recording; Android requires it even for internal game-audio capture via AudioPlaybackCapture."
+    "permissions_note": "FOREGROUND_SERVICE_DATA_SYNC removed in 0.1.12 with the DeltaChat pairing transport it served (pre-removal commit tagged pre-pairing-removal). MediaProjection foreground-service permission required for the screen recorder targeting API34. RECORD_AUDIO authorized 2026-11-20 for optional game-sound and microphone recording; Android requires it even for internal game-audio capture via AudioPlaybackCapture. INTERNET removed in 0.1.13 with the page-capture feature it served (pre-removal commit tagged pre-capture-removal); nothing in the app uses the network anymore."
   }
 }
