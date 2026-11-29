@@ -130,19 +130,36 @@ class TrimTimelineRenderTest {
         }
 
         // Dragging the END handle: the preview tracks the end time, not
-        // the start (the reported phone bug).
+        // the start (the reported phone bug), and it KEEPS that frame
+        // when the finger lifts instead of snapping back to the start
+        // handle (the rest of that bug: the preview always fell back to
+        // the start frame on release).
         touch(android.view.MotionEvent.ACTION_DOWN, 482f)
         touch(android.view.MotionEvent.ACTION_MOVE, 300f)
         assertEquals(3000L, previewMs)
         touch(android.view.MotionEvent.ACTION_UP, 300f)
+        assertEquals(3000L, previewMs)
 
-        // Dragging the START handle: the preview tracks the start time.
+        // Dragging the START handle: the preview tracks and keeps the
+        // start time.
         touch(android.view.MotionEvent.ACTION_DOWN, 118f)
         touch(android.view.MotionEvent.ACTION_MOVE, 60f)
         assertEquals(600L, previewMs)
         touch(android.view.MotionEvent.ACTION_UP, 60f)
-
-        // At rest the preview rests on the start handle's frame.
         assertEquals(600L, previewMs)
+
+        // Scrubbing inspects any frame; on release the preview stays
+        // where the finger lifted, not back on a handle.
+        touch(android.view.MotionEvent.ACTION_DOWN, 450f)
+        assertEquals(4500L, previewMs)
+        touch(android.view.MotionEvent.ACTION_MOVE, 240f)
+        assertEquals(2400L, previewMs)
+        touch(android.view.MotionEvent.ACTION_UP, 240f)
+        assertEquals(2400L, previewMs)
+
+        // A loop-candidate fill (setSpan) moves the preview to the new
+        // start so it never rests on a frame outside the picked span.
+        view.setSpan(1000, 2000)
+        assertEquals(1000L, previewMs)
     }
 }
