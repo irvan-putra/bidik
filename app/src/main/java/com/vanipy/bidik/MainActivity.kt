@@ -904,9 +904,7 @@ class MainActivity : AppCompatActivity() {
         val view = ScrollView(this).apply {
             addView(TextView(this@MainActivity).apply {
                 text = DiagLog.tail(this@MainActivity) +
-                    "
-
-recordings dir: " + RecordingStore.inventory(this@MainActivity)
+                    "\n\nrecordings dir: " + RecordingStore.inventory(this@MainActivity)
                 setPadding(24, 16, 24, 16)
                 typeface = android.graphics.Typeface.MONOSPACE
                 textSize = 11f
