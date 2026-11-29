@@ -24,6 +24,45 @@ import java.nio.ByteBuffer
  */
 object Mp4Trimmer {
 
+    /**
+     * Sync-sample (keyframe) times of the video track, in ms. Reads the
+     * container index only - no decoder is touched, so this is safe to
+     * run any time, even beside an active decode. Drawn as tick marks on
+     * the trim timeline so a copy-cut's possible start points are
+     * visible while dragging.
+     */
+    fun syncPointsMs(source: File): LongArray {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(source.absolutePath)
+            var videoIndex = -1
+            for (i in 0 until extractor.trackCount) {
+                val mime = extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)
+                if (mime != null && mime.startsWith("video/")) {
+                    videoIndex = i
+                    break
+                }
+            }
+            if (videoIndex < 0) return LongArray(0)
+            extractor.selectTrack(videoIndex)
+            extractor.seekTo(0, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val out = ArrayList<Long>()
+            while (true) {
+                val pts = extractor.sampleTime
+                if (pts < 0) break
+                if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
+                    out.add(pts / 1000L)
+                }
+                if (!extractor.advance()) break
+            }
+            return out.toLongArray()
+        } catch (e: Exception) {
+            return LongArray(0)
+        } finally {
+            extractor.release()
+        }
+    }
+
     data class Result(
         /** Where the video really starts (keyframe), ms in source time. */
         val actualStartMs: Long,

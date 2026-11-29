@@ -12,10 +12,8 @@ import org.robolectric.RobolectricTestRunner
 import java.io.File
 
 /**
- * Regression coverage for overlapping runs: the Run button, the on-open
- * auto run and the post-pairing callback can fire together, and a second
- * run would share DcQueueTransport.lastQueueId (wrong ledger) and could
- * collide on the run directory.
+ * Regression coverage for overlapping runs: a second run started while
+ * one is active would collide with it on the run directory.
  */
 @RunWith(RobolectricTestRunner::class)
 class RunGateTest {

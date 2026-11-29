@@ -54,55 +54,14 @@ class MainActivityRenderTest {
 
         assertTrue("Record screen button must be present", findButton(root, "Record screen"))
         assertTrue("Run capture button must be present", findButton(root, "Run capture"))
-        assertTrue("Menu button must be present", findButton(root, "Menu"))
-        // The drawer is part of the hierarchy even while closed.
-        assertTrue("Diagnostics must stay reachable in the menu", findButton(root, "Diagnostics"))
-        // Fresh install: the sync status must be visible on the main
-        // screen without steering into a new standalone account.
+        // One-tap diagnostics on the main screen; the side menu (and
+        // its pairing setup) was removed in 0.1.12.
+        assertTrue("Diagnostics button must be on the main screen", findButton(root, "Diagnostics"))
+        assertTrue("the old Menu button must be gone", !findButton(root, "Menu"))
         assertTrue(
-            "sync status hint must be visible while unpaired",
-            findButton(root, "Messaging sync: not connected (see menu)")
+            "the messaging-sync hint must be gone",
+            !findButton(root, "Messaging sync: not connected (see menu)")
         )
-        // The menu must start closed: home screen is the everyday view.
-        assertTrue(
-            "menu must start closed",
-            !activity.drawer.isDrawerOpen(androidx.core.view.GravityCompat.START)
-        )
-    }
-
-    @Test
-    fun menuOpensToSetupAndDiagnostics() {
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        val activity = controller.get()
-        Thread.sleep(1500)
-        val root = activity.window.decorView
-        val w = 1080 / 2
-        val h = 2400 / 2
-        root.measure(
-            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
-        )
-        root.layout(0, 0, w, h)
-        // DrawerLayout tracks open state only after a layout pass, and
-        // Robolectric never ticks the drag animation, so open without
-        // animating.
-        activity.drawer.openDrawer(androidx.core.view.GravityCompat.START, false)
-        root.measure(
-            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
-        )
-        root.layout(0, 0, w, h)
-        assertTrue(
-            "menu did not open",
-            activity.drawer.isDrawerOpen(androidx.core.view.GravityCompat.START)
-        )
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bmp.eraseColor(android.graphics.Color.WHITE)
-        root.draw(Canvas(bmp))
-        val out = File("/tmp/bidik-menu-open.png")
-        FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        assertTrue("render missing: $out", out.exists() && out.length() > 5_000)
-        assertTrue("Diagnostics must be in the menu", findButton(root, "Diagnostics"))
     }
 
     @Test
@@ -171,45 +130,4 @@ class MainActivityRenderTest {
             }
             return false
         }
-    }
-
-    @Test
-    fun setupContentIsScrollableAndFullyLaidOut() {
-        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        val activity = controller.get()
-        Thread.sleep(1500)
-        // The setup box must live inside a ScrollView: its content
-        // (account, pairing, retention notes) can exceed the leftover
-        // screen on small phones and would otherwise be unreachable.
-        assertTrue(
-            "setupBox must be wrapped in a ScrollView",
-            activity.setupBox.parent is android.widget.ScrollView
-        )
-        // Lay the setup content out at its full height and render it,
-        // proving every row - including the retention note at the
-        // bottom - is reachable by scrolling.
-        val box = activity.setupBox
-        val w = 540
-        box.measure(
-            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        val h = box.measuredHeight
-        assertTrue("setup content suspiciously short: $h", h > 100)
-        // The retention note must be the LAST row so it is present in the
-        // unprovisioned state (the branch returns before pairing views).
-        val last = box.getChildAt(box.childCount - 1)
-        assertTrue(
-            "last setup row should be the retention note",
-            last is android.widget.TextView &&
-                last.text.contains("archived per run")
-        )
-        box.layout(0, 0, w, h)
-        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        bmp.eraseColor(android.graphics.Color.WHITE)
-        box.draw(Canvas(bmp))
-        val out = File("/tmp/bidik-setup-full.png")
-        FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        assertTrue("render missing: $out", out.exists() && out.length() > 5_000)
-    }
-}
+    }}

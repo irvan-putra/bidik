@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -20,11 +21,6 @@ import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.view.GravityCompat
-import androidx.drawerlayout.widget.DrawerLayout
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
-import com.vanipy.bidik.bot.DcQueueTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,25 +30,17 @@ import java.io.File
 
 /**
  * Home screen: plain-language status first, then the everyday controls
- * (screen recording, page captures, the queue). Messaging setup and
- * diagnostics live in the hidden left menu so the main screen stays
- * readable; every function from the prototype layout is kept, only
- * tucked away.
+ * (screen recording, page captures, the queue), with diagnostics one
+ * tap away at the bottom.
  *
- * Two stages:
- * - Prototype (unpaired): local file transport, manual Run button, and
- *   a visible hint that opens the setup menu.
- * - Paired: on open the app syncs the queue from the paired contact and
- *   runs the capture pass automatically - the target flow. The Run button
- *   stays only as a manual re-run.
- *
- * Account creation and pairing are explicit user actions from the setup
- * section; the app never creates an account on first launch.
+ * Page-capture queues run on the local file transport: a queue JSON in
+ * the app's files dir in, result files out. (The messaging pairing
+ * prototype was removed in 0.1.12; the last commit with it is tagged
+ * `pre-pairing-removal`.)
  */
 /**
- * One-at-a-time gate for capture runs. The Run button, the on-open auto
- * run and the post-pairing callback can all fire together; overlapping
- * runs would share DcQueueTransport.lastQueueId (wrong ledger) and
+ * One-at-a-time gate for capture runs. The Run button and a second tap
+ * while a run is active can fire together; overlapping runs would
  * collide on the run directory.
  */
 internal class RunGate {
@@ -73,13 +61,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var listView: LinearLayout
     internal lateinit var status: TextView
     private lateinit var progress: ProgressBar
-    internal lateinit var setupBox: LinearLayout
-
-    private val qrScanner =
-        registerForActivityResult(ScanContract()) { result ->
-            val contents = result.contents
-            if (contents != null) completePairing(contents)
-        }
 
     // Per-session system consent for screen recording. The result token
     // backs exactly one recording session and is handed to the service.
@@ -101,9 +82,7 @@ class MainActivity : AppCompatActivity() {
             renderRecordSection()
         }
 
-    internal lateinit var drawer: DrawerLayout
     private lateinit var recordBtn: Button
-    private lateinit var menuHintBtn: Button
     private lateinit var recordingsBox: LinearLayout
     private lateinit var delayBtn: Button
     private lateinit var autoStopBtn: Button
@@ -144,21 +123,17 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FrameDecoder.attach(this)
 
         // Main content: title, status, then one scrolling column with the
         // everyday sections. Section headers make the screen readable at a
-        // glance; everything the prototype layout had is still here.
-        val menuBtn = Button(this).apply {
-            text = "Menu"
-            setOnClickListener { drawer.openDrawer(GravityCompat.START) }
-        }
+        // glance.
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(menuBtn)
             addView(TextView(this@MainActivity).apply {
                 text = "bidik"
                 textSize = 20f
-                setPadding(16, 8, 8, 8)
+                setPadding(24, 8, 8, 8)
                 gravity = Gravity.CENTER_VERTICAL
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
@@ -166,9 +141,9 @@ class MainActivity : AppCompatActivity() {
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             visibility = View.GONE
         }
-        menuHintBtn = Button(this).apply {
-            text = "Messaging sync: not connected (see menu)"
-            setOnClickListener { drawer.openDrawer(GravityCompat.START) }
+        val diagnosticsBtn = Button(this).apply {
+            text = "Diagnostics"
+            setOnClickListener { showDiagnostics() }
         }
 
         listView = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -271,43 +246,10 @@ class MainActivity : AppCompatActivity() {
             addView(status)
             addView(progress)
             addView(mainScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(menuHintBtn)
+            addView(diagnosticsBtn)
         }
 
-        // Hidden left menu: messaging setup and diagnostics. The setup
-        // content (account, pairing, retention notes) can exceed the
-        // leftover screen on small phones; it must scroll or the lower
-        // rows are unreachable.
-        setupBox = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(24, 8, 24, 16)
-        }
-        val setupScroll = ScrollView(this).apply { addView(setupBox) }
-        val drawerColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(this@MainActivity).apply {
-                text = "advanced: setup & diagnostics"
-                textSize = 16f
-                setPadding(24, 24, 24, 4)
-            })
-            addView(setupScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(Button(this@MainActivity).apply {
-                text = "Diagnostics"
-                setOnClickListener { showDiagnostics() }
-            })
-            setBackgroundColor(0xFFFFFFFF.toInt())
-        }
-        val density = resources.displayMetrics.density
-        val drawerWidth = (resources.displayMetrics.widthPixels * 0.85f).toInt()
-            .coerceAtMost((320 * density).toInt())
-        val drawerParams = DrawerLayout.LayoutParams(drawerWidth, -1, GravityCompat.START)
-        drawerColumn.layoutParams = drawerParams
-
-        drawer = DrawerLayout(this).apply {
-            addView(content, DrawerLayout.LayoutParams(-1, -1))
-            addView(drawerColumn, drawerParams)
-        }
-        setContentView(drawer)
+        setContentView(content)
         DiagLog.log(this, "app", "open")
 
         val filter = IntentFilter(ScreenRecordService.ACTION_STATUS)
@@ -318,152 +260,15 @@ class MainActivity : AppCompatActivity() {
             registerReceiver(recordStatusReceiver, filter)
         }
         renderRecordSection()
-
-        renderSetup()
-        if (SetupController.isPaired(this)) {
-            // Target flow: open -> sync -> capture -> send, no taps.
-            refreshList { runCapture() }
-        } else {
-            refreshList()
-        }
+        refreshList()
     }
-
-    @Deprecated("DrawerLayout edge handling")
-    override fun onBackPressed() {
-        if (drawer.isDrawerOpen(GravityCompat.START)) {
-            drawer.closeDrawer(GravityCompat.START)
-        } else {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
-        }
-    }
-
-    private var transport: QueueTransport? = null
 
     internal val runGate = RunGate()
 
-    // One transport instance per pairing state. DcQueueTransport keeps
-    // run-scoped state (lastQueueId) that finishRun needs; building a
-    // fresh instance per call silently dropped the run ledger, so
-    // record_queue_outcome never ran.
-    internal fun currentTransport(): QueueTransport {
-        transport?.let { return it }
-        val peer = SetupController.peerAddr(this)
-        val t = if (SetupController.isPaired(this) && peer != null) {
-            DcQueueTransport(this, peer)
-        } else {
-            LocalQueueTransport(filesDir)
-        }
-        transport = t
-        return t
-    }
-
-    private fun renderSetup() {
-        setupBox.removeAllViews()
-        menuHintBtn.visibility = if (SetupController.isPaired(this)) View.GONE else View.VISIBLE
-        if (SetupController.isPaired(this)) {
-            setupBox.addView(Button(this).apply {
-                text = "Unpair"
-                setOnClickListener {
-                    AlertDialog.Builder(this@MainActivity)
-                        .setMessage("Stop syncing with this contact? The messaging account and past captures stay on this phone.")
-                        .setPositiveButton("Unpair") { _, _ ->
-                            SetupController.unpair(this@MainActivity)
-                            transport = null
-                            renderSetup()
-                            refreshList()
-                        }
-                        .setNegativeButton("Cancel", null)
-                        .show()
-                }
-            })
-            setupBox.addView(TextView(this).apply {
-                text = "paired: ${SetupController.peerAddr(this@MainActivity)}"
-            })
-            setupBox.addView(TextView(this).apply {
-                text = "on open: syncs the queue, captures each page, sends results back automatically. Captures are archived per run on this phone and kept until the app's data is cleared."
-            })
-            return
-        }
-        val state = TextView(this)
-        setupBox.addView(state)
-        scope.launch {
-            val addr = SetupController.selfAddress(this@MainActivity)
-            state.text = if (addr != null) "messaging address: $addr" else "messaging not set up"
-        }
-        if (!SetupController.isProvisioned(this)) {
-            // Pairing needs the account first: the handshake runs over
-            // the account's own transport, and the peer address comes
-            // back from it.
-            setupBox.addView(TextView(this).apply {
-                text = "legacy route: a separate messaging account inside bidik. Sync through jin is the planned direction and is not built yet."
-            })
-            setupBox.addView(TextView(this).apply {
-                text = "step 1: create a NEW messaging account on relay nine.testrun.org. Its keys live only on this phone; backup/export is not built yet, so clearing app data loses the account."
-            })
-            setupBox.addView(Button(this).apply {
-                text = "Create messaging account"
-                setOnClickListener { btn ->
-                    btn.isEnabled = false
-                    status.text = "creating messaging account..."
-                    scope.launch {
-                        try {
-                            val addr = SetupController.provision(this@MainActivity, "nine.testrun.org")
-                            status.text = "account ready"
-                            state.text = "messaging address: $addr"
-                            renderSetup()
-                        } catch (e: Exception) {
-                            status.text = "account setup failed: ${e.message}"
-                            btn.isEnabled = true
-                        }
-                    }
-                }
-            })
-            setupBox.addView(TextView(this).apply {
-                text = "captures are archived per run on this phone and kept until the app's data is cleared"
-            })
-            return
-        }
-        setupBox.addView(TextView(this).apply {
-            text = "step 2: pair with the assistant's invite QR"
-        })
-        setupBox.addView(Button(this).apply {
-            text = "Scan pairing QR"
-            setOnClickListener {
-                qrScanner.launch(
-                    ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                        .setPrompt("scan the pairing QR")
-                )
-            }
-        })
-        val qrField = EditText(this).apply { hint = "or paste the pairing QR text" }
-        setupBox.addView(qrField)
-        setupBox.addView(Button(this).apply {
-            text = "Pair from pasted QR"
-            setOnClickListener {
-                val qr = qrField.text.toString().trim()
-                if (qr.isNotEmpty()) completePairing(qr) else status.text = "paste the QR text first"
-            }
-        })
-        setupBox.addView(TextView(this).apply {
-            text = "captures are archived per run on this phone and kept until the app's data is cleared"
-        })
-    }
-
-    private fun completePairing(qrText: String) {
-        status.text = "pairing..."
-        scope.launch {
-            try {
-                val addr = SetupController.completePairing(this@MainActivity, qrText)
-                status.text = "paired: $addr"
-                transport = null
-                renderSetup()
-                refreshList { runCapture() }
-            } catch (e: Exception) {
-                status.text = "pairing failed: ${e.message}"
-            }
-        }
-    }
+    // Queues run on the local file transport: capture-queue.json in the
+    // app's files dir in, result files out.
+    private val localTransport by lazy { LocalQueueTransport(filesDir) }
+    internal fun currentTransport(): QueueTransport = localTransport
 
     /**
      * Android requires the RECORD_AUDIO runtime grant for app-sound
@@ -652,6 +457,11 @@ class MainActivity : AppCompatActivity() {
         }
         val exportBtn = Button(this).apply { text = "Export GIF" }
         val exportMp4Btn = Button(this).apply { text = "Export MP4" }
+        // Copy-cut (fast, lossless, starts on a keyframe) versus
+        // re-encoded exact frame cut (slower, frame-precise).
+        val exactBox = CheckBox(this).apply {
+            text = "exact frame cut (re-encode, slower; starts on any frame)"
+        }
 
         // TikTok-style frames viewer for choosing start/end by eye: a
         // scrubbable preview above a thumbnail strip with draggable
@@ -684,20 +494,21 @@ class MainActivity : AppCompatActivity() {
         exportRow.addView(exportBtn, LinearLayout.LayoutParams(0, -2, 1f))
         exportRow.addView(exportMp4Btn, LinearLayout.LayoutParams(0, -2, 1f))
         box.addView(exportRow)
+        box.addView(exactBox)
         val dialog = AlertDialog.Builder(this)
             .setTitle("trim ${file.name}")
             .setView(box)
             .setNegativeButton("Close", null)
             .show()
 
-        // Preview decode: latest-wins with NO backlog. One decoder
-        // thread; a queued request a newer drag already replaced
-        // returns before it decodes, so at most one stale decode is
-        // ever in flight. The 0.1.10 code launched one coroutine per
-        // move event: they all blocked on the shared (serialized)
-        // retriever, every stale one decoded in turn, and on the phone
-        // the freshest frame sat behind seconds of stale work - the
-        // preview looked frozen.
+        // Preview decode: latest-wins with NO backlog. One queued
+        // request a newer drag already replaced returns before it
+        // decodes, so at most one stale decode is ever in flight. Every
+        // decode goes through FrameDecoder, the app-wide single-session
+        // gate: the loop search's own decoder used to run beside this
+        // one, and on hardware-only codecs (his A24) both sessions then
+        // failed every decode - the 0.1.11 phone bug no software-codec
+        // test could see.
         val previewDecoder = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
             Thread(r, "trim-preview")
         }
@@ -713,10 +524,11 @@ class MainActivity : AppCompatActivity() {
             try {
                 previewDecoder.execute {
                     if (request != previewRequests.get()) return@execute
-                    val bmp = frameSource.frameAt(timeMs * 1000L, preview.width.coerceAtLeast(320))
-                    if (bmp == null) {
-                        DiagLog.log(this, "gif", "preview frame failed", detail = "code=-1")
-                    }
+                    val bmp = FrameDecoder.frameAt(
+                        file.absolutePath, timeMs * 1000L,
+                        preview.width.coerceAtLeast(320),
+                        FrameDecoder.PRIORITY_PREVIEW
+                    )
                     runOnUiThread {
                         if (bmp != null && request == previewRequests.get()) preview.setImageBitmap(bmp)
                     }
@@ -747,8 +559,20 @@ class MainActivity : AppCompatActivity() {
             frameSource.close()
         }
 
+        // Keyframe tick marks on the timeline: where a copy-cut MP4
+        // would really start. Read from the container index (no
+        // decoder), so this never contends with frame decodes.
+        scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val syncPoints = Mp4Trimmer.syncPointsMs(file)
+            launch(kotlinx.coroutines.Dispatchers.Main) {
+                timeline.setSyncPoints(syncPoints)
+            }
+        }
+
         // The loop search skips the same bands the hidden-bars option
-        // crops away, so a clock change there cannot break a match.
+        // crops away, so a clock change there cannot break a match. Its
+        // sampling goes through the same FrameDecoder gate at the lowest
+        // priority, so it can no longer starve or break the preview.
         val bands = if (RecordOptions.barsHidden(this)) SystemBars.bands(this) else null
         val metrics = resources.displayMetrics
         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -760,7 +584,14 @@ class MainActivity : AppCompatActivity() {
                     } else 0f,
                     maskBottomFraction = if (bands != null && metrics.heightPixels > 0) {
                         bands.bottomPx.toFloat() / metrics.heightPixels
-                    } else 0f
+                    } else 0f,
+                    durationMs = frameSource.durationMs(),
+                    sampler = { timeUs ->
+                        FrameDecoder.frameAt(
+                            file.absolutePath, timeUs, 320,
+                            FrameDecoder.PRIORITY_ANALYSIS
+                        )?.let { LoopAnalyzer.gridOf(it) }
+                    }
                 )
             } catch (e: Exception) {
                 launch(kotlinx.coroutines.Dispatchers.Main) {
@@ -819,6 +650,13 @@ class MainActivity : AppCompatActivity() {
                             launch(kotlinx.coroutines.Dispatchers.Main) {
                                 state.text = "exporting frame $done of about $total..."
                             }
+                        },
+                        decodeFrameAt = { timeUs ->
+                            FrameDecoder.frameAt(
+                                file.absolutePath, timeUs,
+                                GifExporter.DEFAULT_MAX_WIDTH,
+                                FrameDecoder.PRIORITY_EXPORT
+                            )
                         })
                     if (!partial.renameTo(target) || outcome.bytes <= 0) {
                         partial.delete()
@@ -858,26 +696,49 @@ class MainActivity : AppCompatActivity() {
                     val target = RecordingStore.newTrimmedVideoFile(this@MainActivity)
                     val partial = java.io.File(cacheDir, target.name + ".part")
                     partial.delete()
-                    val outcome = Mp4Trimmer.trim(file, startMs, endMs, partial,
-                        onProgress = { done, total ->
-                            launch(kotlinx.coroutines.Dispatchers.Main) {
-                                state.text = "exporting mp4: ${done / 1000L}s of about ${total / 1000L}s..."
-                            }
-                        })
-                    if (!partial.renameTo(target) || target.length() <= 0) {
-                        partial.delete()
-                        throw java.io.IOException("could not move the video into place")
-                    }
-                    DiagLog.log(this@MainActivity, "mp4trim", "exported",
-                        detail = "frames=${outcome.videoSamples}")
-                    launch(kotlinx.coroutines.Dispatchers.Main) {
-                        val snap = outcome.actualStartMs - startMs
-                        state.text = "saved ${target.name} (${outcome.videoSamples} frames" +
-                            (if (outcome.audioSamples > 0) ", with sound" else "") +
-                            ")" + (if (snap != 0L) "; video starts ${-snap}ms earlier, on the nearest keyframe" else "")
-                        exportMp4Btn.isEnabled = true
-                        exportBtn.isEnabled = true
-                        renderRecordSection()
+                    if (exactBox.isChecked) {
+                        val outcome = Mp4ExactTrimmer.trim(file, startMs, endMs, partial,
+                            onProgress = { done, total ->
+                                launch(kotlinx.coroutines.Dispatchers.Main) {
+                                    state.text = "re-encoding mp4: ${done / 1000L}s of about ${total / 1000L}s..."
+                                }
+                            })
+                        if (!partial.renameTo(target) || target.length() <= 0) {
+                            partial.delete()
+                            throw java.io.IOException("could not move the video into place")
+                        }
+                        DiagLog.log(this@MainActivity, "mp4trim", "exported",
+                            detail = "frames=${outcome.videoSamples}")
+                        launch(kotlinx.coroutines.Dispatchers.Main) {
+                            state.text = "saved ${target.name} (${outcome.videoSamples} frames" +
+                                (if (outcome.audioSamples > 0) ", with sound" else "") +
+                                ", starts exactly at frame $startFrame)"
+                            exportMp4Btn.isEnabled = true
+                            exportBtn.isEnabled = true
+                            renderRecordSection()
+                        }
+                    } else {
+                        val outcome = Mp4Trimmer.trim(file, startMs, endMs, partial,
+                            onProgress = { done, total ->
+                                launch(kotlinx.coroutines.Dispatchers.Main) {
+                                    state.text = "exporting mp4: ${done / 1000L}s of about ${total / 1000L}s..."
+                                }
+                            })
+                        if (!partial.renameTo(target) || target.length() <= 0) {
+                            partial.delete()
+                            throw java.io.IOException("could not move the video into place")
+                        }
+                        DiagLog.log(this@MainActivity, "mp4trim", "exported",
+                            detail = "frames=${outcome.videoSamples}")
+                        launch(kotlinx.coroutines.Dispatchers.Main) {
+                            val snap = outcome.actualStartMs - startMs
+                            state.text = "saved ${target.name} (${outcome.videoSamples} frames" +
+                                (if (outcome.audioSamples > 0) ", with sound" else "") +
+                                ")" + (if (snap != 0L) "; video starts ${-snap}ms earlier, on the nearest keyframe" else "")
+                            exportMp4Btn.isEnabled = true
+                            exportBtn.isEnabled = true
+                            renderRecordSection()
+                        }
                     }
                 } catch (e: Exception) {
                     launch(kotlinx.coroutines.Dispatchers.Main) {
@@ -919,10 +780,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun runCapture() {
-        // One run at a time: the button, the on-open auto run and the
-        // post-pairing callback can all fire together, and overlapping
-        // runs would share DcQueueTransport.lastQueueId (wrong ledger)
-        // and collide on the run directory.
+        // One run at a time: two taps while a run is active collide on
+        // the run directory without this gate.
         if (!runGate.tryAcquire()) {
             status.text = "a run is already in progress"
             DiagLog.log(this, "run", "rejected", detail = "already in progress")
@@ -933,9 +792,8 @@ class MainActivity : AppCompatActivity() {
         scope.launch {
             try {
                 // Every run archives into its own unique directory.
-                // Captures are kept, never auto-deleted; they leave the
-                // phone only via the paired transport, and are gone only
-                // when the app's data is cleared.
+                // Captures are kept, never auto-deleted, and are gone
+                // only when the app's data is cleared.
                 val outDir = newRunDir(filesDir)
                 val outcome = try {
                     CaptureRunner(this@MainActivity, currentTransport(), outDir).runOnce()
@@ -946,9 +804,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 progress.visibility = View.GONE
                 status.text = "done: ${outcome.ok} ok, ${outcome.failed} failed"
-                // Ledger: full success serves the queue; partial failure
-                // records only the failed pages for the next sync's retry.
-                (currentTransport() as? DcQueueTransport)?.finishRun(outcome.failedIds)
             } finally {
                 runGate.release()
             }
