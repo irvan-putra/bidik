@@ -108,4 +108,41 @@ class TrimTimelineRenderTest {
         assertEquals(TrimTimelineView.DRAG_END, view.dragTargetFor(482f))
         assertEquals(TrimTimelineView.DRAG_SCRUB, view.dragTargetFor(300f))
     }
+
+    @Test
+    fun previewFollowsTheDraggedHandle() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val view = TrimTimelineView(app)
+        view.setSource(FakeSource(6000))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, 600, 96)
+        view.setSpan(1200, 4800) // start handle x=120, end handle x=480
+        var previewMs = -1L
+        view.listener = { _, _, _, p -> previewMs = p }
+
+        fun touch(action: Int, x: Float) {
+            val ev = android.view.MotionEvent.obtain(0L, 0L, action, x, 48f, 0)
+            view.dispatchTouchEvent(ev)
+            ev.recycle()
+        }
+
+        // Dragging the END handle: the preview tracks the end time, not
+        // the start (the reported phone bug).
+        touch(android.view.MotionEvent.ACTION_DOWN, 482f)
+        touch(android.view.MotionEvent.ACTION_MOVE, 300f)
+        assertEquals(3000L, previewMs)
+        touch(android.view.MotionEvent.ACTION_UP, 300f)
+
+        // Dragging the START handle: the preview tracks the start time.
+        touch(android.view.MotionEvent.ACTION_DOWN, 118f)
+        touch(android.view.MotionEvent.ACTION_MOVE, 60f)
+        assertEquals(600L, previewMs)
+        touch(android.view.MotionEvent.ACTION_UP, 60f)
+
+        // At rest the preview rests on the start handle's frame.
+        assertEquals(600L, previewMs)
+    }
 }
