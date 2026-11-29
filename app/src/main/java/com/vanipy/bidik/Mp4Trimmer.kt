@@ -78,6 +78,7 @@ object Mp4Trimmer {
         endMs: Long,
         target: File,
         onProgress: ((doneMs: Long, totalMs: Long) -> Unit)? = null,
+        shouldStop: (() -> Boolean)? = null,
     ): Result {
         require(startMs >= 0 && endMs > startMs) { "start/end need end after start" }
 
@@ -186,6 +187,9 @@ object Mp4Trimmer {
                     muxer.writeSampleData(muxVideo, buffer, info)
                     videoSamples++
                     lastVideoUs = pts - offsetUs
+                    if (shouldStop?.invoke() == true) {
+                        throw java.util.concurrent.CancellationException("export cancelled")
+                    }
                     onProgress?.invoke(lastVideoUs / 1000L, (endUs - offsetUs) / 1000L)
                     if (!video.advance()) break
                 }

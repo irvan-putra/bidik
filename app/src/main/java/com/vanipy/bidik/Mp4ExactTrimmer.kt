@@ -48,6 +48,7 @@ object Mp4ExactTrimmer {
         endMs: Long,
         target: File,
         onProgress: ((doneMs: Long, totalMs: Long) -> Unit)? = null,
+        shouldStop: (() -> Boolean)? = null,
     ): Result {
         require(startMs >= 0 && endMs > startMs) { "start/end need end after start" }
         val startUs = startMs * 1000L
@@ -171,6 +172,9 @@ object Mp4ExactTrimmer {
                             )
                         }
                         frame++
+                        if (shouldStop?.invoke() == true) {
+                            throw java.util.concurrent.CancellationException("export cancelled")
+                        }
                         onProgress?.invoke(
                             frame * 1000L / fps, (endUs - startUs) / 1000L
                         )

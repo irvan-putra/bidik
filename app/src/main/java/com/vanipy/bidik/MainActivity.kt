@@ -482,6 +482,14 @@ class MainActivity : AppCompatActivity() {
         }
         val exportBtn = Button(this).apply { text = "Export GIF" }
         val exportMp4Btn = Button(this).apply { text = "Export MP4" }
+        // One cancel control for every export kind; visible only while
+        // an export runs. Cancelled exports delete their .part file.
+        val exportCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val cancelExportBtn = Button(this).apply {
+            text = "Cancel export"
+            visibility = View.GONE
+            setOnClickListener { exportCancelled.set(true) }
+        }
         // Copy-cut (fast, lossless, starts on a keyframe) versus
         // re-encoded exact frame cut (slower, frame-precise).
         val exactBox = CheckBox(this).apply {
@@ -518,6 +526,7 @@ class MainActivity : AppCompatActivity() {
         val exportRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         exportRow.addView(exportBtn, LinearLayout.LayoutParams(0, -2, 1f))
         exportRow.addView(exportMp4Btn, LinearLayout.LayoutParams(0, -2, 1f))
+        exportRow.addView(cancelExportBtn, LinearLayout.LayoutParams(0, -2, 1f))
         box.addView(exportRow)
         box.addView(exactBox)
         val dialog = AlertDialog.Builder(this)
@@ -773,12 +782,12 @@ class MainActivity : AppCompatActivity() {
                                     "so the GIF will jump at the wraparound. Export anyway?"
                             )
                             .setPositiveButton("Export anyway") { _, _ ->
-                                runGifExport(file, startMs, endMs, exportBtn, state)
+                                runGifExport(file, startMs, endMs, exportBtn, state, exportCancelled, cancelExportBtn)
                             }
                             .setNegativeButton("Cancel", null)
                             .show()
                     } else {
-                        runGifExport(file, startMs, endMs, exportBtn, state)
+                        runGifExport(file, startMs, endMs, exportBtn, state, exportCancelled, cancelExportBtn)
                     }
                 }
             }
@@ -796,10 +805,12 @@ class MainActivity : AppCompatActivity() {
             exportMp4Btn.isEnabled = false
             exportBtn.isEnabled = false
             state.text = "exporting mp4..."
+            exportCancelled.set(false)
+            cancelExportBtn.visibility = View.VISIBLE
             scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                val target = RecordingStore.newTrimmedVideoFile(this@MainActivity)
+                val partial = java.io.File(cacheDir, target.name + ".part")
                 try {
-                    val target = RecordingStore.newTrimmedVideoFile(this@MainActivity)
-                    val partial = java.io.File(cacheDir, target.name + ".part")
                     partial.delete()
                     if (exactBox.isChecked) {
                         val outcome = Mp4ExactTrimmer.trim(file, startMs, endMs, partial,
@@ -807,7 +818,8 @@ class MainActivity : AppCompatActivity() {
                                 launch(kotlinx.coroutines.Dispatchers.Main) {
                                     state.text = "re-encoding mp4: ${done / 1000L}s of about ${total / 1000L}s..."
                                 }
-                            })
+                            },
+                            shouldStop = { exportCancelled.get() })
                         if (!partial.renameTo(target) || target.length() <= 0) {
                             partial.delete()
                             throw java.io.IOException("could not move the video into place")
@@ -822,6 +834,7 @@ class MainActivity : AppCompatActivity() {
                                 ", starts exactly at frame $startFrame)"
                             exportMp4Btn.isEnabled = true
                             exportBtn.isEnabled = true
+                            cancelExportBtn.visibility = View.GONE
                             renderRecordSection()
                         }
                     } else {
@@ -830,7 +843,8 @@ class MainActivity : AppCompatActivity() {
                                 launch(kotlinx.coroutines.Dispatchers.Main) {
                                     state.text = "exporting mp4: ${done / 1000L}s of about ${total / 1000L}s..."
                                 }
-                            })
+                            },
+                            shouldStop = { exportCancelled.get() })
                         if (!partial.renameTo(target) || target.length() <= 0) {
                             partial.delete()
                             throw java.io.IOException("could not move the video into place")
@@ -846,14 +860,21 @@ class MainActivity : AppCompatActivity() {
                                 ")" + (if (snap != 0L) "; video starts ${-snap}ms earlier, on the nearest keyframe" else "")
                             exportMp4Btn.isEnabled = true
                             exportBtn.isEnabled = true
+                            cancelExportBtn.visibility = View.GONE
                             renderRecordSection()
                         }
                     }
                 } catch (e: Exception) {
+                    partial.delete()
                     launch(kotlinx.coroutines.Dispatchers.Main) {
-                        state.text = "MP4 export failed: ${e.message}"
+                        state.text = if (e is java.util.concurrent.CancellationException) {
+                            "export cancelled; nothing saved"
+                        } else {
+                            "MP4 export failed: ${e.message}"
+                        }
                         exportMp4Btn.isEnabled = true
                         exportBtn.isEnabled = true
+                        cancelExportBtn.visibility = View.GONE
                     }
                 }
             }
@@ -871,14 +892,18 @@ class MainActivity : AppCompatActivity() {
         startMs: Long,
         endMs: Long,
         exportBtn: Button,
-        state: TextView
+        state: TextView,
+        exportCancelled: java.util.concurrent.atomic.AtomicBoolean,
+        cancelExportBtn: Button
     ) {
         exportBtn.isEnabled = false
+        exportCancelled.set(false)
+        cancelExportBtn.visibility = View.VISIBLE
         state.text = "exporting..."
         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            val target = RecordingStore.newGifFile(this@MainActivity)
+            val partial = java.io.File(cacheDir, target.name + ".part")
             try {
-                val target = RecordingStore.newGifFile(this@MainActivity)
-                val partial = java.io.File(cacheDir, target.name + ".part")
                 partial.delete()
                 val outcome = GifExporter.export(file, startMs, endMs, partial,
                     onProgress = { done, total ->
@@ -892,7 +917,8 @@ class MainActivity : AppCompatActivity() {
                             GifExporter.DEFAULT_MAX_WIDTH,
                             FrameDecoder.PRIORITY_EXPORT
                         )
-                    })
+                    },
+                    shouldStop = { exportCancelled.get() })
                 if (!partial.renameTo(target) || outcome.bytes <= 0) {
                     partial.delete()
                     throw java.io.IOException("could not move the GIF into place")
@@ -905,12 +931,19 @@ class MainActivity : AppCompatActivity() {
                     state.text = "saved ${target.name} (${outcome.width}x${outcome.height}, " +
                         "${outcome.frames} frames, loops forever)"
                     exportBtn.isEnabled = true
+                    cancelExportBtn.visibility = View.GONE
                     renderRecordSection()
                 }
             } catch (e: Exception) {
+                partial.delete()
                 launch(kotlinx.coroutines.Dispatchers.Main) {
-                    state.text = "GIF export failed: ${e.message}"
+                    state.text = if (e is java.util.concurrent.CancellationException) {
+                        "export cancelled; nothing saved"
+                    } else {
+                        "GIF export failed: ${e.message}"
+                    }
                     exportBtn.isEnabled = true
+                    cancelExportBtn.visibility = View.GONE
                 }
             }
         }
