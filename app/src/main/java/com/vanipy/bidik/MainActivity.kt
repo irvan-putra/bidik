@@ -791,6 +791,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        UpdatePrompt.check(this) // self-update offer (tindak-style); no-ops when no newer release
         renderRecordSection()
     }
 
