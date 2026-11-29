@@ -114,31 +114,34 @@ object GifEncoder {
         delayCs: Int,
         loop: Boolean = true
     ) {
-        require(width > 0 && height > 0)
         require(frames.isNotEmpty()) { "a GIF needs at least one frame" }
-        frames.forEach { require(it.size == width * height) { "frame size mismatch" } }
-        require(delayCs in 1..65535)
+        val writer = Writer(out, width, height, delayCs, loop)
+        for (frame in frames) writer.writeFrame(frame)
+        writer.finish()
+    }
 
-        out.write("GIF89a".toByteArray(Charsets.US_ASCII))
-        // Logical screen descriptor: global table of 256 entries, 8-bit.
-        out.write(width and 0xFF)
-        out.write(width shr 8 and 0xFF)
-        out.write(height and 0xFF)
-        out.write(height shr 8 and 0xFF)
-        out.write(0xF7)
-        out.write(0) // background colour index
-        out.write(0) // pixel aspect ratio
-        for (c in palette) {
-            out.write(c shr 16 and 0xFF)
-            out.write(c shr 8 and 0xFF)
-            out.write(c and 0xFF)
+    /**
+     * Streaming GIF writer: header on creation, one frame at a time,
+     * trailer on [finish]. Exports then hold one frame in memory, not
+     * the whole animation - the 0.1.13 GIF-export process kill on a
+     * long span happened while every mapped frame accumulated in a
+     * list before any byte reached the disk.
+     */
+    class Writer(
+        private val out: OutputStream,
+        private val width: Int,
+        private val height: Int,
+        private val delayCs: Int,
+        loop: Boolean = true
+    ) {
+        init {
+            require(width > 0 && height > 0)
+            require(delayCs in 1..65535)
+            writeHeader(loop)
         }
-        if (loop) {
-            out.write(byteArrayOf(0x21, 0xFF.toByte(), 0x0B))
-            out.write("NETSCAPE2.0".toByteArray(Charsets.US_ASCII))
-            out.write(byteArrayOf(3, 1, 0, 0, 0)) // sub-block: id 1, count 0 = forever
-        }
-        for (frame in frames) {
+
+        fun writeFrame(frame: ByteArray) {
+            require(frame.size == width * height) { "frame size mismatch" }
             // Graphic control extension: disposal 1 (leave), no transparency.
             out.write(byteArrayOf(0x21, 0xF9.toByte(), 4, 0x04))
             out.write(delayCs and 0xFF)
@@ -158,7 +161,32 @@ object GifEncoder {
             writeLzw(out, frame)
             out.write(0) // block terminator
         }
-        out.write(0x3B)
+
+        fun finish() {
+            out.write(0x3B)
+        }
+
+        private fun writeHeader(loop: Boolean) {
+        out.write("GIF89a".toByteArray(Charsets.US_ASCII))
+        // Logical screen descriptor: global table of 256 entries, 8-bit.
+        out.write(width and 0xFF)
+        out.write(width shr 8 and 0xFF)
+        out.write(height and 0xFF)
+        out.write(height shr 8 and 0xFF)
+        out.write(0xF7)
+        out.write(0) // background colour index
+        out.write(0) // pixel aspect ratio
+        for (c in palette) {
+            out.write(c shr 16 and 0xFF)
+            out.write(c shr 8 and 0xFF)
+            out.write(c and 0xFF)
+        }
+        if (loop) {
+            out.write(byteArrayOf(0x21, 0xFF.toByte(), 0x0B))
+            out.write("NETSCAPE2.0".toByteArray(Charsets.US_ASCII))
+            out.write(byteArrayOf(3, 1, 0, 0, 0)) // sub-block: id 1, count 0 = forever
+        }
+        }
     }
 
     /**

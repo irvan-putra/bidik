@@ -726,6 +726,13 @@ class MainActivity : AppCompatActivity() {
             } else {
                 null
             }
+            val usedSequential = analysis != null
+            if (!usedSequential) {
+                // The sequential one-decode pass failed; the seek
+                // fallback is the slow path (minutes on a hardware
+                // decoder), so the log must say we took it.
+                DiagLog.log(this@MainActivity, "loop", "sequential-failed")
+            }
             val final: LoopAnalyzer.Analysis = analysis ?: try {
                 LoopAnalyzer.analyze(
                     file,
@@ -756,6 +763,12 @@ class MainActivity : AppCompatActivity() {
             launch(kotlinx.coroutines.Dispatchers.Main) {
                 skipSearchBtn.visibility = android.view.View.GONE
                 val result = final.result
+                DiagLog.log(this@MainActivity, "loop",
+                    if (final.cancelled) "cancelled" else "searched",
+                    ms = System.currentTimeMillis() - searchStart,
+                    detail = "path=${if (usedSequential) "sequential" else "seek"} " +
+                        "sampled=${final.sampledFrames} of ${final.totalFrames} " +
+                        "candidates=${result.candidates.size}")
                 val prefix = when {
                     final.cancelled ->
                         "search skipped after ${final.sampledFrames} frames - "
@@ -867,6 +880,9 @@ class MainActivity : AppCompatActivity() {
             state.text = "exporting mp4..."
             exportCancelled.set(false)
             cancelExportBtn.visibility = View.VISIBLE
+            DiagLog.log(this, "mp4trim", "start",
+                detail = "span=${endMs - startMs}")
+            val trimStart = System.currentTimeMillis()
             scope.launch(kotlinx.coroutines.Dispatchers.Default) {
                 val target = RecordingStore.newTrimmedVideoFile(this@MainActivity)
                 val partial = java.io.File(cacheDir, target.name + ".part")
@@ -924,13 +940,23 @@ class MainActivity : AppCompatActivity() {
                             renderRecordSection()
                         }
                     }
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     partial.delete()
+                    if (e is java.util.concurrent.CancellationException) {
+                        DiagLog.log(this@MainActivity, "mp4trim", "cancelled",
+                            ms = System.currentTimeMillis() - trimStart)
+                    } else {
+                        DiagLog.log(this@MainActivity, "mp4trim", "failed",
+                            ms = System.currentTimeMillis() - trimStart,
+                            detail = "category=${DiagLog.errorCategory(e)}")
+                    }
                     launch(kotlinx.coroutines.Dispatchers.Main) {
-                        state.text = if (e is java.util.concurrent.CancellationException) {
-                            "export cancelled; nothing saved"
-                        } else {
-                            "MP4 export failed: ${e.message}"
+                        state.text = when (e) {
+                            is java.util.concurrent.CancellationException ->
+                                "export cancelled; nothing saved"
+                            is OutOfMemoryError ->
+                                "MP4 export ran out of memory; pick a shorter span"
+                            else -> "MP4 export failed: ${e.message}"
                         }
                         exportMp4Btn.isEnabled = true
                         exportBtn.isEnabled = true
@@ -960,6 +986,8 @@ class MainActivity : AppCompatActivity() {
         exportCancelled.set(false)
         cancelExportBtn.visibility = View.VISIBLE
         state.text = "exporting..."
+        DiagLog.log(this, "gif", "start", detail = "span=${endMs - startMs} fps=${GifExporter.DEFAULT_FPS}")
+        val gifStart = System.currentTimeMillis()
         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
             val target = RecordingStore.newGifFile(this@MainActivity)
             val partial = java.io.File(cacheDir, target.name + ".part")
@@ -984,7 +1012,8 @@ class MainActivity : AppCompatActivity() {
                     throw java.io.IOException("could not move the GIF into place")
                 }
                 DiagLog.log(this@MainActivity, "gif", "exported",
-                    detail = "frames=${outcome.frames}")
+                    ms = System.currentTimeMillis() - gifStart,
+                    detail = "frames=${outcome.frames} bytes=${outcome.bytes}")
                 DiagLog.log(this@MainActivity, "store", "inventory",
                     detail = "store=" + RecordingStore.inventory(this@MainActivity))
                 launch(kotlinx.coroutines.Dispatchers.Main) {
@@ -994,13 +1023,26 @@ class MainActivity : AppCompatActivity() {
                     cancelExportBtn.visibility = View.GONE
                     renderRecordSection()
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Throwable, not Exception: an OutOfMemoryError must
+                // leave a log line and a cleaned-up partial too - a
+                // silent process kill is exactly what this log is for.
                 partial.delete()
+                if (e is java.util.concurrent.CancellationException) {
+                    DiagLog.log(this@MainActivity, "gif", "cancelled",
+                        ms = System.currentTimeMillis() - gifStart)
+                } else {
+                    DiagLog.log(this@MainActivity, "gif", "failed",
+                        ms = System.currentTimeMillis() - gifStart,
+                        detail = "category=${DiagLog.errorCategory(e)}")
+                }
                 launch(kotlinx.coroutines.Dispatchers.Main) {
-                    state.text = if (e is java.util.concurrent.CancellationException) {
-                        "export cancelled; nothing saved"
-                    } else {
-                        "GIF export failed: ${e.message}"
+                    state.text = when (e) {
+                        is java.util.concurrent.CancellationException ->
+                            "export cancelled; nothing saved"
+                        is OutOfMemoryError ->
+                            "GIF export ran out of memory; pick a shorter span"
+                        else -> "GIF export failed: ${e.message}"
                     }
                     exportBtn.isEnabled = true
                     cancelExportBtn.visibility = View.GONE
