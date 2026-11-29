@@ -1,6 +1,8 @@
 package com.vanipy.bidik
 
+import android.media.Image
 import android.media.MediaCodec
+import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -16,11 +18,16 @@ import java.nio.ByteBuffer
  * generation of quality; [Mp4Trimmer] is the fast, lossless
  * alternative whose start snaps to the nearest earlier keyframe.
  *
- * Video frames travel straight from the decoder to the encoder over a
- * surface, keeping their capture timestamps, so a variable-frame-rate
- * recording stays variable-frame-rate. The audio side, when the
- * recording has one, is copied without decoding from the same zero
- * point, so sound and picture stay in sync.
+ * The pipeline is decoder (byte buffers) -> plane copy -> encoder
+ * (byte buffers): the decoder's YUV output image is copied plane by
+ * plane into the encoder's input image, honoring each side's strides.
+ * A decoder-to-encoder-surface pipeline was tried first and stalled on
+ * the CI emulator's software codecs; buffer-mode codecs are the
+ * primitives the rest of the app and its tests already rely on. Frame
+ * timestamps are rebased to the first kept frame, so a
+ * variable-frame-rate recording stays variable-frame-rate. The audio
+ * side, when the recording has one, is copied without decoding from
+ * the same zero point, so sound and picture stay in sync.
  *
  * The source file is never modified.
  */
@@ -101,7 +108,7 @@ object Mp4ExactTrimmer {
         val encoderFormat = MediaFormat.createVideoFormat(mime, width, height).apply {
             setInteger(
                 MediaFormat.KEY_COLOR_FORMAT,
-                android.media.MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface
+                MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible
             )
             setInteger(MediaFormat.KEY_BIT_RATE, RecordingStore.videoBitRate(width, height))
             setInteger(MediaFormat.KEY_FRAME_RATE, CaptureEngine.FRAME_RATE)
@@ -109,7 +116,6 @@ object Mp4ExactTrimmer {
         }
         val encoder = MediaCodec.createEncoderByType(mime)
         encoder.configure(encoderFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        val inputSurface = encoder.createInputSurface()
         encoder.start()
 
         val videoExtractor = MediaExtractor()
@@ -118,14 +124,12 @@ object Mp4ExactTrimmer {
             videoExtractor.selectTrack(videoIndex)
             videoExtractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val d = MediaCodec.createDecoderByType(mime)
-            // Decoder renders straight into the encoder's input surface.
-            d.configure(videoFormat, inputSurface, null, 0)
+            d.configure(videoFormat, null, null, 0)
             d.start()
             d
         } catch (e: Exception) {
             try { encoder.stop() } catch (_: Exception) { }
             encoder.release()
-            inputSurface.release()
             videoExtractor.release()
             throw e
         }
@@ -142,8 +146,7 @@ object Mp4ExactTrimmer {
 
             var decoderEosQueued = false
             var decoderEosSeen = false
-            var endSeen = false
-            var encoderEosSignalled = false
+            var encoderEosQueued = false
             var encoderDone = false
             var baseUs = -1L
             val inInfo = MediaCodec.BufferInfo()
@@ -157,63 +160,78 @@ object Mp4ExactTrimmer {
                 if (System.currentTimeMillis() > stallDeadlineMs) {
                     throw IOException(
                         "exact trim stalled " +
-                            "(fed=${decoderEosQueued} decoderDone=${decoderEosSeen} " +
-                            "endSeen=${endSeen} eosSent=${encoderEosSignalled} " +
-                            "frames=${videoSamples} baseUs=${baseUs})"
+                            "(fed=$decoderEosQueued decoderDone=$decoderEosSeen " +
+                            "eosQueued=$encoderEosQueued frames=$videoSamples baseUs=$baseUs)"
                     )
                 }
                 // Feed the decoder from the seek point until the first
-                // sample at or past the end, then queue EOS: the decoder
-                // drains every in-span frame before its EOS output.
+                // sample at or past the end, then queue EOS.
                 if (!decoderEosQueued) {
-                    val inIdx = decoder.dequeueInputBuffer(0)
+                    val inIdx = decoder.dequeueInputBuffer(10000)
                     if (inIdx >= 0) {
                         val pts = videoExtractor.sampleTime
-                        if (pts < 0 || pts >= endUs) {
+                        var size = -1
+                        if (pts >= 0 && pts < endUs) {
+                            readBuffer.clear()
+                            size = videoExtractor.readSampleData(readBuffer, 0)
+                        }
+                        if (size < 0) {
                             decoder.queueInputBuffer(
                                 inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM
                             )
                             decoderEosQueued = true
                         } else {
-                            readBuffer.clear()
-                            val size = videoExtractor.readSampleData(readBuffer, 0)
-                            if (size < 0) {
-                                decoder.queueInputBuffer(
-                                    inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM
-                                )
-                                decoderEosQueued = true
-                            } else {
-                                decoder.queueInputBuffer(inIdx, 0, size, pts, 0)
-                                videoExtractor.advance()
-                            }
+                            decoder.queueInputBuffer(inIdx, 0, size, pts, 0)
+                            videoExtractor.advance()
                         }
                     }
                 }
 
-                // Drain the decoder: render only frames inside the span;
-                // their capture timestamps travel with the surface.
+                // Drain the decoder; copy each in-span frame's YUV image
+                // into an encoder input buffer with a rebased timestamp.
                 val outIdx = decoder.dequeueOutputBuffer(outInfo, 0)
-                if (outIdx >= 0) {
+                if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    // ByteBuffer output needs no reconfiguration.
+                } else if (outIdx >= 0) {
                     val pts = outInfo.presentationTimeUs
                     if (outInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
                         decoderEosSeen = true
                         decoder.releaseOutputBuffer(outIdx, false)
-                    } else if (pts >= endUs) {
-                        endSeen = true
+                    } else if (pts >= startUs && pts < endUs && outInfo.size > 0) {
+                        val image = decoder.getOutputImage(outIdx)
+                        if (image != null) {
+                            if (baseUs < 0) baseUs = pts
+                            val eIn = encoder.dequeueInputBuffer(10000)
+                            if (eIn >= 0) {
+                                val encImage = encoder.getInputImage(eIn)
+                                if (encImage != null) {
+                                    copyYuv(image, encImage, width, height)
+                                    encoder.queueInputBuffer(
+                                        eIn, 0, width * height * 3 / 2, pts - baseUs, 0
+                                    )
+                                } else {
+                                    encoder.queueInputBuffer(eIn, 0, 0, 0, 0)
+                                }
+                            }
+                            image.close()
+                        }
                         decoder.releaseOutputBuffer(outIdx, false)
                     } else {
-                        val render = pts >= startUs
-                        if (render && baseUs < 0) baseUs = pts
-                        decoder.releaseOutputBuffer(outIdx, render)
+                        decoder.releaseOutputBuffer(outIdx, false)
                     }
-                    if ((decoderEosSeen || endSeen) && !encoderEosSignalled) {
-                        encoder.signalEndOfInputStream()
-                        encoderEosSignalled = true
+                }
+                if (decoderEosSeen && !encoderEosQueued) {
+                    val eIn = encoder.dequeueInputBuffer(10000)
+                    if (eIn >= 0) {
+                        encoder.queueInputBuffer(
+                            eIn, 0, 0, lastVideoUs.coerceAtLeast(0),
+                            MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                        )
+                        encoderEosQueued = true
                     }
                 }
 
-                // Drain the encoder into the muxer, timestamps rebased
-                // so the first kept frame starts the clip at zero.
+                // Drain the encoder into the muxer.
                 val eIdx = encoder.dequeueOutputBuffer(inInfo, 10000)
                 when {
                     eIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
@@ -225,9 +243,7 @@ object Mp4ExactTrimmer {
                         val buf = encoder.getOutputBuffer(eIdx)!!
                         val isConfig = inInfo.flags and
                             MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-                        if (!isConfig && inInfo.size > 0 && muxerStarted && baseUs >= 0) {
-                            inInfo.presentationTimeUs =
-                                (inInfo.presentationTimeUs - baseUs).coerceAtLeast(0)
+                        if (!isConfig && inInfo.size > 0 && muxerStarted) {
                             buf.position(inInfo.offset)
                             buf.limit(inInfo.offset + inInfo.size)
                             muxer.writeSampleData(muxVideo, buf, inInfo)
@@ -290,7 +306,6 @@ object Mp4ExactTrimmer {
             videoExtractor.release()
             try { encoder.stop() } catch (_: Exception) { }
             encoder.release()
-            inputSurface.release()
             try { muxer.release() } catch (_: Exception) { }
         }
         if (!stopped || videoSamples == 0) {
@@ -302,5 +317,37 @@ object Mp4ExactTrimmer {
             videoSamples = videoSamples,
             audioSamples = audioSamples,
         )
+    }
+
+    /** Copies a decoder YUV image into an encoder YUV image, honoring
+     *  each plane's row and pixel strides on both sides. */
+    private fun copyYuv(src: Image, dst: Image, width: Int, height: Int) {
+        for (plane in 0 until 3) {
+            val w = if (plane == 0) width else width / 2
+            val h = if (plane == 0) height else height / 2
+            val sp = src.planes[plane]
+            val dp = dst.planes[plane]
+            val sBuf = sp.buffer.duplicate()
+            val dBuf = dp.buffer.duplicate()
+            if (sp.pixelStride == 1 && dp.pixelStride == 1) {
+                val row = ByteArray(w)
+                for (r in 0 until h) {
+                    sBuf.position(r * sp.rowStride)
+                    sBuf.get(row, 0, w)
+                    dBuf.position(r * dp.rowStride)
+                    dBuf.put(row)
+                }
+            } else {
+                for (r in 0 until h) {
+                    var sIdx = r * sp.rowStride
+                    var dIdx = r * dp.rowStride
+                    for (c in 0 until w) {
+                        dBuf.put(dIdx, sBuf.get(sIdx))
+                        sIdx += sp.pixelStride
+                        dIdx += dp.pixelStride
+                    }
+                }
+            }
+        }
     }
 }
