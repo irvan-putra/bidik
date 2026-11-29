@@ -655,8 +655,16 @@ class MainActivity : AppCompatActivity() {
         val preview = android.widget.ImageView(this).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            // TalkBack (and UI tests) can only see views that are
+            // important for accessibility; a bare ImageView/custom View
+            // without a description is skipped.
+            contentDescription = "frame preview"
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
-        val timeline = TrimTimelineView(this)
+        val timeline = TrimTimelineView(this).apply {
+            contentDescription = "trim timeline"
+            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
         val density = resources.displayMetrics.density
         box.addView(preview, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, (220 * density).toInt()))
