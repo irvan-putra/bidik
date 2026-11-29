@@ -24,19 +24,15 @@ import java.io.FileOutputStream
 class MainActivityRenderTest {
 
     @Test
-    fun rendersQueueListAtPhoneWidth() {
-        // Seed a local queue BEFORE the activity is created so the first
-        // refresh shows content.
+    fun rendersMainScreenAtPhoneWidth() {
+        // One saved recording so the render also shows the list rows.
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        File(app.filesDir, "capture-queue.json").writeText(
-            """{"type":"capture-queue","v":1,"pages":[
-              {"id":"bedah-home","url":"https://example.com/bedah/"},
-              {"id":"bedah-c1","url":"https://example.com/bedah/#c1","full_page":false}
-            ]}"""
-        )
+        val dir = RecordingStore.dir(app)
+        dir.mkdirs()
+        val mp4 = File(dir, "bidik-20261119-090000.mp4")
+        mp4.writeBytes(ByteArray(1024) { it.toByte() })
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
-        // Let the refresh coroutine populate the list.
         Thread.sleep(1500)
         val root = activity.window.decorView
         val w = 1080 / 2 // 360dp at 2x density, typical phone width
@@ -53,15 +49,30 @@ class MainActivityRenderTest {
         assertTrue("render missing: $out", out.exists() && out.length() > 5_000)
 
         assertTrue("Record screen button must be present", findButton(root, "Record screen"))
-        assertTrue("Run capture button must be present", findButton(root, "Run capture"))
-        // One-tap diagnostics on the main screen; the side menu (and
-        // its pairing setup) was removed in 0.1.12.
         assertTrue("Diagnostics button must be on the main screen", findButton(root, "Diagnostics"))
+        assertTrue("the page-capture Run button must be gone", !findButton(root, "Run capture"))
         assertTrue("the old Menu button must be gone", !findButton(root, "Menu"))
+
+        // Options: every choice visible at once. Value rows show every
+        // segment; on/off options carry full-width labels that cannot
+        // truncate ("Motion" must never render as "Motio").
+        assertTrue("Start delay label missing", findText(root, "Start delay"))
+        assertTrue("Auto-stop label missing", findText(root, "Auto-stop"))
+        for (segment in listOf("off", "3s", "5s", "10s", "15s", "30s", "1m", "2m", "5m")) {
+            assertTrue("segment $segment missing", findButton(root, segment))
+        }
+        assertTrue(findText(root, "Hide system bars"))
+        assertTrue(findText(root, "Microphone"))
+        assertTrue(findText(root, "Motion log (CSV sidecar)"))
+        assertTrue(findText(root, "Motion dot in the video"))
+        assertTrue(findText(root, "Handycam shake"))
+
+        // The recording name sits on its own full-width line.
         assertTrue(
-            "the messaging-sync hint must be gone",
-            !findButton(root, "Messaging sync: not connected (see menu)")
+            "recording name must render on its own line",
+            findText(root, "bidik-20261119-090000.mp4  1 KB")
         )
+        mp4.delete()
     }
 
     @Test
@@ -116,6 +127,16 @@ class MainActivityRenderTest {
             if (v is android.view.ViewGroup) {
                 for (i in 0 until v.childCount) {
                     if (clickButton(v.getChildAt(i), label)) return true
+                }
+            }
+            return false
+        }
+
+        fun findText(v: View, label: String): Boolean {
+            if (v is android.widget.TextView && v.text.toString() == label) return true
+            if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    if (findText(v.getChildAt(i), label)) return true
                 }
             }
             return false
