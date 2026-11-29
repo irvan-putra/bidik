@@ -141,7 +141,6 @@ class TrimDialogTest {
         val muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         var vTrack = -1
         var aTrack = -1
-        var muxerStarted = false
 
         var vInDone = false
         var vOutDone = false
@@ -179,7 +178,6 @@ class TrimDialogTest {
         }
         check(vTrack >= 0 && aTrack >= 0) { "encoders never produced output formats" }
         muxer.start()
-        muxerStarted = true
 
         while (!vOutDone || !aOutDone) {
             if (!vInDone) {
@@ -237,7 +235,7 @@ class TrimDialogTest {
                 } else if (idx >= 0) {
                     val buf = video.getOutputBuffer(idx)!!
                     if (vInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 &&
-                        vInfo.size > 0 && muxerStarted
+                        vInfo.size > 0
                     ) {
                         buf.position(vInfo.offset)
                         buf.limit(vInfo.offset + vInfo.size)
@@ -254,7 +252,7 @@ class TrimDialogTest {
                 } else if (idx >= 0) {
                     val buf = audio.getOutputBuffer(idx)!!
                     if (aInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 &&
-                        aInfo.size > 0 && muxerStarted
+                        aInfo.size > 0
                     ) {
                         buf.position(aInfo.offset)
                         buf.limit(aInfo.offset + aInfo.size)
