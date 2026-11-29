@@ -639,8 +639,8 @@ class MainActivity : AppCompatActivity() {
                 path,
                 LoopAnalyzer.GRID_W,
                 LoopAnalyzer.GRID_H,
-                LoopAnalyzer.MAX_SEARCH_GRIDS,
-                LoopAnalyzer.SEARCH_BUDGET_MS,
+                Int.MAX_VALUE,
+                Long.MAX_VALUE,
                 onProgress = { done, total -> reportProgress("reading frames", done, total) },
                 shouldStop = { searchCancelled.get() }
             )

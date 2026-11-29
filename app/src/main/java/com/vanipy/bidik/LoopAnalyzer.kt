@@ -29,9 +29,7 @@ object LoopAnalyzer {
     private const val MAX_COARSE_FRAMES = 400
     private const val REFINE_WINDOW_MS = 400L
     /** Wall-clock limit for one loop search; partial samples are used. */
-    const val SEARCH_BUDGET_MS = 45_000L
     /** Cap on the sequential grid extraction (80s at 30fps). */
-    const val MAX_SEARCH_GRIDS = 2400
     // 64x36 keeps small on-screen animations (a few dp of a widget)
     // resolvable in the matching grids; 32x18 averaged them away.
     const val GRID_W = 64
@@ -125,7 +123,7 @@ object LoopAnalyzer {
         sampler: ((timeUs: Long) -> ByteArray?)? = null,
         onProgress: ((sampled: Int, total: Int) -> Unit)? = null,
         shouldStop: (() -> Boolean)? = null,
-        budgetMs: Long = SEARCH_BUDGET_MS
+        budgetMs: Long = Long.MAX_VALUE
     ): Analysis {
         val retriever = if (sampler == null) MediaMetadataRetriever() else null
         val startedMs = System.currentTimeMillis()
