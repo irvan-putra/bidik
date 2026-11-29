@@ -1,9 +1,8 @@
 "use strict";
 /* JavaScript re-implementation of Bidik's LoopFinder / LoopAnalyzer / GifEncoder / GifExporter
    (app/src/main/java/com/vanipy/bidik/). Same constants and steps; not verified to match the Android build. */
-const GRID_W = 64, GRID_H = 36, COARSE_FPS = 5, FINE_FPS = 20, MAX_COARSE_FRAMES = 400, REFINE_WINDOW_MS = 400;
+const GRID_W = 64, GRID_H = 36, COARSE_FPS = 5, FINE_FPS = 20, REFINE_WINDOW_MS = 400;
 const MIN_LOOP_MS = 400, RANK_SEAM_EPSILON = 0.005, CONTINUATION_TOLERANCE = 0.05, DENSITY_STEP = 4, DENSITY_MIN_STEPS = 3;
-const MAX_EXPORT_MS = 20000;
 function stopped() { const e = new Error("Stopped."); e.stopped = true; return e; }
 
 /* ---------- LoopFinder ---------- */
@@ -81,7 +80,7 @@ async function sampleGrid(video, ms) {
 }
 async function analyze(video, maskTop = 0, maskBottom = 0, onProgress, signal) {
   const durationMs = Math.round(video.duration * 1000), stepMs = Math.trunc(1000 / COARSE_FPS);
-  const count = Math.min(Math.trunc(durationMs / stepMs) + 1, MAX_COARSE_FRAMES), skipTop = Math.trunc(GRID_H * maskTop), skipBottom = Math.trunc(GRID_H * maskBottom);
+  const count = Math.trunc(durationMs / stepMs) + 1, skipTop = Math.trunc(GRID_H * maskTop), skipBottom = Math.trunc(GRID_H * maskBottom);
   const frames = [];
   for (let k = 0; k < count; k++) { if (signal && signal.aborted) throw stopped(); const t = k * stepMs; if (t >= durationMs) break; frames.push({t, luma: await sampleGrid(video, t), skipTop, skipBottom}); if (onProgress) onProgress(frames.length, count); }
   const coarse = findLoops(frames), top = coarse.candidates[0]; if (!top) return coarse;
@@ -139,7 +138,6 @@ function writeGif(width, height, frames, delayCs) {
 async function exportGif(video, startMs, endMs, fps = 10, maxWidth = 480, onProgress, signal) {
   if (!(startMs >= 0)) throw new Error("start must be 0 s or later");
   if (!(endMs > startMs)) throw new Error("end must be after start");
-  if (endMs - startMs > MAX_EXPORT_MS) throw new Error("a GIF export is capped at " + MAX_EXPORT_MS / 1000 + " s");
   const videoMs = Math.round(video.duration * 1000); if (startMs >= videoMs) throw new Error("start is past the end of the recording");
   const stop = Math.min(endMs, videoMs), step = Math.trunc(1000 / fps), total = Math.trunc((stop - startMs + step - 1) / step);
   const vw = video.videoWidth, vh = video.videoHeight, W = Math.min(vw, maxWidth), H = Math.max(1, Math.trunc(vh * W / vw));
@@ -150,4 +148,4 @@ async function exportGif(video, startMs, endMs, fps = 10, maxWidth = 480, onProg
   const bytes = writeGif(W, H, frames, Math.max(1, Math.trunc(100 / fps)));
   return {bytes, frames: frames.length, width: W, height: H, durationMs: stop - startMs};
 }
-window.BidikLoop = {analyze, exportGif, findLoops, MAX_EXPORT_MS, MIN_LOOP_MS};
+window.BidikLoop = {analyze, exportGif, findLoops, MIN_LOOP_MS};
