@@ -447,11 +447,12 @@ class TrimDialogTest {
         // The same dialog now also offers the MP4 export.
         assertNotNull(
             "Export MP4 button missing",
-            device.wait(Until.findObject(By.text("Export MP4")), 5000)
+            // App buttons render all-caps (EXPORT MP4), so match loosely.
+            device.wait(Until.findObject(By.textContains("MP4")), 5000)
         )
         assertNotNull(
             "Export GIF button missing",
-            device.wait(Until.findObject(By.text("Export GIF")), 5000)
+            device.wait(Until.findObject(By.textContains("GIF")), 5000)
         )
     }
 
