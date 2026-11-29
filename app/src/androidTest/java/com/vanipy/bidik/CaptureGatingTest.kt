@@ -15,13 +15,11 @@ import java.net.ServerSocket
 import kotlin.concurrent.thread
 
 /**
- * Pairing/gating guarantees that do NOT need the DeltaChat runtime or any
- * account (the ciEmulator build deliberately ships no transport core):
- *  1. An unpaired cold open must never auto-run captures, even with a
- *     queue file present.
- *  2. The manual Run capture button runs the LOCAL transport only when
- *     unpaired - nothing leaves the device.
- *  3. A malformed pairing QR fails cleanly and leaves the app unpaired.
+ * Gating guarantees for the local-only capture queue:
+ *  1. A cold open must never auto-run captures, even with a queue file
+ *     present; runs start only from the Run capture button.
+ *  2. The manual Run capture button runs the LOCAL transport only -
+ *     nothing leaves the device.
  * Uses the same loopback fixture pattern as CaptureFixtureTest so no
  * external network is involved.
  */
@@ -98,18 +96,18 @@ class CaptureGatingTest {
     }
 
     @Test(timeout = 60_000)
-    fun unpairedColdOpenDoesNotAutoRun() {
+    fun coldOpenDoesNotAutoRun() {
         File(ctx.filesDir, "capture-queue.json").writeText(queueJson())
         ActivityScenario.launch(MainActivity::class.java).use {
             // On-open logic is async; give it ample time to misbehave.
             Thread.sleep(4_000)
         }
         assertFalse(
-            "unpaired open ran a capture (result file written)",
+            "cold open ran a capture (result file written)",
             File(ctx.filesDir, "last-result.json").exists()
         )
         assertTrue(
-            "unpaired open created a run archive: ${runDirs()}",
+            "cold open created a run archive: ${runDirs()}",
             runDirs().isEmpty()
         )
     }
@@ -137,22 +135,6 @@ class CaptureGatingTest {
         assertTrue("manual run produced no local result", result.exists())
         assertTrue(result.readText().contains("\"status\":\"ok\""))
         assertTrue("manual run produced no run archive", runDirs().isNotEmpty())
-    }
-
-    @Test(timeout = 60_000)
-    fun malformedPairingQrFailsCleanly() {
-        ActivityScenario.launch(MainActivity::class.java).use {
-            var threw = false
-            try {
-                kotlinx.coroutines.runBlocking {
-                    SetupController.completePairing(ctx, "not-a-pairing-qr")
-                }
-            } catch (_: Exception) {
-                threw = true
-            }
-            assertTrue("malformed QR must raise, not silently pair", threw)
-            assertFalse(SetupController.isPaired(ctx))
-        }
     }
 
     private fun findButton(a: MainActivity, label: String): android.widget.Button? {
