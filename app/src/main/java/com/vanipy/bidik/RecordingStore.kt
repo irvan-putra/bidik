@@ -78,6 +78,20 @@ object RecordingStore {
         return candidate
     }
 
+    /** Fresh, non-colliding MP4 file for a trimmed export. */
+    fun newTrimmedVideoFile(context: Context, now: Date = Date()): File {
+        val dir = dir(context)
+        dir.mkdirs()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(now)
+        var candidate = File(dir, "bidik-$stamp-trim.mp4")
+        var suffix = 1
+        while (candidate.exists()) {
+            candidate = File(dir, "bidik-$stamp-trim-$suffix.mp4")
+            suffix++
+        }
+        return candidate
+    }
+
     /**
      * Deletes a saved recording by file name. Only files directly
      * inside the recordings directory can go, and the file an active
