@@ -212,6 +212,17 @@ class MainActivity : AppCompatActivity() {
         shakeSwitch = shakeSw
         optionsBox.addView(shakeRow)
         recordBtn = Button(this).apply {
+            // The one primary action: accent-filled, bold, and well
+            // separated from the last switch so a stray thumb tap on
+            // Handycam shake cannot start a recording.
+            val accent = android.util.TypedValue().also {
+                theme.resolveAttribute(androidx.appcompat.R.attr.colorAccent, it, true)
+            }.data
+            setBackgroundColor(accent)
+            setTextColor(android.graphics.Color.WHITE)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            textSize = 17f
+            setPadding(24, 28, 24, 28)
             setOnClickListener { onRecordClicked() }
         }
 
@@ -224,6 +235,9 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             addView(sectionHeader("Screen recording"))
             addView(optionsBox)
+            addView(Space(this).apply {
+                minimumHeight = (28 * resources.displayMetrics.density).toInt()
+            })
             addView(recordBtn)
             addView(recordingsBox)
         }
