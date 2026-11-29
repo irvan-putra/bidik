@@ -74,8 +74,10 @@ class MainActivity : AppCompatActivity() {
     private var updatingOptions = false
     private lateinit var delayLabel: TextView
     private lateinit var delaySlider: android.widget.SeekBar
+    private lateinit var delayField: EditText
     private lateinit var autoStopLabel: TextView
     private lateinit var autoStopSlider: android.widget.SeekBar
+    private lateinit var autoStopField: EditText
     private lateinit var barsSwitch: android.widget.Switch
     private var soundSwitch: android.widget.Switch? = null
     private lateinit var micSwitch: android.widget.Switch
@@ -155,17 +157,20 @@ class MainActivity : AppCompatActivity() {
             row.addView(sw)
             return row to sw
         }
-        // Value options are discrete-step sliders with the chosen
-        // value in the label: every value stays visible, and nothing
-        // can look greyed-out or truncated.
+        // Value options pair a discrete-step slider with a seconds
+        // field (numeric keyboard) so any value can be typed, not
+        // only the slider's steps. The chosen value also stays in
+        // the label: nothing can look greyed-out or truncated.
         delayLabel = TextView(this).apply { setPadding(24, 8, 12, 0) }
         delaySlider = android.widget.SeekBar(this).apply {
             max = RecordOptions.DELAY_CHOICES.size - 1
         }
+        delayField = secondsField { RecordOptions.setDelaySeconds(this, it) }
         autoStopLabel = TextView(this).apply { setPadding(24, 8, 12, 0) }
         autoStopSlider = android.widget.SeekBar(this).apply {
             max = RecordOptions.AUTOSTOP_CHOICES.size - 1
         }
+        autoStopField = secondsField { RecordOptions.setAutoStopSeconds(this, it) }
         delaySlider.setOnSeekBarChangeListener(sliderListener { step ->
             RecordOptions.setDelaySeconds(this, RecordOptions.DELAY_CHOICES[step])
             renderRecordSection()
@@ -176,9 +181,19 @@ class MainActivity : AppCompatActivity() {
         })
         val optionsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         optionsBox.addView(delayLabel)
-        optionsBox.addView(delaySlider)
+        optionsBox.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(delaySlider, LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(delayField)
+        })
         optionsBox.addView(autoStopLabel)
-        optionsBox.addView(autoStopSlider)
+        optionsBox.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(autoStopSlider, LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(autoStopField)
+        })
         val (barsRow, barsSw) = optionSwitch("Hide system bars") {
             RecordOptions.setBarsHidden(this@MainActivity, it)
         }
@@ -315,12 +330,14 @@ class MainActivity : AppCompatActivity() {
         val delay = RecordOptions.delaySeconds(this)
         delayLabel.text = "Start delay: " +
             (if (delay == 0) "off" else "$delay s")
-        delaySlider.progress = RecordOptions.DELAY_CHOICES.indexOf(delay)
+        delaySlider.progress = sliderStep(RecordOptions.DELAY_CHOICES, delay)
+        delayField.setText(delay.toString())
         val autoStop = RecordOptions.autoStopSeconds(this)
         autoStopLabel.text = "Auto-stop: " +
             (if (autoStop == 0) "off" else if (autoStop < 60) "$autoStop s"
              else "${autoStop / 60} m")
-        autoStopSlider.progress = RecordOptions.AUTOSTOP_CHOICES.indexOf(autoStop)
+        autoStopSlider.progress = sliderStep(RecordOptions.AUTOSTOP_CHOICES, autoStop)
+        autoStopField.setText(autoStop.toString())
         barsSwitch.isChecked = RecordOptions.barsHidden(this)
         soundSwitch?.isChecked = RecordOptions.soundEnabled(this)
         micSwitch.isChecked = RecordOptions.micEnabled(this)
@@ -374,6 +391,42 @@ class MainActivity : AppCompatActivity() {
                 recordingsBox.addView(entry)
             }
         }
+    }
+
+    /**
+     * A seconds field with a numeric keyboard. Values are plain
+     * seconds (0 = off for auto-stop) with no upper cap; incomplete
+     * or negative input is ignored until it parses. [updatingOptions]
+     * guards against feedback when renderRecordSection fills the
+     * field itself.
+     */
+    private fun secondsField(onValue: (Int) -> Unit) = EditText(this).apply {
+        inputType = android.text.InputType.TYPE_CLASS_NUMBER
+        setEms(3)
+        addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(s: android.text.Editable?) {
+                if (updatingOptions) return
+                val value = s?.toString()?.trim()?.toIntOrNull() ?: return
+                if (value < 0) return
+                onValue(value)
+                renderRecordSection()
+            }
+
+            override fun beforeTextChanged(
+                s: CharSequence?, start: Int, count: Int, after: Int
+            ) {}
+
+            override fun onTextChanged(
+                s: CharSequence?, start: Int, before: Int, count: Int
+            ) {}
+        })
+    }
+
+    /** Slider position for a value: its own step, else the step below. */
+    private fun sliderStep(choices: IntArray, value: Int): Int {
+        val exact = choices.indexOf(value)
+        return if (exact >= 0) exact else choices.indexOfLast { it < value }
+            .coerceAtLeast(0)
     }
 
     /** Slider callback that only fires on real user drags. */
