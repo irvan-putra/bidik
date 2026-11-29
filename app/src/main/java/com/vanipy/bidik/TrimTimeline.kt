@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.media.MediaMetadataRetriever
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
@@ -81,43 +80,27 @@ interface FrameSource {
     fun close()
 }
 
-/** MediaMetadataRetriever-backed source. OPTION_CLOSEST on purpose:
- *  the default returns only sync frames (1/s keyframes in bidik
- *  recordings), which would make every thumbnail between keyframes a
- *  duplicate and the endpoint frames wrong. */
-class RetrieverFrameSource(file: File) : FrameSource {
-    private val retriever = MediaMetadataRetriever()
-    private val duration: Long
+/** Recording-backed source. Every decode goes through [FrameDecoder],
+ *  the app-wide single-session decoder gate: two live decoder sessions
+ *  break each other on phones with hardware-only codecs (the 0.1.11
+ *  phone bug, invisible to software-codec tests). [priority] decides
+ *  where this source's requests land in the gate's queue. OPTION_CLOSEST
+ *  inside the gate is on purpose: the default returns only sync frames
+ *  (1/s keyframes in bidik recordings), which would make every thumbnail
+ *  between keyframes a duplicate and the endpoint frames wrong. */
+class RetrieverFrameSource(
+    file: File,
+    private val priority: Int = FrameDecoder.PRIORITY_STRIP
+) : FrameSource {
+    private val path = file.absolutePath
 
-    init {
-        retriever.setDataSource(file.absolutePath)
-        duration = retriever
-            .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-            ?.toLongOrNull() ?: 0L
-    }
+    override fun durationMs(): Long = FrameDecoder.durationMs(path)
 
-    override fun durationMs(): Long = duration
+    override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap? =
+        FrameDecoder.frameAt(path, timeUs, maxWidthPx, priority)
 
-    // MediaMetadataRetriever is not thread-safe: the timeline's
-    // thumbnail loader thread and the dialog's preview coroutines share
-    // this one instance, so every native call is serialized.
-    @Synchronized
-    override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap? {
-        val full = try {
-            retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
-        } catch (e: Exception) {
-            null
-        } ?: return null
-        if (full.width <= maxWidthPx) return full
-        val h = max(1, full.height * maxWidthPx / full.width)
-        val scaled = Bitmap.createScaledBitmap(full, maxWidthPx, h, true)
-        if (scaled != full) full.recycle()
-        return scaled
-    }
-
-    @Synchronized
     override fun close() {
-        try { retriever.release() } catch (e: Exception) { /* release is best-effort */ }
+        FrameDecoder.closeIfOpen(path)
     }
 }
 
@@ -154,6 +137,10 @@ class TrimTimelineView @JvmOverloads constructor(
         strokeWidth = 2f
     }
     private val placeholderPaint = Paint().apply { color = Color.rgb(0x2A, 0x31, 0x3E) }
+    private val syncPaint = Paint().apply {
+        color = Color.argb(200, 0xFF, 0xFF, 0xFF)
+        strokeWidth = 2f
+    }
 
     private var source: FrameSource? = null
     private var selection: TrimSelection? = null
@@ -163,6 +150,9 @@ class TrimTimelineView @JvmOverloads constructor(
     private var scrubbing = false
     private var scrubMs = 0L
     private var dragTarget = DRAG_NONE
+    /** Keyframe times (ms): where a copy-cut MP4 can start. Drawn as
+     *  tick marks under the strip so the snap is visible while dragging. */
+    private var syncPointsMs: LongArray = LongArray(0)
     /** Frame shown at rest: the last scrub or handle position. -1 =
      *  nothing shown yet, fall back to the start handle. */
     private var restPreviewMs = -1L
@@ -188,6 +178,13 @@ class TrimTimelineView @JvmOverloads constructor(
 
     /** Loaded thumbnail slots; internal for host tests. */
     internal fun loadedSlots(): Int = slotCount
+
+    /** Keyframe times for the tick marks; from the container index,
+     *  no decode needed (see Mp4Trimmer.syncPointsMs). */
+    fun setSyncPoints(timesMs: LongArray) {
+        syncPointsMs = timesMs
+        invalidate()
+    }
 
     /** Loop-candidate tap: fill the handles. The preview moves to the
      *  new start so it never sits on a frame outside the picked span. */
@@ -325,6 +322,13 @@ class TrimTimelineView @JvmOverloads constructor(
         canvas.drawRoundRect(RectF(ex - hw / 2, 0f, ex + hw / 2, h), hw / 4, hw / 4, handlePaint)
         canvas.drawLine(sx, h * 0.3f, sx, h * 0.7f, gripPaint)
         canvas.drawLine(ex, h * 0.3f, ex, h * 0.7f, gripPaint)
+
+        // Keyframe ticks along the bottom edge: a fast copy-cut starts
+        // on one of these, so the user can see where it would land.
+        for (t in syncPointsMs) {
+            val x = xAtTime(t)
+            canvas.drawLine(x, h * 0.72f, x, h, syncPaint)
+        }
 
         if (scrubbing) {
             canvas.drawLine(xAtTime(scrubMs), 0f, xAtTime(scrubMs), h, scrubPaint)

@@ -162,4 +162,42 @@ class TrimTimelineRenderTest {
         view.setSpan(1000, 2000)
         assertEquals(1000L, previewMs)
     }
+
+    @Test
+    fun syncPointTicksRenderWithTheStrip() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val view = TrimTimelineView(app)
+        view.setSource(FakeSource(6000))
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(540, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, 540, 96)
+        val deadline = System.currentTimeMillis() + 10_000
+        while (view.loadedSlots() == 0 && System.currentTimeMillis() < deadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(50)
+        }
+        assertTrue("thumbnails never loaded", view.loadedSlots() > 0)
+        // Keyframe ticks: set them, render, and confirm white tick pixels
+        // along the bottom of the strip (ticks draw in the bottom 28%).
+        view.setSyncPoints(longArrayOf(1000, 3000, 5000))
+        val w = 540
+        val h = 96
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bmp))
+        val out = File("build/reports/bidik-trim-ticks.png")
+        FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("render missing: $out", out.exists() && out.length() > 500)
+        var whiteTicks = 0
+        for (y in (h * 0.75).toInt() until h) {
+            for (x in 0 until w step 2) {
+                val c = bmp.getPixel(x, y)
+                if (Color.red(c) > 190 && Color.green(c) > 190 && Color.blue(c) > 190) {
+                    whiteTicks++
+                }
+            }
+        }
+        assertTrue("no sync-point tick pixels found", whiteTicks > 0)
+    }
 }

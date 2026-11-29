@@ -14,6 +14,13 @@ import java.io.File
  * When the "system bars: hidden" option crops a band out of the video,
  * the same band is skipped in the matching grids so a clock or icon
  * change there cannot affect the seam score.
+ *
+ * Sampling can go through an injected [sampler] so every decode shares
+ * the app-wide FrameDecoder gate: on phones whose hardware codecs break
+ * a second concurrent decoder session (the 0.1.11 preview bug), running
+ * this search beside the trim dialog's own retriever is what froze the
+ * dialog preview. Without an injected sampler the analyzer keeps its
+ * own retriever (tests, CLI use).
  */
 object LoopAnalyzer {
 
@@ -30,23 +37,27 @@ object LoopAnalyzer {
         src: File,
         maskTopFraction: Float = 0f,
         maskBottomFraction: Float = 0f,
+        durationMs: Long? = null,
+        sampler: ((timeUs: Long) -> ByteArray?)? = null,
         onProgress: ((sampled: Int, total: Int) -> Unit)? = null
     ): LoopFinder.Result {
-        val retriever = MediaMetadataRetriever()
+        val retriever = if (sampler == null) MediaMetadataRetriever() else null
         try {
-            retriever.setDataSource(src.absolutePath)
-            val durationMs = retriever
-                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            retriever?.setDataSource(src.absolutePath)
+            val sample: (Long) -> ByteArray? = sampler
+                ?: { timeUs -> sampleGrid(retriever!!, timeUs) }
+            val clipMs = durationMs ?: retriever
+                ?.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
                 ?: return LoopFinder.Result(emptyList(), null)
             val stepMs = 1000L / COARSE_FPS
-            val frameCount = ((durationMs / stepMs).toInt() + 1).coerceAtMost(MAX_COARSE_FRAMES)
+            val frameCount = ((clipMs / stepMs).toInt() + 1).coerceAtMost(MAX_COARSE_FRAMES)
             val skipTop = (GRID_H * maskTopFraction).toInt()
             val skipBottom = (GRID_H * maskBottomFraction).toInt()
             val frames = ArrayList<LoopFinder.Frame>(frameCount)
             for (k in 0 until frameCount) {
                 val t = k * stepMs
-                if (t >= durationMs) break
-                val grid = sampleGrid(retriever, t * 1000L) ?: break
+                if (t >= clipMs) break
+                val grid = sample(t * 1000L) ?: break
                 frames.add(LoopFinder.Frame(t, GRID_W, GRID_H, grid, skipTop, skipBottom))
                 onProgress?.invoke(frames.size, frameCount)
             }
@@ -56,7 +67,7 @@ object LoopAnalyzer {
             // coarse pass found, so a small animated region keeps driving
             // the match at 20 fps too.
             val weights = LoopFinder.activityWeights(frames) ?: return coarse
-            val refined = refine(retriever, top, skipTop, skipBottom, weights) ?: return coarse
+            val refined = refine(sample, top, skipTop, skipBottom, weights) ?: return coarse
             // The refined seam is measured at 20 fps: it is the more
             // honest score. A coarse top that only LOOKED seamless at
             // 5 fps (sampling aliasing) must not keep the top slot over
@@ -68,7 +79,7 @@ object LoopAnalyzer {
             )
             return LoopFinder.Result(reranked, null)
         } finally {
-            retriever.release()
+            retriever?.release()
         }
     }
 
@@ -78,14 +89,14 @@ object LoopAnalyzer {
      * fine frame matching the coarse end), then the end against it.
      */
     private fun refine(
-        retriever: MediaMetadataRetriever,
+        sample: (Long) -> ByteArray?,
         coarse: LoopFinder.Candidate,
         skipTop: Int,
         skipBottom: Int,
         weights: DoubleArray
     ): LoopFinder.Candidate? {
-        val startGrid = window(retriever, coarse.startMs) ?: return null
-        val endGrid = window(retriever, coarse.endMs) ?: return null
+        val startGrid = window(sample, coarse.startMs) ?: return null
+        val endGrid = window(sample, coarse.endMs) ?: return null
         fun frameAt(t: Long, luma: ByteArray) =
             LoopFinder.Frame(t, GRID_W, GRID_H, luma, skipTop, skipBottom)
         var bestStart: LoopFinder.Frame? = null
@@ -117,14 +128,14 @@ object LoopAnalyzer {
 
     /** Frames at [FINE_FPS] within ±[REFINE_WINDOW_MS] of [centerMs]. */
     private fun window(
-        retriever: MediaMetadataRetriever,
+        sample: (Long) -> ByteArray?,
         centerMs: Long
     ): List<Pair<Long, ByteArray>>? {
         val stepMs = 1000L / FINE_FPS
         val out = ArrayList<Pair<Long, ByteArray>>()
         var t = (centerMs - REFINE_WINDOW_MS).coerceAtLeast(0)
         while (t <= centerMs + REFINE_WINDOW_MS) {
-            val grid = sampleGrid(retriever, t * 1000L) ?: return if (out.isEmpty()) null else out
+            val grid = sample(t * 1000L) ?: return if (out.isEmpty()) null else out
             out.add(t to grid)
             t += stepMs
         }
@@ -138,6 +149,11 @@ object LoopAnalyzer {
         } catch (_: Exception) {
             null
         } ?: return null
+        return gridOf(bitmap)
+    }
+
+    /** Reduces a decoded frame to the luma grid the matcher compares. */
+    internal fun gridOf(bitmap: Bitmap): ByteArray {
         val grid = Bitmap.createScaledBitmap(bitmap, GRID_W, GRID_H, true)
         if (grid != bitmap) bitmap.recycle()
         val pixels = IntArray(GRID_W * GRID_H)

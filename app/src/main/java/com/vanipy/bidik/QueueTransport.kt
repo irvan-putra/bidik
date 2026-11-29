@@ -3,13 +3,10 @@ package com.vanipy.bidik
 import java.io.File
 
 /**
- * Transport interface between the app and the queue peer.
- *
- * The app is peer-agnostic: it talks to ONE trusted contact the user
- * configures at runtime (address entered in-app, never in source). This
- * interface deliberately hides which transport carries the messages; the
- * DeltaChat-backed implementation lives under bot/ and is gated behind
- * explicit setup (see TRANSPORT_ENABLED in BuildConfig wiring).
+ * Transport interface between the app and a queue source. The local
+ * implementation below (files dir in, files dir out) is the only one:
+ * the messaging transport was removed in 0.1.12 (pre-removal code is
+ * tagged `pre-pairing-removal`).
  */
 interface QueueTransport {
     /** Latest queue from the peer; empty list when none is pending. */

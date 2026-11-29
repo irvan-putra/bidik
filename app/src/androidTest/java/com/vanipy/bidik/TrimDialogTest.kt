@@ -114,7 +114,10 @@ class TrimDialogTest {
     /** Encodes the test clip with the platform codecs: the same
      *  container/codec shape real recordings have (avc at 30fps, one
      *  keyframe per second, AAC sound). */
-    private fun makeTestVideo(out: File) {
+    private fun makeTestVideo(
+        out: File,
+        paint: (Image, Int) -> Unit = { image, frame -> fillSolid(image, COLORS[frame / FPS]) }
+    ) {
         out.parentFile?.mkdirs()
         out.delete()
         val vFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, W, H).apply {
@@ -191,7 +194,7 @@ class TrimDialogTest {
                         vInDone = true
                     } else {
                         val image = video.getInputImage(idx)!!
-                        fillSolid(image, COLORS[vFrame / FPS])
+                        paint(image, vFrame)
                         video.queueInputBuffer(
                             idx, 0, W * H * 3 / 2, vFrame * 1000000L / FPS, 0
                         )
@@ -279,6 +282,21 @@ class TrimDialogTest {
         fillPlane(planes[0].buffer, W, H, planes[0].rowStride, planes[0].pixelStride, y.toByte())
         fillPlane(planes[1].buffer, W / 2, H / 2, planes[1].rowStride, planes[1].pixelStride, u.toByte())
         fillPlane(planes[2].buffer, W / 2, H / 2, planes[2].rowStride, planes[2].pixelStride, v.toByte())
+    }
+
+    /** Paints a white box into the luma plane (over a black fillSolid):
+     *  marks a frame with its position so decoded frames are locatable. */
+    private fun fillYBox(image: Image, x0: Int, bw: Int, bh: Int) {
+        val p = image.planes[0]
+        val buf = p.buffer.duplicate()
+        val y0 = H / 2 - bh / 2
+        for (r in y0 until y0 + bh) {
+            var idx = r * p.rowStride + x0 * p.pixelStride
+            for (c in 0 until bw) {
+                buf.put(idx, 235.toByte())
+                idx += p.pixelStride
+            }
+        }
     }
 
     private fun fillPlane(buf: ByteBuffer, w: Int, h: Int, rowStride: Int, pixelStride: Int, value: Byte) {
@@ -493,5 +511,84 @@ class TrimDialogTest {
             frame.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
         retriever.release()
+    }
+
+    @Test(timeout = 180_000)
+    fun exactTrimStartsOnTheRequestedFrame() {
+        // Moving-box clip: black frames, a white 20px box at x = t*100,
+        // so the box position identifies the source time within ~0.1s.
+        val video = File(context.cacheDir, "exact-source.mp4")
+        makeTestVideo(video) { image, f ->
+            fillSolid(image, intArrayOf(0, 0, 0))
+            fillYBox(image, f * 100 / FPS, 20, 20)
+        }
+
+        val out = File(context.cacheDir, "exact-out.mp4")
+        val result = Mp4ExactTrimmer.trim(video, 1500, 3200, out)
+
+        assertTrue("no video samples kept", result.videoSamples > 0)
+        assertTrue("audio samples lost", result.audioSamples > 0)
+
+        val retriever = MediaMetadataRetriever()
+        retriever.setDataSource(out.absolutePath)
+        assertEquals("yes", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO))
+        assertEquals("yes", retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO))
+        val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+        assertTrue("exact-trimmed duration ${duration}ms out of range", duration in 1400..2000)
+
+        // First decoded frame must be the source frame at 1.5s (box at
+        // x~150). A keyframe-snapped copy would start at the 1s keyframe
+        // (box at x~100), so the position separates the two modes.
+        val frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST)!!
+        var sum = 0L
+        var n = 0
+        for (y in 0 until frame.height) {
+            for (x in 0 until frame.width) {
+                val c = frame.getPixel(x, y)
+                if (Color.red(c) > 200 && Color.green(c) > 200 && Color.blue(c) > 200) {
+                    sum += x
+                    n++
+                }
+            }
+        }
+        check(n > 0) { "white box missing from the exact-trimmed first frame" }
+        val cx = (sum / n).toInt()
+        assertTrue(
+            "first-frame box at x=$cx, expected ~150 (source 1.5s), " +
+                "a keyframe snap would put it at ~100",
+            cx in 130..170
+        )
+        retriever.release()
+        out.copyTo(File(evidenceDir(), "exact-trimmed-sample.mp4"), overwrite = true)
+    }
+
+    @Test(timeout = 120_000)
+    fun frameGateSerializesConcurrentDecodes() {
+        // The phone bug behind this release: a second retriever session
+        // (loop analysis) breaking the dialog's decodes. The gate runs
+        // every decode on one worker; racing preview + strip + analysis
+        // decodes must all succeed instead of failing with code=-1.
+        val video = File(context.cacheDir, "gate-source.mp4")
+        makeTestVideo(video)
+        val results = java.util.Collections.synchronizedList(mutableListOf<Boolean>())
+        val threads = (0 until 6).map { i ->
+            Thread {
+                val priority = when (i % 3) {
+                    0 -> FrameDecoder.PRIORITY_PREVIEW
+                    1 -> FrameDecoder.PRIORITY_STRIP
+                    else -> FrameDecoder.PRIORITY_ANALYSIS
+                }
+                results.add(
+                    FrameDecoder.frameAt(video.absolutePath, 400_000L * (i + 1), 160, priority) != null
+                )
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join(30_000) }
+        FrameDecoder.closeIfOpen(video.absolutePath)
+        assertTrue(
+            "decode gate dropped frames: $results",
+            results.size == 6 && results.all { it }
+        )
     }
 }

@@ -1,9 +1,9 @@
 # Security notes
 
-Threat model and guardrails for bidik. The app receives a page queue over a
-messaging channel and sends screenshots back to one paired contact. The
-main risks are a hostile or malformed queue and accidental leakage of
-private content into captures.
+Threat model and guardrails for bidik. The app runs a page queue from a
+local file and keeps the screenshots on the phone. The main risks are a
+hostile or malformed queue and accidental leakage of private content
+into captures.
 
 ## What the app does about it
 
@@ -22,21 +22,15 @@ private content into captures.
   is capped at ten minutes per session, starts only with at least 200 MB
   of free space, and encodes at a capped bit rate, so one recording is a
   bounded local file.
-- **Explicit setup, automatic runs once paired.** Creating the
-  messaging account (a new account on relay nine.testrun.org) and
-  pairing are explicit button actions, and pairing completes the
-  standard secure-join handshake. Once paired, opening the app syncs
-  the queue, captures each page and sends results back automatically,
-  with no per-run tap. Unpaired, a run starts only from the app's
-  button. Results go only to the single paired contact.
+- **Manual runs only.** A capture run starts only from the app's Run
+  capture button, and results stay on the phone.
 - **Diagnostics without secrets.** The app keeps an on-device log
   (`filesDir/logs/events.log`, one rotated previous generation) of stage
   names, timings, counters and bounded error categories, so a failing run says
   which step failed. The log stores bounded error categories, bounded
   platform error codes, page ordinals, timings and counters only;
   arbitrary URLs, hostnames, page
-  identifiers, exception text, keys, pairing QR payloads, message
-  contents and captured page data are omitted. The log leaves the
+  identifiers, exception text and captured page data are omitted. The log leaves the
   phone only via the explicit Share action in the Diagnostics view.
 - **Debug-only cleartext exception.** Debug builds carry a network
   security config that permits cleartext HTTP exclusively to loopback
@@ -49,14 +43,12 @@ private content into captures.
   files dir. Screen recordings are MP4 files in `recordings/` in the
   same private dir; they can show anything visible on the screen while
   recording (notifications, other apps), so treat them as private. Both
-  archives are kept, never auto-deleted; captures leave the phone only
-  via the paired transport and recordings only via an explicit per-file
-  share action, and everything is gone when the app's data is cleared.
-  Account keys live only on the phone (backup/export is not built yet),
-  so clearing app data also loses the messaging account.
-- **Private profile.** The messaging profile (when transport is enabled)
-  lives in the app-private files dir with `android:allowBackup="false"`.
-- **Repo hygiene.** No queues, captures, contact addresses, credentials or
+  archives are kept, never auto-deleted, and leave the phone only via
+  an explicit per-file share action; everything is gone when the app's
+  data is cleared.
+- **App data stays private.** Everything the app stores lives in the
+  app-private files dir with `android:allowBackup="false"`.
+- **Repo hygiene.** No queues, captures or
   personal data in source, tests or docs. The signing key exists only in
   GitHub Actions secrets.
 

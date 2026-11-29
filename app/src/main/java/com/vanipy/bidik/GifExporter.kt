@@ -34,6 +34,12 @@ object GifExporter {
         val durationMs: Long
     )
 
+    /**
+     * [decodeFrameAt], when given, supplies each decoded frame (at the
+     *  app's shared [FrameDecoder] gate, by the caller) instead of a
+     *  private retriever: two live decoder sessions break each other on
+     *  phones with hardware-only codecs (the 0.1.11 phone bug).
+     */
     fun export(
         src: File,
         startMs: Long,
@@ -41,19 +47,28 @@ object GifExporter {
         dst: File,
         fps: Int = DEFAULT_FPS,
         maxWidth: Int = DEFAULT_MAX_WIDTH,
-        onProgress: ((done: Int, total: Int) -> Unit)? = null
+        onProgress: ((done: Int, total: Int) -> Unit)? = null,
+        decodeFrameAt: ((timeUs: Long) -> Bitmap?)? = null
     ): Outcome {
         require(startMs >= 0) { "start must be 0s or later" }
         require(endMs > startMs) { "end must be after start" }
         require(endMs - startMs <= MAX_EXPORT_MS) {
             "a GIF export is capped at ${MAX_EXPORT_MS / 1000}s"
         }
-        val retriever = MediaMetadataRetriever()
+        val retriever = if (decodeFrameAt == null) MediaMetadataRetriever() else null
         try {
-            retriever.setDataSource(src.absolutePath)
-            val videoMs = retriever
-                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                ?: throw IllegalArgumentException("could not read the recording's duration")
+            val videoMs = if (retriever != null) {
+                retriever.setDataSource(src.absolutePath)
+                retriever
+                    .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                    ?: throw IllegalArgumentException("could not read the recording's duration")
+            } else {
+                val d = FrameDecoder.durationMs(src.absolutePath)
+                if (d <= 0) {
+                    throw IllegalArgumentException("could not read the recording's duration")
+                }
+                d
+            }
             require(startMs < videoMs) { "start is past the end of the recording" }
             val stopMs = minOf(endMs, videoMs)
             val stepMs = 1000L / fps
@@ -64,9 +79,11 @@ object GifExporter {
             var t = startMs
             var done = 0
             while (t < stopMs) {
-                val bitmap = retriever.getFrameAtTime(
-                    t * 1000L, MediaMetadataRetriever.OPTION_CLOSEST
-                ) ?: throw IllegalStateException("could not decode a frame at ${t}ms")
+                val bitmap = if (decodeFrameAt != null) {
+                    decodeFrameAt(t * 1000L)
+                } else {
+                    retriever!!.getFrameAtTime(t * 1000L, MediaMetadataRetriever.OPTION_CLOSEST)
+                } ?: throw IllegalStateException("could not decode a frame at ${t}ms")
                 val scaled = if (bitmap.width > maxWidth) {
                     val h = bitmap.height.toLong() * maxWidth / bitmap.width
                     Bitmap.createScaledBitmap(bitmap, maxWidth, h.toInt().coerceAtLeast(1), true)
@@ -96,7 +113,7 @@ object GifExporter {
             }
             return Outcome(frames.size, outW, outH, dst.length(), stopMs - startMs)
         } finally {
-            retriever.release()
+            retriever?.release()
         }
     }
 }

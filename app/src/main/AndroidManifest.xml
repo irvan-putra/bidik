@@ -1,12 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- DeltaChat profile (account keys) lives only in the app-private files
-         dir; never backed up. -->
-    <!-- Lets this app resolve Jin's cross-app transport provider
-         (com.vanipy.jin.transport) on Android 11+ package visibility. -->
-    <queries>
-        <package android:name="com.vanipy.jin" />
-    </queries>
     <!-- Android requires RECORD_AUDIO for any AudioRecord-based capture,
          including internal app sound (AudioPlaybackCapture), even though
          the microphone source is only opened when the mic option is on.
@@ -24,16 +17,9 @@
             </intent-filter>
         </activity>
         <service
-            android:name=".CaptureService"
-            android:exported="false"
-            android:foregroundServiceType="dataSync" />
-        <service
             android:name=".ScreenRecordService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
-        <service
-            android:name=".bot.BotService"
-            android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.vanipy.bidik.fileprovider"
@@ -46,7 +32,6 @@
     </application>
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>

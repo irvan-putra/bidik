@@ -40,6 +40,7 @@ object DiagLog {
             Regex("stage=(?:queue|capture)"),
             Regex("ok=\\d+ failed=\\d+"),
             Regex("code=-?\\d+"),
+            Regex("t=\\d+(?: category=$category)?"),
             Regex("delay=\\d+ autostop=\\d+ bars=(?:shown|hidden)"),
             Regex("frames=\\d+"),
         )
