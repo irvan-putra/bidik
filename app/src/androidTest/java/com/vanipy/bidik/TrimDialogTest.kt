@@ -347,6 +347,13 @@ class TrimDialogTest {
         val timeline = device.wait(
             Until.findObject(By.clazz(TrimTimelineView::class.java)), 15000
         )
+        if (timeline == null) {
+            // Diagnose before failing: is the dialog window there at all?
+            device.executeShellCommand("uiautomator dump /data/local/tmp/window.xml")
+            val xml = device.executeShellCommand("cat /data/local/tmp/window.xml")
+            File(evidenceDir(), "window-dump.xml").writeText(xml)
+            device.takeScreenshot(File(evidenceDir(), "trim-0-nodialog.png"))
+        }
         assertNotNull("trim dialog timeline never appeared", timeline)
         // The dialog's big preview is the only ImageView in the app.
         val preview = device.wait(
