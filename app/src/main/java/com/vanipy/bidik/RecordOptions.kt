@@ -73,24 +73,25 @@ object RecordOptions {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    // Seconds can also be typed on the options screen, so any
+    // non-negative value is valid; the slider steps are only the
+    // common choices offered on the slider itself.
     fun delaySeconds(context: Context): Int =
-        prefs(context).getInt(KEY_DELAY, DEFAULT_DELAY_SEC)
-            .takeIf { it in DELAY_CHOICES } ?: DEFAULT_DELAY_SEC
+        prefs(context).getInt(KEY_DELAY, DEFAULT_DELAY_SEC).coerceAtLeast(0)
 
     fun autoStopSeconds(context: Context): Int =
-        prefs(context).getInt(KEY_AUTOSTOP, DEFAULT_AUTOSTOP_SEC)
-            .takeIf { it in AUTOSTOP_CHOICES } ?: DEFAULT_AUTOSTOP_SEC
+        prefs(context).getInt(KEY_AUTOSTOP, DEFAULT_AUTOSTOP_SEC).coerceAtLeast(0)
 
     fun barsHidden(context: Context): Boolean =
         prefs(context).getBoolean(KEY_BARS_HIDDEN, false)
 
     fun setDelaySeconds(context: Context, seconds: Int) {
-        require(seconds in DELAY_CHOICES)
+        require(seconds >= 0)
         prefs(context).edit().putInt(KEY_DELAY, seconds).apply()
     }
 
     fun setAutoStopSeconds(context: Context, seconds: Int) {
-        require(seconds in AUTOSTOP_CHOICES)
+        require(seconds >= 0)
         prefs(context).edit().putInt(KEY_AUTOSTOP, seconds).apply()
     }
 
