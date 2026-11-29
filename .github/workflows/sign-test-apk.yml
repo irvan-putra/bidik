@@ -142,14 +142,13 @@ jobs:
           "$bt/apksigner" verify --verbose --print-certs "$out" > verify.txt
           "$bt/aapt2" dump badging "$out" > badging.txt
           bash tools/verify-signed-apk.sh verify.txt badging.txt
-          sha256sum "$out" | tee "$out.sha256"
+          sha256sum "$out"   # logged only; no sidecar asset, GitHub's asset digest is the checksum
           cp unsigned/test-summary.txt test-summary.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: bidik-signed-test
           path: |
             bidik-v*.apk
-            bidik-v*.apk.sha256
             verify.txt
             badging.txt
             test-summary.txt
