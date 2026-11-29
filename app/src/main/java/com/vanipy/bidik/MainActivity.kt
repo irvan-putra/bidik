@@ -534,8 +534,8 @@ class MainActivity : AppCompatActivity() {
                 }, LinearLayout.LayoutParams(0, -2, 1f))
                 if (file.extension == "mp4") {
                     row.addView(Button(this).apply {
-                        text = "GIF"
-                        setOnClickListener { showGifExport(file) }
+                        text = "Trim"
+                        setOnClickListener { showTrimExport(file) }
                     })
                 }
                 row.addView(Button(this).apply {
@@ -616,12 +616,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * Looping-GIF export for one recording. The dialog runs the loop
-     * search (same-screen recurrence) and offers its candidates; the
-     * start/end fields stay editable as the manual fallback. The source
-     * MP4 is never modified.
+     * Trim editor for one recording: a scrubbable frame preview over a
+     * thumbnail strip with draggable start/end handles, the loop search
+     * (same-screen recurrence) offering candidates for looping GIFs,
+     * and export either as a looping GIF or as a trimmed MP4. The
+     * start/end fields stay editable as frame numbers. The source MP4
+     * is never modified.
      */
-    internal fun showGifExport(file: File) {
+    internal fun showTrimExport(file: File) {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 8, 24, 8)
@@ -643,11 +645,12 @@ class MainActivity : AppCompatActivity() {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
         }
         val exportBtn = Button(this).apply { text = "Export GIF" }
+        val exportMp4Btn = Button(this).apply { text = "Export MP4" }
 
         // TikTok-style frames viewer for choosing start/end by eye: a
         // scrubbable preview above a thumbnail strip with draggable
         // handles. The auto-detected candidates still fill the span;
-        // the seconds fields stay editable as the precise fallback.
+        // the frame fields stay editable as the precise fallback.
         val frameSource = RetrieverFrameSource(file)
         val preview = android.widget.ImageView(this).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
@@ -663,26 +666,47 @@ class MainActivity : AppCompatActivity() {
         box.addView(candidatesBox)
         box.addView(startField)
         box.addView(endField)
-        box.addView(exportBtn)
+        val exportRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        exportRow.addView(exportBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        exportRow.addView(exportMp4Btn, LinearLayout.LayoutParams(0, -2, 1f))
+        box.addView(exportRow)
         val dialog = AlertDialog.Builder(this)
-            .setTitle("looping GIF from ${file.name}")
+            .setTitle("trim ${file.name}")
             .setView(box)
             .setNegativeButton("Close", null)
             .show()
-        dialog.setOnDismissListener { timeline.release() }
 
-        // Latest-wins: a drag fires many decode requests and the
-        // retriever serializes them, so stale requests are dropped
-        // instead of queueing frames the finger already left behind.
+        // Preview decode: latest-wins with NO backlog. One decoder
+        // thread; a queued request a newer drag already replaced
+        // returns before it decodes, so at most one stale decode is
+        // ever in flight. The 0.1.10 code launched one coroutine per
+        // move event: they all blocked on the shared (serialized)
+        // retriever, every stale one decoded in turn, and on the phone
+        // the freshest frame sat behind seconds of stale work - the
+        // preview looked frozen.
+        val previewDecoder = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "trim-preview")
+        }
+        dialog.setOnDismissListener {
+            previewDecoder.shutdown()
+            timeline.release()
+        }
         val previewRequests = java.util.concurrent.atomic.AtomicLong(0)
         fun showFrameAt(timeMs: Long) {
             val request = previewRequests.incrementAndGet()
-            scope.launch(kotlinx.coroutines.Dispatchers.Default) {
-                if (request != previewRequests.get()) return@launch
-                val bmp = frameSource.frameAt(timeMs * 1000L, preview.width.coerceAtLeast(320))
-                launch(kotlinx.coroutines.Dispatchers.Main) {
-                    if (bmp != null && request == previewRequests.get()) preview.setImageBitmap(bmp)
+            try {
+                previewDecoder.execute {
+                    if (request != previewRequests.get()) return@execute
+                    val bmp = frameSource.frameAt(timeMs * 1000L, preview.width.coerceAtLeast(320))
+                    if (bmp == null) {
+                        DiagLog.log(this, "gif", "preview frame failed", detail = "code=-1")
+                    }
+                    runOnUiThread {
+                        if (bmp != null && request == previewRequests.get()) preview.setImageBitmap(bmp)
+                    }
                 }
+            } catch (e: java.util.concurrent.RejectedExecutionException) {
+                // Dialog already dismissed; nothing to show the frame on.
             }
         }
         timeline.listener = { startMs, endMs, _, previewMs ->
@@ -704,6 +728,7 @@ class MainActivity : AppCompatActivity() {
             state.text = "could not read this recording's frames"
             timeline.visibility = android.view.View.GONE
             preview.visibility = android.view.View.GONE
+            frameSource.close()
         }
 
         // The loop search skips the same bands the hidden-bars option
@@ -794,6 +819,54 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     launch(kotlinx.coroutines.Dispatchers.Main) {
                         state.text = "GIF export failed: ${e.message}"
+                        exportBtn.isEnabled = true
+                    }
+                }
+            }
+        }
+
+        exportMp4Btn.setOnClickListener {
+            val startFrame = startField.text.toString().toLongOrNull() ?: -1L
+            val endFrame = endField.text.toString().toLongOrNull() ?: -1L
+            val startMs = frameToMs(startFrame)
+            val endMs = frameToMs(endFrame)
+            if (startFrame < 0 || endFrame <= startFrame) {
+                state.text = "start/end need frame numbers, end after start"
+                return@setOnClickListener
+            }
+            exportMp4Btn.isEnabled = false
+            exportBtn.isEnabled = false
+            state.text = "exporting mp4..."
+            scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                try {
+                    val target = RecordingStore.newTrimmedVideoFile(this@MainActivity)
+                    val partial = java.io.File(cacheDir, target.name + ".part")
+                    partial.delete()
+                    val outcome = Mp4Trimmer.trim(file, startMs, endMs, partial,
+                        onProgress = { done, total ->
+                            launch(kotlinx.coroutines.Dispatchers.Main) {
+                                state.text = "exporting mp4: ${done / 1000L}s of about ${total / 1000L}s..."
+                            }
+                        })
+                    if (!partial.renameTo(target) || target.length() <= 0) {
+                        partial.delete()
+                        throw java.io.IOException("could not move the video into place")
+                    }
+                    DiagLog.log(this@MainActivity, "mp4trim", "exported",
+                        detail = "frames=${outcome.videoSamples}")
+                    launch(kotlinx.coroutines.Dispatchers.Main) {
+                        val snap = outcome.actualStartMs - startMs
+                        state.text = "saved ${target.name} (${outcome.videoSamples} frames" +
+                            (if (outcome.audioSamples > 0) ", with sound" else "") +
+                            ")" + (if (snap != 0L) "; video starts ${-snap}ms earlier, on the nearest keyframe" else "")
+                        exportMp4Btn.isEnabled = true
+                        exportBtn.isEnabled = true
+                        renderRecordSection()
+                    }
+                } catch (e: Exception) {
+                    launch(kotlinx.coroutines.Dispatchers.Main) {
+                        state.text = "MP4 export failed: ${e.message}"
+                        exportMp4Btn.isEnabled = true
                         exportBtn.isEnabled = true
                     }
                 }

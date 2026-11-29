@@ -129,7 +129,11 @@ class TrimTimelineView @JvmOverloads constructor(
     /** startMs, endMs, scrubbing, previewMs after every visible
      *  change. previewMs is the frame the host preview should show: the
      *  scrub position while scrubbing, the dragged handle's time while
-     *  a handle moves, and the start handle's time at rest. */
+     *  a handle moves, and the last shown frame at rest - a handle drag
+     *  or scrub leaves the preview where the finger lifted instead of
+     *  snapping back to the start handle (the 0.1.10 phone bug: the
+     *  preview always fell back to the start frame on release, so an
+     *  end-handle drag never seemed to change it). */
     var listener: ((Long, Long, Boolean, Long) -> Unit)? = null
 
     private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -159,6 +163,9 @@ class TrimTimelineView @JvmOverloads constructor(
     private var scrubbing = false
     private var scrubMs = 0L
     private var dragTarget = DRAG_NONE
+    /** Frame shown at rest: the last scrub or handle position. -1 =
+     *  nothing shown yet, fall back to the start handle. */
+    private var restPreviewMs = -1L
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var loadGeneration = 0
 
@@ -171,6 +178,7 @@ class TrimTimelineView @JvmOverloads constructor(
         slotCount = 0
         scrubbing = false
         dragTarget = DRAG_NONE
+        restPreviewMs = -1L
         notifyChanged()
         requestLayout()
         invalidate()
@@ -181,9 +189,11 @@ class TrimTimelineView @JvmOverloads constructor(
     /** Loaded thumbnail slots; internal for host tests. */
     internal fun loadedSlots(): Int = slotCount
 
-    /** Loop-candidate tap: fill the handles. */
+    /** Loop-candidate tap: fill the handles. The preview moves to the
+     *  new start so it never sits on a frame outside the picked span. */
     fun setSpan(startMs: Long, endMs: Long) {
         selection?.setSpan(startMs, endMs)
+        restPreviewMs = selection?.startMs ?: -1L
         notifyChanged()
         invalidate()
     }
@@ -194,8 +204,10 @@ class TrimTimelineView @JvmOverloads constructor(
             scrubbing -> scrubMs
             dragTarget == DRAG_START -> s.startMs
             dragTarget == DRAG_END -> s.endMs
+            restPreviewMs >= 0L -> restPreviewMs
             else -> s.startMs
         }
+        restPreviewMs = previewMs
         listener?.invoke(s.startMs, s.endMs, scrubbing, previewMs)
     }
 
@@ -351,7 +363,7 @@ class TrimTimelineView @JvmOverloads constructor(
                 if (dragTarget == DRAG_SCRUB && scrubbing) {
                     // Scrubbing only inspects; it never moves a handle.
                     // The listener sees scrubbing=false and the preview
-                    // rests on the start handle's frame again.
+                    // stays on the last scrubbed frame.
                     scrubbing = false
                 }
                 dragTarget = DRAG_NONE
