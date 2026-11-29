@@ -667,18 +667,24 @@ class MainActivity : AppCompatActivity() {
             .show()
         dialog.setOnDismissListener { timeline.release() }
 
+        // Latest-wins: a drag fires many decode requests and the
+        // retriever serializes them, so stale requests are dropped
+        // instead of queueing frames the finger already left behind.
+        val previewRequests = java.util.concurrent.atomic.AtomicLong(0)
         fun showFrameAt(timeMs: Long) {
+            val request = previewRequests.incrementAndGet()
             scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                if (request != previewRequests.get()) return@launch
                 val bmp = frameSource.frameAt(timeMs * 1000L, preview.width.coerceAtLeast(320))
                 launch(kotlinx.coroutines.Dispatchers.Main) {
-                    if (bmp != null) preview.setImageBitmap(bmp)
+                    if (bmp != null && request == previewRequests.get()) preview.setImageBitmap(bmp)
                 }
             }
         }
-        timeline.listener = { startMs, endMs, scrubbing, scrubMs ->
+        timeline.listener = { startMs, endMs, _, previewMs ->
             startField.setText((startMs / 1000.0).toString())
             endField.setText((endMs / 1000.0).toString())
-            showFrameAt(if (scrubbing) scrubMs else startMs)
+            showFrameAt(previewMs)
         }
         fun applyFieldsToHandles() {
             val s = (startField.text.toString().toDoubleOrNull() ?: return) * 1000
