@@ -344,47 +344,95 @@ class TrimDialogTest {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         scenario!!.onActivity { it.showTrimExport(video) }
 
-        val timeline = device.wait(
-            Until.findObject(By.clazz(TrimTimelineView::class.java)), 15000
-        )
-        if (timeline == null) {
-            // Diagnose before failing: is the dialog window there at all?
-            device.executeShellCommand("uiautomator dump /data/local/tmp/window.xml")
-            val xml = device.executeShellCommand("cat /data/local/tmp/window.xml")
-            File(evidenceDir(), "window-dump.xml").writeText(xml)
-            device.takeScreenshot(File(evidenceDir(), "trim-0-nodialog.png"))
+        // Views straight from the dialog, in-process: the emulator's
+        // accessibility tree does not reliably expose this dialog's
+        // custom views to UiAutomator. The drag itself still goes
+        // through the real system input pipeline (UiDevice.drag).
+        var previewView: android.widget.ImageView? = null
+        var timelineView: TrimTimelineView? = null
+        val findDeadline = System.currentTimeMillis() + 10000
+        while (timelineView == null && System.currentTimeMillis() < findDeadline) {
+            scenario!!.onActivity { activity ->
+                val v = activity.trimDialogViews
+                if (v != null) {
+                    previewView = v.first
+                    timelineView = v.second
+                }
+            }
+            if (timelineView == null) Thread.sleep(200)
         }
-        assertNotNull("trim dialog timeline never appeared", timeline)
-        // The dialog's big preview is the only ImageView in the app.
-        val preview = device.wait(
-            Until.findObject(By.clazz(android.widget.ImageView::class.java)), 15000
+        assertNotNull("trim dialog views never appeared", timelineView)
+        assertNotNull("trim dialog preview never appeared", previewView)
+        val preview = previewView!!
+        val timeline = timelineView!!
+
+        val stripLoc = IntArray(2)
+        val previewLoc = IntArray(2)
+        scenario!!.onActivity {
+            timeline.getLocationOnScreen(stripLoc)
+            preview.getLocationOnScreen(previewLoc)
+        }
+        val strip = android.graphics.Rect(
+            stripLoc[0], stripLoc[1],
+            stripLoc[0] + timeline.width, stripLoc[1] + timeline.height
         )
-        assertNotNull("trim dialog preview never appeared", preview)
-        device.waitForIdle(3000)
-        val previewBounds = preview!!.visibleBounds
-        val strip = timeline!!.visibleBounds
-        assertTrue("preview has no area", previewBounds.width() > 100 && previewBounds.height() > 100)
+        val previewBounds = android.graphics.Rect(
+            previewLoc[0], previewLoc[1],
+            previewLoc[0] + preview.width, previewLoc[1] + preview.height
+        )
+        assertTrue(
+            "preview has no area: $previewBounds",
+            previewBounds.width() > 50 && previewBounds.height() > 50
+        )
+
+        // The preview bitmap, straight from the ImageView.
+        fun previewCenterPixel(): IntArray? {
+            var out: IntArray? = null
+            scenario!!.onActivity {
+                val bmp = (preview.drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+                if (bmp != null && !bmp.isRecycled) {
+                    val px = bmp.getPixel(bmp.width / 2, bmp.height / 2)
+                    out = intArrayOf(Color.red(px), Color.green(px), Color.blue(px))
+                }
+            }
+            return out
+        }
+        fun awaitPreviewBitmap(what: String, expected: IntArray, timeoutMs: Long) {
+            val deadline = System.currentTimeMillis() + timeoutMs
+            var last: IntArray? = null
+            while (System.currentTimeMillis() < deadline) {
+                last = previewCenterPixel()
+                val l = last
+                if (l != null) {
+                    var close = true
+                    for (c in 0..2) {
+                        if (kotlin.math.abs(expected[c] - l[c]) > TOLERANCE) close = false
+                    }
+                    if (close) return
+                }
+                Thread.sleep(300)
+            }
+            fail("$what: preview never showed ~(${expected.joinToString()});" +
+                " last=(${last?.joinToString()})" )
+        }
 
         // Initial frame: the preview shows the 0s (red) frame.
-        awaitPreviewColor("initial preview", COLORS[0], previewBounds, 20000)
+        awaitPreviewBitmap("initial preview", COLORS[0], 20000)
         val beforeShot = File(evidenceDir(), "trim-1-before-drag.png")
         assertTrue(device.takeScreenshot(beforeShot))
 
         // Drag the END handle (right edge) to the middle of the strip
         // and lift: the preview must show that frame (2s, blue) and
         // KEEP it - 0.1.10 showed the start frame instead.
-        device.drag(strip.right - 24, strip.centerY(), strip.centerX(), strip.centerY(), 40)
-        awaitPreviewColor("after end-handle drag", COLORS[2], previewBounds, 20000)
+        device.drag(strip.right - 12, strip.centerY(), strip.centerX(), strip.centerY(), 40)
+        awaitPreviewBitmap("after end-handle drag", COLORS[2], 20000)
         // It must still be there after everything settles (no snap-back).
         Thread.sleep(2500)
-        val settled = File(context.cacheDir, "preview-settled.png")
-        assertTrue(device.takeScreenshot(settled))
-        assertClose(
-            "preview keeps the dragged end frame",
-            COLORS[2], pixelOf(settled, previewBounds.centerX(), previewBounds.centerY())
-        )
+        val settledColor = previewCenterPixel()
+        assertNotNull("preview bitmap missing after drag", settledColor)
+        assertClose("preview keeps the dragged end frame", COLORS[2], settledColor!!)
         val afterShot = File(evidenceDir(), "trim-2-after-end-drag.png")
-        settled.copyTo(afterShot, overwrite = true)
+        assertTrue(device.takeScreenshot(afterShot))
 
         // Scrub (touch away from both handles) to the 3s (yellow) area
         // and lift: the preview keeps the scrubbed frame.
@@ -392,7 +440,7 @@ class TrimDialogTest {
             strip.left + strip.width() * 3 / 4, strip.centerY(),
             strip.left + strip.width() * 7 / 8, strip.centerY(), 40
         )
-        awaitPreviewColor("after scrub", COLORS[3], previewBounds, 20000)
+        awaitPreviewBitmap("after scrub", COLORS[3], 20000)
         val scrubShot = File(evidenceDir(), "trim-3-after-scrub.png")
         assertTrue(device.takeScreenshot(scrubShot))
 

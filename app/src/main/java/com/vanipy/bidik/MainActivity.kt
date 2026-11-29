@@ -64,6 +64,12 @@ internal class RunGate {
 class MainActivity : AppCompatActivity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** Views of the open trim dialog (preview, timeline); set when the
+     *  dialog opens, cleared when it dismisses. Read by the on-device
+     *  trim test, which cannot reach the dialog's custom views through
+     *  the emulator's accessibility tree. */
+    internal var trimDialogViews: Pair<android.widget.ImageView, TrimTimelineView>? = null
     private lateinit var listView: LinearLayout
     internal lateinit var status: TextView
     private lateinit var progress: ProgressBar
@@ -695,7 +701,9 @@ class MainActivity : AppCompatActivity() {
         val previewDecoder = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
             Thread(r, "trim-preview")
         }
+        trimDialogViews = preview to timeline
         dialog.setOnDismissListener {
+            trimDialogViews = null
             previewDecoder.shutdown()
             timeline.release()
         }
