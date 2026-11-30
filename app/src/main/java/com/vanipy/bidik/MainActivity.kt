@@ -1174,6 +1174,7 @@ class MainActivity : AppCompatActivity() {
         } catch (_: IllegalArgumentException) {
         }
         scope.cancel()
+        ExportService.end(applicationContext)
     }
 
     private companion object {

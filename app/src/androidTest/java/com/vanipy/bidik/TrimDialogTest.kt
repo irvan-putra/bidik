@@ -643,4 +643,60 @@ class TrimDialogTest {
             ForegroundGate.foreground = true
         }
     }
+
+    @Test(timeout = 180_000)
+    fun exportKeepsRunningInTheBackgroundUnderTheForegroundService() {
+        val video = File(context.cacheDir, "fgs-source.mp4")
+        makeTestVideo(video) { image, f ->
+            fillSolid(image, intArrayOf(0, 0, 0))
+            fillYBox(image, f * 100 / FPS, 20, 20)
+        }
+        val out = File(context.cacheDir, "fgs-out.mp4")
+        val frames = java.util.concurrent.atomic.AtomicInteger()
+        val progress = ExportProgress("Re-encoding MP4")
+        val atFrame8 = java.util.concurrent.CountDownLatch(1)
+        var result: Mp4ExactTrimmer.Result? = null
+        var failure: Throwable? = null
+        val device = UiDevice.getInstance(instrumentation)
+        val worker = Thread {
+            try {
+                result = Mp4ExactTrimmer.trim(video, 0, 3000, out, progress = progress,
+                    onFrame = { frame, _ ->
+                        frames.set(frame)
+                        if (frame == 8) atFrame8.countDown()
+                    })
+            } catch (t: Throwable) { failure = t }
+        }
+        try {
+            ExportService.begin(context, progress)
+            worker.start()
+            assertTrue("never reached frame 8", atFrame8.await(60, java.util.concurrent.TimeUnit.SECONDS))
+            // The app goes to the background: onStop sets this, and Home
+            // puts the launcher in front.
+            ForegroundGate.foreground = false
+            device.pressHome()
+            Thread.sleep(1500)
+            val dump = device.executeShellCommand("dumpsys activity services com.vanipy.bidik")
+            val nm = context.getSystemService(android.content.Context.NOTIFICATION_SERVICE)
+                as android.app.NotificationManager
+            val notified = nm.activeNotifications.any { it.id == ExportService.NOTIFICATION_ID }
+            File(evidenceDir(), "fgs-dumpsys.txt").writeText(
+                dump.lines().filter { it.contains("ExportService") || it.contains("isForeground") ||
+                    it.contains("foregroundServiceType") || it.contains("fgRequired") }
+                    .joinToString("\n") + "\nnotification posted: $notified\n")
+            val f1 = frames.get()
+            worker.join(120_000)
+            assertTrue("export did not finish in the background", !worker.isAlive)
+            assertTrue("export failed: $failure", failure == null)
+            assertTrue("no frames written", (result?.videoSamples ?: 0) > 0)
+            assertTrue("service not foreground: $dump", dump.contains("isForeground=true"))
+            assertTrue("data-sync type missing: $dump", dump.contains("foregroundServiceType=0x1"))
+            assertTrue("progress notification missing", notified)
+            File(evidenceDir(), "fgs-dumpsys.txt").appendText(
+                "frames while backgrounded: $f1 -> done ${result?.videoSamples}\n")
+        } finally {
+            ForegroundGate.foreground = true
+            ExportService.end(context)
+        }
+    }
 }
