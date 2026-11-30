@@ -13,8 +13,8 @@ android {
         // instrumentation tests in src/androidTest. Without it, Gradle can
         // exit successfully after starting zero tests.
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        versionCode((project.findProperty('versionCode') ?: '15') as Integer)
-        versionName((project.findProperty('versionName') ?: '0.1.14') as String)
+        versionCode((project.findProperty('versionCode') ?: '16') as Integer)
+        versionName((project.findProperty('versionName') ?: '0.1.15') as String)
         // The CI emulator checks build x86_64 via -PciEmulator;
         // production builds target the phone's arm64-v8a.
         if (project.hasProperty('ciEmulator')) {
