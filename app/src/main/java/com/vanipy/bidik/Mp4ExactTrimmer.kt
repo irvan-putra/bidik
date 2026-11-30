@@ -49,6 +49,7 @@ object Mp4ExactTrimmer {
         target: File,
         onProgress: ((doneMs: Long, totalMs: Long) -> Unit)? = null,
         shouldStop: (() -> Boolean)? = null,
+        progress: ExportProgress? = null,
     ): Result {
         require(startMs >= 0 && endMs > startMs) { "start/end need end after start" }
         val startUs = startMs * 1000L
@@ -94,6 +95,14 @@ object Mp4ExactTrimmer {
         } finally {
             probe.release()
         }
+        progress?.plan(
+            listOfNotNull(
+                "re-encoding video frames",
+                if (keepAudio) "copying the sound" else null,
+                "writing the file"
+            )
+        )
+        progress?.advance()
         val width = videoFormat!!.getInteger(MediaFormat.KEY_WIDTH)
         val height = videoFormat.getInteger(MediaFormat.KEY_HEIGHT)
         val mime = videoFormat.getString(MediaFormat.KEY_MIME)!!
@@ -178,6 +187,7 @@ object Mp4ExactTrimmer {
                         onProgress?.invoke(
                             frame * 1000L / fps, (endUs - startUs) / 1000L
                         )
+                        progress?.frames(frame.toLong(), spanFrames.toLong())
                     }
                 } else if (!encoderEosQueued) {
                     val eIn = encoder.dequeueInputBuffer(10000)
@@ -224,6 +234,7 @@ object Mp4ExactTrimmer {
             // samples before it are dropped (at most one AAC frame,
             // about 20ms, of silence at the head).
             if (muxAudio >= 0) {
+                progress?.advance()
                 val audio = MediaExtractor()
                 try {
                     audio.setDataSource(path)
@@ -251,6 +262,7 @@ object Mp4ExactTrimmer {
                     audio.release()
                 }
             }
+            progress?.advance()
             muxer.stop()
             stopped = true
         } catch (e: Exception) {

@@ -79,6 +79,7 @@ object Mp4Trimmer {
         target: File,
         onProgress: ((doneMs: Long, totalMs: Long) -> Unit)? = null,
         shouldStop: (() -> Boolean)? = null,
+        progress: ExportProgress? = null,
     ): Result {
         require(startMs >= 0 && endMs > startMs) { "start/end need end after start" }
 
@@ -191,6 +192,10 @@ object Mp4Trimmer {
                         throw java.util.concurrent.CancellationException("export cancelled")
                     }
                     onProgress?.invoke(lastVideoUs / 1000L, (endUs - offsetUs) / 1000L)
+                    progress?.frames(
+                        lastVideoUs * CaptureEngine.FRAME_RATE / 1_000_000L,
+                        ((endUs - offsetUs) * CaptureEngine.FRAME_RATE / 1_000_000L).coerceAtLeast(1)
+                    )
                     if (!video.advance()) break
                 }
             } finally {
