@@ -11,15 +11,17 @@ package com.vanipy.bidik
  * user switches to another app is exactly what Android kills a cached
  * app for. A paused app costs no CPU, so it is far less likely to be
  * chosen, and the work simply continues when the user comes back.
- * (A foreground service would keep it running, but needs a new
- * permission, which is the owner's call.)
+ * Since 0.1.17 an export holds [ExportService] (a foreground service,
+ * authorized by the owner), and decoding then runs in the background
+ * too; this pause stays as the fallback when the service cannot start,
+ * and for the loop search, which is not an export.
  */
 object ForegroundGate {
     @Volatile var foreground: Boolean = true
 
     /** Blocks the calling worker while the app is in the background. */
     fun await(sleepMs: Long = 250L) {
-        while (!foreground) {
+        while (!foreground && !ExportService.keepAlive) {
             try {
                 Thread.sleep(sleepMs)
             } catch (_: InterruptedException) {
