@@ -21,7 +21,7 @@ class ExportProgressPanel(context: Context) : LinearLayout(context) {
     }
     private val detail = TextView(context)
     private val hint = TextView(context).apply {
-        text = "Keep Bidik open: the export pauses while it is in the background."
+        text = "You can switch apps: the export keeps running (see the notification)."
         textSize = 12f
     }
     private var progress: ExportProgress? = null
@@ -52,6 +52,7 @@ class ExportProgressPanel(context: Context) : LinearLayout(context) {
         visibility = View.VISIBLE
         // A minutes-long export must not be cut off by the screen sleeping.
         keepScreenOn = true
+        ExportService.begin(context.applicationContext, p)
         render()
         if (!ticking) {
             ticking = true
@@ -64,6 +65,7 @@ class ExportProgressPanel(context: Context) : LinearLayout(context) {
         removeCallbacks(tick)
         progress = null
         keepScreenOn = false
+        ExportService.end(context.applicationContext)
         visibility = View.GONE
     }
 
