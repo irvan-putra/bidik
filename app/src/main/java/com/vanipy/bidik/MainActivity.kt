@@ -579,6 +579,8 @@ class MainActivity : AppCompatActivity() {
         box.addView(timeline, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, (56 * density).toInt()))
         box.addView(state)
+        val progressPanel = ExportProgressPanel(this)
+        box.addView(progressPanel)
         box.addView(candidatesBox)
         box.addView(startField)
         box.addView(endField)
@@ -861,12 +863,12 @@ class MainActivity : AppCompatActivity() {
                                     "so the GIF will jump at the wraparound. Export anyway?"
                             )
                             .setPositiveButton("Export anyway") { _, _ ->
-                                runGifExport(file, startMs, endMs, exportBtn, state, exportCancelled, cancelExportBtn)
+                                runGifExport(file, startMs, endMs, exportBtn, state, exportCancelled, cancelExportBtn, progressPanel)
                             }
                             .setNegativeButton("Cancel", null)
                             .show()
                     } else {
-                        runGifExport(file, startMs, endMs, exportBtn, state, exportCancelled, cancelExportBtn)
+                        runGifExport(file, startMs, endMs, exportBtn, state, exportCancelled, cancelExportBtn, progressPanel)
                     }
                 }
             }
@@ -884,6 +886,8 @@ class MainActivity : AppCompatActivity() {
             exportMp4Btn.isEnabled = false
             exportBtn.isEnabled = false
             state.text = "exporting mp4..."
+            val progress = ExportProgress(if (exactBox.isChecked) "Re-encoding MP4" else "Cutting MP4")
+            progressPanel.start(progress)
             exportCancelled.set(false)
             cancelExportBtn.visibility = View.VISIBLE
             DiagLog.log(this, "mp4trim", "start",
@@ -896,12 +900,8 @@ class MainActivity : AppCompatActivity() {
                     partial.delete()
                     if (exactBox.isChecked) {
                         val outcome = Mp4ExactTrimmer.trim(file, startMs, endMs, partial,
-                            onProgress = { done, total ->
-                                launch(kotlinx.coroutines.Dispatchers.Main) {
-                                    state.text = "re-encoding mp4: ${done / 1000L}s of about ${total / 1000L}s..."
-                                }
-                            },
-                            shouldStop = { exportCancelled.get() })
+                            shouldStop = { exportCancelled.get() },
+                            progress = progress)
                         if (!partial.renameTo(target) || target.length() <= 0) {
                             partial.delete()
                             throw java.io.IOException("could not move the video into place")
@@ -917,16 +917,15 @@ class MainActivity : AppCompatActivity() {
                             exportMp4Btn.isEnabled = true
                             exportBtn.isEnabled = true
                             cancelExportBtn.visibility = View.GONE
+                            progressPanel.stop()
                             renderRecordSection()
                         }
                     } else {
+                        progress.plan(listOf("copying video without re-encoding"))
+                        progress.advance()
                         val outcome = Mp4Trimmer.trim(file, startMs, endMs, partial,
-                            onProgress = { done, total ->
-                                launch(kotlinx.coroutines.Dispatchers.Main) {
-                                    state.text = "exporting mp4: ${done / 1000L}s of about ${total / 1000L}s..."
-                                }
-                            },
-                            shouldStop = { exportCancelled.get() })
+                            shouldStop = { exportCancelled.get() },
+                            progress = progress)
                         if (!partial.renameTo(target) || target.length() <= 0) {
                             partial.delete()
                             throw java.io.IOException("could not move the video into place")
@@ -943,6 +942,7 @@ class MainActivity : AppCompatActivity() {
                             exportMp4Btn.isEnabled = true
                             exportBtn.isEnabled = true
                             cancelExportBtn.visibility = View.GONE
+                            progressPanel.stop()
                             renderRecordSection()
                         }
                     }
@@ -967,6 +967,7 @@ class MainActivity : AppCompatActivity() {
                         exportMp4Btn.isEnabled = true
                         exportBtn.isEnabled = true
                         cancelExportBtn.visibility = View.GONE
+                        progressPanel.stop()
                     }
                 }
             }
@@ -986,12 +987,15 @@ class MainActivity : AppCompatActivity() {
         exportBtn: Button,
         state: TextView,
         exportCancelled: java.util.concurrent.atomic.AtomicBoolean,
-        cancelExportBtn: Button
+        cancelExportBtn: Button,
+        progressPanel: ExportProgressPanel
     ) {
         exportBtn.isEnabled = false
         exportCancelled.set(false)
         cancelExportBtn.visibility = View.VISIBLE
         state.text = "exporting..."
+        val progress = ExportProgress("Building GIF")
+        progressPanel.start(progress)
         DiagLog.log(this, "gif", "start", detail = "span=${endMs - startMs} fps=${GifExporter.DEFAULT_FPS}")
         val gifStart = System.currentTimeMillis()
         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -1000,11 +1004,7 @@ class MainActivity : AppCompatActivity() {
             try {
                 partial.delete()
                 val outcome = GifExporter.export(file, startMs, endMs, partial,
-                    onProgress = { done, total ->
-                        launch(kotlinx.coroutines.Dispatchers.Main) {
-                            state.text = "exporting frame $done of about $total..."
-                        }
-                    },
+                    progress = progress,
                     decodeFrameAt = { timeUs ->
                         FrameDecoder.frameAt(
                             file.absolutePath, timeUs,
@@ -1027,6 +1027,7 @@ class MainActivity : AppCompatActivity() {
                         "${outcome.frames} frames, loops forever)"
                     exportBtn.isEnabled = true
                     cancelExportBtn.visibility = View.GONE
+                    progressPanel.stop()
                     renderRecordSection()
                 }
             } catch (e: Throwable) {
@@ -1052,6 +1053,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     exportBtn.isEnabled = true
                     cancelExportBtn.visibility = View.GONE
+                    progressPanel.stop()
                 }
             }
         }
