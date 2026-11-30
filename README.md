@@ -19,7 +19,7 @@ Download the APK from the latest release on the
 
 ## License
 
-GNU General Public License v2.0. See
+GNU General Public License v3.0. See
 [LICENSE](LICENSE).
 
 ---
