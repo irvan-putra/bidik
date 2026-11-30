@@ -44,6 +44,7 @@ object DiagLog {
             Regex("delay=\\d+ autostop=\\d+ bars=(?:shown|hidden)"),
             Regex("delay=\\d+ autostop=\\d+ bars=(?:shown|hidden) sound=(?:on|off|unavailable) motion=(?:true|false) dot=(?:true|false) shake=(?:true|false)"),
             Regex("frames=\\d+"),
+            Regex("level=\\d+ foreground=(?:true|false)"),
             Regex("frame=\\d+ of \\d+ heap=\\d+ of \\d+"),
             Regex("exit=[a-z_]+ importance=\\d+"),
             Regex("frame=\\d+ of \\d+"),

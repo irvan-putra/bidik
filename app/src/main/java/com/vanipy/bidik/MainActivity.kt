@@ -1030,6 +1030,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        ForegroundGate.foreground = true
+    }
+
+    override fun onStop() {
+        // Heavy decoding pauses until Bidik is back on screen.
+        ForegroundGate.foreground = false
+        super.onStop()
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        DiagLog.log(this, "app", "trim_memory",
+            detail = "level=$level foreground=${ForegroundGate.foreground}")
+    }
+
     override fun onResume() {
         super.onResume()
         renderRecordSection()

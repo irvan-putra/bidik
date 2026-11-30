@@ -591,4 +591,56 @@ class TrimDialogTest {
             results.size == 6 && results.all { it }
         )
     }
+
+    @Test(timeout = 180_000)
+    fun exportPausesWithoutCpuInTheBackgroundAndFinishesOnReturn() {
+        // The A24 kills Bidik while it is cached in the background
+        // (low_memory, excessive_resource_usage). Decoding must stop
+        // costing CPU once the app is backgrounded and continue after.
+        val video = File(context.cacheDir, "pause-source.mp4")
+        makeTestVideo(video) { image, f ->
+            fillSolid(image, intArrayOf(0, 0, 0))
+            fillYBox(image, f * 100 / FPS, 20, 20)
+        }
+        val out = File(context.cacheDir, "pause-out.mp4")
+        val frames = java.util.concurrent.atomic.AtomicInteger()
+        val backgrounded = java.util.concurrent.CountDownLatch(1)
+        var result: Mp4ExactTrimmer.Result? = null
+        var failure: Throwable? = null
+        val worker = Thread {
+            try {
+                result = Mp4ExactTrimmer.trim(video, 0, 3000, out,
+                    onFrame = { frame, _ ->
+                        frames.set(frame)
+                        if (frame == 8) {
+                            ForegroundGate.foreground = false
+                            backgrounded.countDown()
+                        }
+                    })
+            } catch (t: Throwable) { failure = t }
+        }
+        try {
+            worker.start()
+            assertTrue("never reached frame 8", backgrounded.await(60, java.util.concurrent.TimeUnit.SECONDS))
+            Thread.sleep(1500) // let in-flight work drain
+            val framesAtPause = frames.get()
+            val cpu0 = android.os.Process.getElapsedCpuTime()
+            val wall0 = android.os.SystemClock.elapsedRealtime()
+            Thread.sleep(4000)
+            val cpuMs = android.os.Process.getElapsedCpuTime() - cpu0
+            val wallMs = android.os.SystemClock.elapsedRealtime() - wall0
+            val framesAfter = frames.get()
+            File(evidenceDir(), "pause-cpu.txt").writeText(
+                "paused $wallMs ms wall: process cpu $cpuMs ms, frames $framesAtPause -> $framesAfter\n")
+            assertEquals("frames advanced while backgrounded", framesAtPause, framesAfter)
+            assertTrue("process burned ${cpuMs}ms CPU in ${wallMs}ms while backgrounded", cpuMs < wallMs / 5)
+            ForegroundGate.foreground = true
+            worker.join(120_000)
+            assertTrue("export did not finish after returning to the foreground", !worker.isAlive)
+            assertTrue("export failed: $failure", failure == null)
+            assertTrue("no frames written", (result?.videoSamples ?: 0) > 0)
+        } finally {
+            ForegroundGate.foreground = true
+        }
+    }
 }
