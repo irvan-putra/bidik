@@ -20,6 +20,10 @@ class ExportProgressPanel(context: Context) : LinearLayout(context) {
         max = 100
     }
     private val detail = TextView(context)
+    private val hint = TextView(context).apply {
+        text = "Keep Bidik open: the export pauses while it is in the background."
+        textSize = 12f
+    }
     private var progress: ExportProgress? = null
     private var ticking = false
     private val tick = object : Runnable {
@@ -40,6 +44,7 @@ class ExportProgressPanel(context: Context) : LinearLayout(context) {
             bottomMargin = (4 * density).toInt()
         })
         addView(detail)
+        addView(hint)
     }
 
     fun start(p: ExportProgress) {

@@ -145,6 +145,7 @@ object FrameDecoder {
     }
 
     private fun decodeOnWorker(path: String, timeUs: Long, maxWidthPx: Int): Bitmap? {
+        ForegroundGate.await()
         if (System.currentTimeMillis() < brokenUntilMs) return null
         var category = "operation_failed"
         var full = try {
@@ -279,6 +280,7 @@ object FrameDecoder {
             var outputDone = false
             while (!outputDone) {
                 if (shouldStop()) break
+                ForegroundGate.await()
                 if (System.currentTimeMillis() > deadline) break
                 // A waiting preview or export decode preempts the pass:
                 // the trim dialog stays responsive, the search works
