@@ -45,6 +45,8 @@ class ExportProgressPanel(context: Context) : LinearLayout(context) {
     fun start(p: ExportProgress) {
         progress = p
         visibility = View.VISIBLE
+        // A minutes-long export must not be cut off by the screen sleeping.
+        keepScreenOn = true
         render()
         if (!ticking) {
             ticking = true
@@ -56,6 +58,7 @@ class ExportProgressPanel(context: Context) : LinearLayout(context) {
         ticking = false
         removeCallbacks(tick)
         progress = null
+        keepScreenOn = false
         visibility = View.GONE
     }
 
