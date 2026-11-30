@@ -46,7 +46,8 @@ object GifExporter {
         maxWidth: Int = DEFAULT_MAX_WIDTH,
         onProgress: ((done: Int, total: Int) -> Unit)? = null,
         decodeFrameAt: ((timeUs: Long) -> Bitmap?)? = null,
-        shouldStop: (() -> Boolean)? = null
+        shouldStop: (() -> Boolean)? = null,
+        progress: ExportProgress? = null
     ): Outcome {
         require(startMs >= 0) { "start must be 0s or later" }
         require(endMs > startMs) { "end must be after start" }
@@ -68,6 +69,8 @@ object GifExporter {
             val stopMs = minOf(endMs, videoMs)
             val stepMs = 1000L / fps
             val total = (((stopMs - startMs) + stepMs - 1) / stepMs).toInt()
+            progress?.plan(listOf("decoding and drawing GIF frames", "writing the file"))
+            progress?.advance()
             // Frames stream straight to the file: memory stays flat no
             // matter how long the span is (a list of every mapped frame
             // is what let a long export grow until the process died).
@@ -110,9 +113,11 @@ object GifExporter {
                     bitmap.recycle()
                     done++
                     onProgress?.invoke(done, total)
+                    progress?.frames(done.toLong(), total.toLong())
                     t += stepMs
                 }
                 require(writer != null) { "no frames decoded in the chosen span" }
+                progress?.advance()
                 writer!!.finish()
             }
             return Outcome(done, outW, outH, dst.length(), stopMs - startMs)
