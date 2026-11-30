@@ -273,6 +273,7 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(content)
         DiagLog.log(this, "app", "open")
+        logPreviousExit()
         DiagLog.log(this, "store", "inventory",
             detail = "store=" + RecordingStore.inventory(this))
 
@@ -893,6 +894,8 @@ class MainActivity : AppCompatActivity() {
             DiagLog.log(this, "mp4trim", "start",
                 detail = "span=${endMs - startMs}")
             val trimStart = System.currentTimeMillis()
+            val runningMarker = java.io.File(cacheDir, EXPORT_MARKER)
+            runningMarker.writeText("running")
             scope.launch(kotlinx.coroutines.Dispatchers.Default) {
                 val target = RecordingStore.newTrimmedVideoFile(this@MainActivity)
                 val partial = java.io.File(cacheDir, target.name + ".part")
@@ -901,7 +904,18 @@ class MainActivity : AppCompatActivity() {
                     if (exactBox.isChecked) {
                         val outcome = Mp4ExactTrimmer.trim(file, startMs, endMs, partial,
                             shouldStop = { exportCancelled.get() },
-                            progress = progress)
+                            progress = progress,
+                            onFrame = { frame, total ->
+                                // A checkpoint every 20 frames, with heap use,
+                                // so a process kill mid-export leaves the last
+                                // frame reached and the memory trend in the log.
+                                if (frame % 20 == 0) {
+                                    val rt = Runtime.getRuntime()
+                                    DiagLog.log(this@MainActivity, "mp4trim", "checkpoint",
+                                        detail = "frame=$frame of $total heap=" +
+                                            "${(rt.totalMemory() - rt.freeMemory()) shr 20} of ${rt.maxMemory() shr 20}")
+                                }
+                            })
                         if (!partial.renameTo(target) || target.length() <= 0) {
                             partial.delete()
                             throw java.io.IOException("could not move the video into place")
@@ -969,7 +983,49 @@ class MainActivity : AppCompatActivity() {
                         cancelExportBtn.visibility = View.GONE
                         progressPanel.stop()
                     }
+                } finally {
+                    runningMarker.delete()
                 }
+            }
+        }
+    }
+
+    /**
+     * Records why the previous process ended (Android's own exit
+     * reason: low memory, crash, killed by the system...) and whether
+     * an MP4 export was cut off by it. A process the system kills
+     * cannot write its own last words, so this runs on the next open.
+     */
+    private fun logPreviousExit() {
+        val marker = java.io.File(cacheDir, EXPORT_MARKER)
+        if (marker.exists()) {
+            marker.delete()
+            DiagLog.log(this, "mp4trim", "interrupted")
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+                am.getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull()?.let { info ->
+                    val name = when (info.reason) {
+                        android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "low_memory"
+                        android.app.ApplicationExitInfo.REASON_CRASH -> "crash"
+                        android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "crash_native"
+                        android.app.ApplicationExitInfo.REASON_ANR -> "anr"
+                        android.app.ApplicationExitInfo.REASON_SIGNALED -> "signaled"
+                        android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "user_requested"
+                        android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "user_stopped"
+                        android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "excessive_resource_usage"
+                        android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "initialization_failure"
+                        android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "dependency_died"
+                        android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "permission_change"
+                        android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "exit_self"
+                        else -> "other"
+                    }
+                    DiagLog.log(this, "app", "previous_exit",
+                        detail = "exit=$name importance=${info.importance}")
+                }
+            } catch (_: Exception) {
+                // Diagnostics must never break the app.
             }
         }
     }
@@ -1100,5 +1156,9 @@ class MainActivity : AppCompatActivity() {
         } catch (_: IllegalArgumentException) {
         }
         scope.cancel()
+    }
+
+    private companion object {
+        const val EXPORT_MARKER = "mp4-export-running"
     }
 }

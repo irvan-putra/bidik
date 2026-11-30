@@ -35,6 +35,9 @@ import java.nio.ByteBuffer
  */
 object Mp4ExactTrimmer {
 
+    /** No frame in or out for this long means the encoder is wedged. */
+    private const val STALL_MS = 90_000L
+
     data class Result(
         /** Timestamp of the last written video sample, ms into the clip. */
         val durationMs: Long,
@@ -50,6 +53,7 @@ object Mp4ExactTrimmer {
         onProgress: ((doneMs: Long, totalMs: Long) -> Unit)? = null,
         shouldStop: (() -> Boolean)? = null,
         progress: ExportProgress? = null,
+        onFrame: ((frame: Int, total: Int) -> Unit)? = null,
     ): Result {
         require(startMs >= 0 && endMs > startMs) { "start/end need end after start" }
         val startUs = startMs * 1000L
@@ -137,14 +141,19 @@ object Mp4ExactTrimmer {
             var muxerStarted = false
             val inInfo = MediaCodec.BufferInfo()
             // Hard stall bound: a wedged encoder must fail loudly with
-            // the loop state, never hang the caller.
-            val stallDeadlineMs = System.currentTimeMillis() + 300_000L
+            // the loop state, never hang the caller. It measures time
+            // since the last frame went in or came out, not time since
+            // the start: a slow phone (about one frame a second on the
+            // A24) legitimately runs for minutes, and the old fixed
+            // five-minute cap would have aborted a healthy export.
+            var lastActivityMs = System.currentTimeMillis()
+            val pixels = IntArray(width * height)
 
             var frame = 0
             var encoderEosQueued = false
             var encoderDone = false
             while (!encoderDone) {
-                if (System.currentTimeMillis() > stallDeadlineMs) {
+                if (System.currentTimeMillis() - lastActivityMs > STALL_MS) {
                     throw IOException(
                         "exact trim stalled (frame=$frame of $spanFrames, " +
                             "written=$videoSamples eosQueued=$encoderEosQueued)"
@@ -166,7 +175,7 @@ object Mp4ExactTrimmer {
                             } else {
                                 Bitmap.createScaledBitmap(bmp, width, height, true)
                             }
-                            bitmapToYuv(scaled, encImage, width, height)
+                            bitmapToYuv(scaled, encImage, width, height, pixels)
                             if (scaled != bmp) scaled.recycle()
                             bmp.recycle()
                             encoder.queueInputBuffer(
@@ -181,6 +190,8 @@ object Mp4ExactTrimmer {
                             )
                         }
                         frame++
+                        lastActivityMs = System.currentTimeMillis()
+                        onFrame?.invoke(frame, spanFrames)
                         if (shouldStop?.invoke() == true) {
                             throw java.util.concurrent.CancellationException("export cancelled")
                         }
@@ -220,6 +231,7 @@ object Mp4ExactTrimmer {
                             lastVideoUs = inInfo.presentationTimeUs
                         }
                         encoder.releaseOutputBuffer(eIdx, false)
+                        lastActivityMs = System.currentTimeMillis()
                         if (inInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
                             encoderDone = true
                         }
@@ -286,8 +298,7 @@ object Mp4ExactTrimmer {
 
     /** Converts an ARGB bitmap into the encoder's YUV420 image
      *  (BT.601 video range), honoring plane strides and pixel strides. */
-    private fun bitmapToYuv(bmp: Bitmap, dst: Image, width: Int, height: Int) {
-        val pixels = IntArray(width * height)
+    private fun bitmapToYuv(bmp: Bitmap, dst: Image, width: Int, height: Int, pixels: IntArray) {
         bmp.getPixels(pixels, 0, width, 0, 0, width, height)
         val yPlane = dst.planes[0]
         val uPlane = dst.planes[1]
