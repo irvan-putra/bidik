@@ -22,6 +22,8 @@ Download the APK from the latest release on the
 Ideas, not built yet.
 
 - **Recording pill (idea).** While a screen recording runs, show an Android 16 Live Update (promoted ongoing notification): elapsed time as the status-bar chip with a Stop action, so an active recording is visible and stoppable from anywhere. It exists only during a real recording session - screen capture already requires a foreground notification - and below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built.
+- **Record only the intended screen (idea).** Ways to start and stop recording only the screen or app you want to share, with the supported capture scope stated plainly. Local privacy and existing features unchanged. Nothing built.
+- **Gameplay capture (idea).** For gameplay recording: optional microphone (never on by default), tap positions and phone motion (accelerometer) alongside the video, so reactions and context are captured. No emotion inference; recordings stay local. Nothing built.
 
 ## License
 
