@@ -7,7 +7,7 @@ accounts, no upload.
 ## Install
 
 Download the APK from the latest release on the
-[Releases page](../../releases) and open it on the phone.
+[Releases page](https://github.com/irvan-putra/bidik/releases) and open it on the phone.
 
 ## Use
 
