@@ -4,6 +4,8 @@ Bidik records your Android screen and trims the recording into a
 looping GIF or a shorter MP4. Everything stays on the phone: no
 accounts, no upload.
 
+The roadmap is the [Roadmap](#roadmap): one line per item, each pointing at its issue.
+
 ## Install
 
 Download the APK from the latest release on the
