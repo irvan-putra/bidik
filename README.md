@@ -25,7 +25,7 @@ Ideas, not built yet.
 
 - **Recording pill (idea).** While a screen recording runs, show an Android 16 Live Update (promoted ongoing notification): elapsed time as the status-bar chip with a Stop action, so an active recording is visible and stoppable from anywhere. It exists only during a real recording session - screen capture already requires a foreground notification - and below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built. Tracked as issue #1.
 - **Record only the intended screen (idea).** Ways to start and stop recording only the screen or app you want to share, with the supported capture scope stated plainly. Local privacy and existing features unchanged. Nothing built. Tracked as issue #2.
-- **Gameplay capture (idea).** For gameplay recording: optional microphone (never on by default), tap positions and phone motion (accelerometer) alongside the video, so reactions and context are captured. No emotion inference; recordings stay local. Nothing built. Tracked as issue #3.
+- **Gameplay capture: tap positions (idea).** The microphone and phone motion are built and off by default: `micEnabled` mixes the mic into the recording's audio track, and `motionEnabled` writes a timestamped accelerometer sidecar (`.motion.csv`) beside the MP4, with the motion dot and the picture shake reading the same stream (`dotEnabled`, `shakeEnabled`). What remains is tap positions: recording where the screen is touched alongside the video, off unless the person turns it on, kept on the phone, with no emotion inference. Tracked as issue #3.
 
 ## License
 
