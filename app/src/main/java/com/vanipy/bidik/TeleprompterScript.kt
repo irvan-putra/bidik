@@ -52,18 +52,30 @@ object TeleprompterScript {
 
     /**
      * The rotation, in degrees clockwise, that makes the saved clip play
-     * upright.
+     * upright, from the camera's own numbers.
      *
-     * The sensor reports its frames in its own mounting angle, so the
-     * rotation needed is the sensor's angle minus however far the phone has
-     * been turned away from it. Both cameras use this: the front camera's
-     * mirroring flips the picture left to right, which changes no rotation.
-     * 0.1.18 added the device angle for the front camera instead, which is
-     * right while the phone is upright and 180 degrees wrong once the phone
-     * is turned to record a wide clip.
+     * The front and back cameras do not share a sign. The back camera is
+     * the plain difference between the sensor's mounting angle and how far
+     * the phone has been turned: upright on a phone whose sensor is mounted
+     * at 90 degrees gives 90, and the same phone held wide gives 0. The
+     * front camera adds instead of subtracting, which is the documented
+     * MediaRecorder orientation for a mirrored camera.
+     *
+     * Both rules are pinned by what the phone actually produced:
+     * 0.1.18 recorded upright in portrait with the front camera (sensor
+     * angle alone, device angle 0), and 0.1.19 - which subtracted for the
+     * front camera too - produced a wide clip exactly 180 degrees off.
+     * Adding for the front camera is the only rule that satisfies both.
      */
-    fun orientationHintDegrees(sensorOrientation: Int, deviceRotationDegrees: Int): Int =
+    fun orientationHintDegrees(
+        sensorOrientation: Int,
+        deviceRotationDegrees: Int,
+        frontFacing: Boolean
+    ): Int = if (frontFacing) {
+        ((sensorOrientation + deviceRotationDegrees) % 360 + 360) % 360
+    } else {
         ((sensorOrientation - deviceRotationDegrees) % 360 + 360) % 360
+    }
 
     /**
      * How far down the text has scrolled, in pixels, [elapsedMs] into the
