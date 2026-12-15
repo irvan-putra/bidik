@@ -515,14 +515,22 @@ class TeleprompterActivity : AppCompatActivity() {
     ) {
         if (!::promptScroll.isInitialized) return
         val dm = resources.displayMetrics
-        val top = if (panelTop > 0) panelTop else (dm.heightPixels * 2 / 3)
+        val panelLimit = if (panelTop > 0) panelTop else (dm.heightPixels * 2 / 3)
         val margin = dp(12)
-        val freeH = (top - margin - dp(8)).coerceAtLeast(dp(72))
+        // The block's height follows the space above the panel, and stays the
+        // same when the controls go away, so hiding them never resizes the
+        // script under his hands.
+        val baseH = (panelLimit - margin - dp(8)).coerceAtLeast(dp(72))
+        // How far down it may go: to just above the panel while the controls
+        // show, and over the whole picture once they are hidden, which is
+        // where the lens is when the phone is held low.
+        val bottom = if (controlsHidden) dm.heightPixels - margin else panelLimit
+        val rangeH = (bottom - margin).coerceAtLeast(dp(72))
         val freeW = (dm.widthPixels - 2 * margin).coerceAtLeast(dp(120))
-        val height = TeleprompterLayout.overlayHeight(freeH)
+        val height = TeleprompterLayout.overlayHeight(baseH)
         val width = TeleprompterLayout.widthPx(freeW, widthPercent)
         val (x, y) = TeleprompterLayout.clampOffset(
-            overlayOffsetX, overlayOffsetY, width, height, freeW, freeH
+            overlayOffsetX, overlayOffsetY, width, height, freeW, rangeH
         )
         promptScroll.layoutParams = FrameLayout.LayoutParams(width, height).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -531,7 +539,7 @@ class TeleprompterActivity : AppCompatActivity() {
         }
         (countdownText.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             lp.topMargin = (margin + y + height + dp(6))
-                .coerceAtMost((top - dp(56)).coerceAtLeast(margin))
+                .coerceAtMost((bottom - dp(56)).coerceAtLeast(margin))
             countdownText.layoutParams = lp
         }
     }
