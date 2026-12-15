@@ -23,7 +23,11 @@ Download the APK from the latest release on the
    paste the script, then **Start recording**. Three numbers count you
    in, the clip runs 20 seconds and stops itself, and the video lands in
    the same recordings list. The script scrolls itself, paced to those
-   20 seconds, and stays on this phone.
+   20 seconds, and stays on this phone. The clip is recorded wide by
+   default; **Format: horizontal / vertical** switches it. The microphone
+   is recorded when it is allowed, and when it is not the screen says
+   **sound is off** and offers **Allow sound** instead of leaving a silent
+   clip to be discovered later.
 
 ## Roadmap
 

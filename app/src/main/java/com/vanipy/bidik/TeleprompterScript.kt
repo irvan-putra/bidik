@@ -27,6 +27,7 @@ object TeleprompterScript {
 
     private const val PREFS = "teleprompter"
     private const val KEY_SCRIPT = "script"
+    private const val KEY_HORIZONTAL = "horizontal"
 
     /** The stored script, or empty when nothing has been typed yet. */
     fun get(context: Context): String =
@@ -37,6 +38,32 @@ object TeleprompterScript {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_SCRIPT, text).apply()
     }
+
+    /** Whether the clip is recorded wide. Horizontal by default: the
+     *  script sits in a wide panel above the controls. */
+    fun isHorizontal(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_HORIZONTAL, true)
+
+    fun setHorizontal(context: Context, horizontal: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_HORIZONTAL, horizontal).apply()
+    }
+
+    /**
+     * The rotation, in degrees clockwise, that makes the saved clip play
+     * upright.
+     *
+     * The sensor reports its frames in its own mounting angle, so the
+     * rotation needed is the sensor's angle minus however far the phone has
+     * been turned away from it. Both cameras use this: the front camera's
+     * mirroring flips the picture left to right, which changes no rotation.
+     * 0.1.18 added the device angle for the front camera instead, which is
+     * right while the phone is upright and 180 degrees wrong once the phone
+     * is turned to record a wide clip.
+     */
+    fun orientationHintDegrees(sensorOrientation: Int, deviceRotationDegrees: Int): Int =
+        ((sensorOrientation - deviceRotationDegrees) % 360 + 360) % 360
 
     /**
      * How far down the text has scrolled, in pixels, [elapsedMs] into the

@@ -22,10 +22,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The screen picks its own orientation: horizontal by default,
+             vertical on request, so it is not fixed here. -->
         <activity
             android:name=".TeleprompterActivity"
             android:exported="false"
-            android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <service
             android:name=".ScreenRecordService"
