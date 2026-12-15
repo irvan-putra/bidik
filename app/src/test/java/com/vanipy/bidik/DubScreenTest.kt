@@ -118,6 +118,15 @@ class DubScreenTest {
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
         )
         root.layout(0, 0, w, h)
+        // The script panel is sized from the picture box, which is only
+        // known once the box has been laid out: let the posted pass run
+        // and lay out again, the way a second frame would on a phone.
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, w, h)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bmp))
         val out = File("build/reports/bidik-dub-script.png").apply { parentFile?.mkdirs() }

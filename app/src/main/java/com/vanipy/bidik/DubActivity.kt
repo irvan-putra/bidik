@@ -207,6 +207,12 @@ class DubActivity : AppCompatActivity() {
             if (r - l != oright - ol || b - t != obottom - ot) {
                 applyScriptLayout()
                 applyVideoScale()
+                // The new panel size only takes effect on the next layout
+                // pass; ask for it so the first frame is already right.
+                pictureBox.post {
+                    applyScriptLayout()
+                    applyVideoScale()
+                }
             }
         }
         root.addView(
