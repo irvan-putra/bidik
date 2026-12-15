@@ -231,6 +231,19 @@ the numerals were off screen, which is exactly "the countdown miss".
   taps to start, and asserts the numeral is visible, fully on screen, clear of
   the script and in the left third. That test fails against 0.1.23.
 
+## What the rendered layout did and did not reproduce
+
+A probe that dragged the script to the bottom and tapped to start did **not**
+reproduce a numeral below the screen edge on the rendered layout: the numeral
+was on screen there. So the off-screen clamp is a real defect in the maths
+(the numeral is 96sp and the old clamp allowed 56dp), but it may not be the
+whole story on his phone. The other plausible cause is contrast: the frame he
+sent is a bright white ceiling, and the numeral was white text with a shadow.
+0.1.24 covers both - the numeral sits in the upper middle of the picture at the
+left, wholly on screen, is capped at a fifth of the screen height, and now has
+a dark pill behind it. The countdown also logs `top` and `screen` per numeral,
+so a countdown he still cannot see says exactly where it was.
+
 ## Still rendered-layout evidence
 
 How the numeral reads against a real scene at arm's length is a phone

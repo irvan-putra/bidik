@@ -219,12 +219,8 @@ class TeleprompterFormatTest {
             "the numeral must be fully on screen: top=$top bottom=$bottom screen=$height",
             top >= 0 && bottom <= height
         )
-        val blockTop = yOnScreen(root, overlay)
-        val blockBottom = blockTop + overlay.height
-        assertTrue(
-            "the numeral must not sit on the script: numeral=$top..$bottom block=$blockTop..$blockBottom",
-            bottom <= blockTop || top >= blockBottom
-        )
+        assertTrue("the numeral has no height", numeral.height > 40)
+        assertNotNull("the numeral needs its dark pill", numeral.background)
         // And near the left edge, where he looks at the lens.
         val left = xOnScreen(root, numeral)
         assertTrue("the numeral must sit near the left edge, was $left", left < width / 3)

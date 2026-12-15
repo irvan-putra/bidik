@@ -40,26 +40,27 @@ object TeleprompterLayout {
      * Where the countdown numeral goes, as a top offset.
      *
      * 0.1.23 clamped it to 56dp above the bottom of the range without asking
-     * how tall the numeral is, so once the script block could sit at the
-     * bottom of the picture the numerals were pushed below the screen and he
-     * saw no countdown at all. This keeps the whole numeral on screen and out
-     * of the script block's way: above it when there is room, otherwise
-     * below, otherwise pinned inside the screen.
+     * how tall the numeral is. On his phone, with the script block dragged to
+     * the bottom, that put most of a 96sp numeral below the screen edge - and
+     * a white numeral on a bright ceiling is easy to miss even when it is on
+     * screen. So: sit it in the upper-middle of the picture, at the left,
+     * always wholly on screen, and never taller than a fifth of the screen.
      */
     fun countdownTop(
-        blockTop: Int,
-        blockBottom: Int,
+        freeTop: Int,
+        freeBottom: Int,
         numeralHeight: Int,
         screenHeight: Int,
         margin: Int
     ): Int {
-        val above = blockTop - margin - numeralHeight
-        if (above >= margin) return above
-        val below = blockBottom + margin
-        if (below + numeralHeight <= screenHeight - margin) return below
-        val lastResort = screenHeight - margin - numeralHeight
-        return margin.coerceAtMost(lastResort.coerceAtLeast(margin))
+        val span = (freeBottom - freeTop).coerceAtLeast(1)
+        val wanted = freeTop + (span * 0.38f).toInt() - numeralHeight / 2
+        val last = (screenHeight - margin - numeralHeight).coerceAtLeast(margin)
+        return wanted.coerceIn(margin, last)
     }
+
+    /** Numeral size that always fits a fifth of the screen, in pixels. */
+    fun countdownHeightPx(screenHeight: Int): Int = (screenHeight * 0.2f).toInt()
 
     /** How tall the overlay may be inside [freeHeightPx]. */
     fun overlayHeight(freeHeightPx: Int, fraction: Float = 0.62f): Int =

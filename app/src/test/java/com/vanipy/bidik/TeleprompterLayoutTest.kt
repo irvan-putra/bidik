@@ -60,27 +60,24 @@ class TeleprompterLayoutTest {
     }
 
     @Test
-    fun theCountdownGoesAboveTheScriptWhenThereIsRoom() {
-        // 96px numeral, 12px margins, block from 600 to 900 on a 1080 screen.
-        assertEquals(
-            600 - 12 - 96,
-            TeleprompterLayout.countdownTop(600, 900, 96, 1080, 12)
-        )
+    fun theCountdownSitsInTheUpperMiddleOfThePicture() {
+        val top = TeleprompterLayout.countdownTop(12, 1080, 96, 1080, 12)
+        assertEquals(12 + (1068 * 0.38f).toInt() - 48, top)
+        assertTrue("top=$top", top > 12 && top + 96 < 1080)
     }
 
     @Test
-    fun theCountdownGoesBelowWhenTheBlockIsHigh() {
-        assertEquals(
-            240 + 12,
-            TeleprompterLayout.countdownTop(60, 240, 96, 1080, 12)
-        )
+    fun theCountdownIsAlwaysWhollyOnScreen() {
+        val top = TeleprompterLayout.countdownTop(0, 200, 300, 300, 10)
+        assertTrue("top=$top", top >= 10)
+        val tight = TeleprompterLayout.countdownTop(0, 400, 200, 400, 10)
+        assertTrue("top=$tight", tight + 200 <= 400)
     }
 
     @Test
-    fun theCountdownStaysOnScreenWhenNeitherSideFits() {
-        val top = TeleprompterLayout.countdownTop(0, 1080, 96, 1080, 12)
-        assertTrue("top=$top", top >= 0)
-        assertTrue("top=$top", top + 96 <= 1080)
+    fun theCountdownNeverGrowsPastAFifthOfTheScreen() {
+        assertEquals(200, TeleprompterLayout.countdownHeightPx(1000))
+        assertEquals(0, TeleprompterLayout.countdownHeightPx(0))
     }
 
     @Test
