@@ -115,6 +115,8 @@ class DubActivity : AppCompatActivity() {
     private var playStartedAt = 0L
     private var stalledReported = false
     private var tickerRunning = false
+    private var lastBoxW = -1
+    private var lastBoxH = -1
 
     private var textSizeSp = 26f
     private var widthPercent = 100
@@ -586,10 +588,28 @@ class DubActivity : AppCompatActivity() {
     private val tick = object : Runnable {
         override fun run() {
             if (!tickerRunning) return
+            syncPanelSize()
             refreshTime()
             updateScriptScroll()
             ticker.postDelayed(this, TICK_MS)
         }
+    }
+
+    /**
+     * Re-sizes the script panel when the picture box has changed size.
+     *
+     * A panel size only reaches the screen on the layout pass after it is
+     * set, and the box is not known until it has been laid out once, so
+     * the first frame can carry a panel sized from a box that was still
+     * small. The ticker closes that gap within one tick instead of
+     * leaving a short panel on screen.
+     */
+    private fun syncPanelSize() {
+        if (pictureBox.width == lastBoxW && pictureBox.height == lastBoxH) return
+        lastBoxW = pictureBox.width
+        lastBoxH = pictureBox.height
+        applyScriptLayout()
+        applyVideoScale()
     }
 
     private fun startTicker() {
@@ -603,8 +623,9 @@ class DubActivity : AppCompatActivity() {
         ticker.removeCallbacksAndMessages(null)
     }
 
-    /** One tick, for the tests: the clock and the script, once. */
+    /** One tick, for the tests: the panel size, the clock and the script. */
     internal fun tickForTest() {
+        syncPanelSize()
         refreshTime()
         updateScriptScroll()
     }

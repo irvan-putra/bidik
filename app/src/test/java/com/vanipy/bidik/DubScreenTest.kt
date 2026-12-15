@@ -121,7 +121,9 @@ class DubScreenTest {
         // The script panel is sized from the picture box, which is only
         // known once the box has been laid out: let the posted pass run
         // and lay out again, the way a second frame would on a phone.
-        shadowOf(android.os.Looper.getMainLooper()).idle()
+        // One tick, as the phone does 200 ms in: the panel is re-sized to
+        // the box that is now known, then the next layout pass shows it.
+        activity.tickForTest()
         root.measure(
             View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
