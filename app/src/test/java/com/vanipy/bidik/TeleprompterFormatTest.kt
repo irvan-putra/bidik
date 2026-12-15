@@ -4,11 +4,14 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.view.SurfaceView
 import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -74,12 +77,56 @@ class TeleprompterFormatTest {
     }
 
     @Test
+    fun theFieldAndTheOverlayNeverShowTogether() {
+        val activity = launch()
+        val root = activity.window.decorView
+        val field = findEditText(root)
+        assertNotNull(field)
+        val overlay = findScroll(root)
+        assertNotNull(overlay)
+        // A blank script opens in editing mode: field shown, overlay hidden.
+        assertEquals(View.VISIBLE, field!!.visibility)
+        assertEquals(View.GONE, overlay!!.visibility)
+        activity.setEditing(false)
+        assertEquals(View.GONE, field.visibility)
+        assertEquals(View.VISIBLE, overlay.visibility)
+        activity.setEditing(true)
+        assertEquals(View.VISIBLE, field.visibility)
+        assertEquals(View.GONE, overlay.visibility)
+    }
+
+    @Test
+    fun theControlsCanBeHiddenAndBroughtBackByTappingThePreview() {
+        val activity = launch()
+        val root = activity.window.decorView
+        val hide = findButton(root, "Hide")
+        assertNotNull("Hide button missing", hide)
+        // The panel is the button row's parent: button -> row -> panel.
+        val row = hide!!.parent as View
+        val panel = row.parent as View
+        hide.performClick()
+        assertTrue("the controls must be hidden", activity.controlsAreHidden())
+        assertEquals(
+            "the panel must go away, found ${panel.javaClass.simpleName}",
+            View.GONE, panel.visibility
+        )
+        val preview = findSurfaceView(root)
+        assertNotNull("no preview surface to tap", preview)
+        preview!!.performClick()
+        assertFalse("a tap brings the controls back", activity.controlsAreHidden())
+        assertEquals(View.VISIBLE, panel.visibility)
+    }
+
+    @Test
     fun theScriptStaysReadableInAWideFrame() {
         val activity = launch()
         val root = activity.window.decorView
         val field = findEditText(root)
         assertNotNull("no script field", field)
         field!!.setText(script)
+        // 0.1.21: the field and the overlay never show together; the overlay
+        // is what a recording sees, so that is what is rendered here.
+        activity.setEditing(false)
         val width = 2340 / 2
         val height = 1080 / 2
         root.measure(
@@ -104,9 +151,22 @@ class TeleprompterFormatTest {
             overlay.textSize / density >= 20f
         )
         assertTrue("the text panel must start on screen", yOnScreen(root, overlay) >= 0)
-        assertNotNull("Start recording missing in a wide frame", findButton(root, "Start recording"))
+        assertTrue(
+            "the editing field must be hidden while the overlay shows",
+            field.visibility != View.VISIBLE
+        )
+        val overlayBox = overlay!!.parent as View
+        val overlayBottom = yOnScreen(root, overlayBox) + overlayBox.height
+        val status = findTextStartingWith(root, "ready")
+        assertNotNull("status line missing", status)
+        val panelTop = yOnScreen(root, status!!)
+        assertTrue(
+            "the overlay ($overlayBottom) must stay clear of the controls ($panelTop)",
+            overlayBottom <= panelTop
+        )
+        assertNotNull("Start recording missing in a wide frame", findButton(root, "Record"))
         assertNotNull("Back missing in a wide frame", findButton(root, "Back"))
-        assertNotNull("the format toggle is missing", findButtonStartingWith(root, "Format:"))
+        assertNotNull("the format toggle is missing", findButton(root, "16:9"))
     }
 
     private fun findEditText(view: View): EditText? {
@@ -122,6 +182,51 @@ class TeleprompterFormatTest {
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
                 findTextView(view.getChildAt(i), text)?.let { return it }
+            }
+        }
+        return null
+    }
+
+    private fun findScroll(view: View): ScrollView? {
+        if (view is ScrollView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) findScroll(view.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
+
+    private fun findSurfaceView(view: View): SurfaceView? {
+        if (view is SurfaceView) return view
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                findSurfaceView(view.getChildAt(i))?.let { return it }
+            }
+        }
+        return null
+    }
+
+    /** The control panel: the only vertical group that holds the Hide button. */
+    private fun findPanel(view: View): View? {
+        if (view is ViewGroup && findButton(view, "Hide") != null &&
+            view is LinearLayout && view.orientation == LinearLayout.VERTICAL
+        ) {
+            return view
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) findPanel(view.getChildAt(i))?.let { return it }
+        }
+        return null
+    }
+
+    private fun findTextStartingWith(view: View, prefix: String): TextView? {
+        if (view is TextView && view !is EditText &&
+            view.text.toString().startsWith(prefix)
+        ) {
+            return view
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                findTextStartingWith(view.getChildAt(i), prefix)?.let { return it }
             }
         }
         return null

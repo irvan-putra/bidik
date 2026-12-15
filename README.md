@@ -24,10 +24,14 @@ Download the APK from the latest release on the
    in, the clip runs 20 seconds and stops itself, and the video lands in
    the same recordings list. The script scrolls itself, paced to those
    20 seconds, and stays on this phone. The clip is recorded wide by
-   default; **Format: horizontal / vertical** switches it. The microphone
+   default; **16:9 / 9:16** switches it. The microphone
    is recorded when it is allowed, and when it is not the screen says
    **sound is off** and offers **Allow sound** instead of leaving a silent
-   clip to be discovered later.
+   clip to be discovered later. **Script** opens the field to type in and
+   **Done** closes it again, so the words are never on screen twice; drag
+   the script to put it where your eyes are, **A- / A+** change its size,
+   and **Hide** clears the controls for a look at the frame the camera
+   sees, with a tap on the preview bringing them back.
 
 ## Roadmap
 

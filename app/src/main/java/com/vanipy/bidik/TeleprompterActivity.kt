@@ -22,6 +22,7 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -68,6 +69,19 @@ class TeleprompterActivity : AppCompatActivity() {
     private lateinit var formatBtn: Button
     private lateinit var micTestBtn: Button
     private lateinit var micMeter: ProgressBar
+    private lateinit var panel: LinearLayout
+    private lateinit var editBtn: Button
+    private lateinit var hideBtn: Button
+    private lateinit var hintText: TextView
+    private var editing = false
+    private var controlsHidden = false
+    private var overlayOffsetX = 0
+    private var overlayOffsetY = 0
+    private var textSizeSp = 26f
+    private var dragStartX = 0f
+    private var dragStartY = 0f
+    private var dragBaseX = 0
+    private var dragBaseY = 0
     private lateinit var progress: ProgressBar
 
     private val main = Handler(Looper.getMainLooper())
@@ -81,7 +95,6 @@ class TeleprompterActivity : AppCompatActivity() {
     private var sensorOrientation = 90
     private var frontFacing = true
     private var formatHorizontal = true
-    private var promptHeightPx = 0
     private var recording = false
     private var stopping = false
     private var startedAt = 0L
@@ -178,40 +191,15 @@ class TeleprompterActivity : AppCompatActivity() {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
         if (::formatBtn.isInitialized) {
-            formatBtn.text = if (horizontal) "Format: horizontal" else "Format: vertical"
+            formatBtn.text = if (horizontal) "16:9" else "9:16"
         }
-        applyScreenShape()
-    }
-
-    private fun promptHeight(): Int {
-        val h = resources.displayMetrics.heightPixels
-        return (h * (if (formatHorizontal) 0.46f else 0.42f)).toInt()
-    }
-
-    /** Re-lays the script panel and the preview after a rotation or a
-     *  format change; the screen is short in landscape, so the field is
-     *  smaller there. */
-    private fun applyScreenShape() {
-        if (!::promptScroll.isInitialized) return
-        promptHeightPx = promptHeight()
-        (promptScroll.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.height = promptHeightPx
-            promptScroll.layoutParams = lp
-        }
-        (countdownText.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.topMargin = dp(56) + promptHeightPx + dp(8)
-            countdownText.layoutParams = lp
-        }
-        if (::scriptField.isInitialized) {
-            scriptField.minLines = if (formatHorizontal) 2 else 3
-            scriptField.maxLines = if (formatHorizontal) 3 else 4
-        }
-        chosen?.let { applyPreviewShape(it) }
+        if (::panel.isInitialized) panel.post { applyOverlayGeometry() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyScreenShape()
+        if (::panel.isInitialized) panel.post { applyOverlayGeometry() }
+        chosen?.let { applyPreviewShape(it) }
     }
 
     private fun displayRotationDegrees(): Int {
@@ -231,8 +219,12 @@ class TeleprompterActivity : AppCompatActivity() {
                 FrameLayout.LayoutParams.MATCH_PARENT
             ).apply { gravity = Gravity.CENTER }
         }
+        textSizeSp = TeleprompterScript.textSize(this)
+        overlayOffsetX = TeleprompterScript.offsetX(this)
+        overlayOffsetY = TeleprompterScript.offsetY(this)
+        editing = TeleprompterScript.get(this).isBlank()
         promptText = TextView(this).apply {
-            textSize = 26f
+            textSize = textSizeSp
             setTextColor(Color.WHITE)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setLineSpacing(dp(8).toFloat(), 1f)
@@ -252,7 +244,6 @@ class TeleprompterActivity : AppCompatActivity() {
                 cornerRadius = dp(16).toFloat()
             }
         }
-        promptHeightPx = promptHeight()
         countdownText = TextView(this).apply {
             textSize = COUNTDOWN_TEXT_SP
             setTextColor(Color.WHITE)
@@ -298,7 +289,7 @@ class TeleprompterActivity : AppCompatActivity() {
             })
         }
         startBtn = Button(this).apply {
-            text = "Start recording"
+            text = "Record"
             val accent = android.util.TypedValue().also {
                 theme.resolveAttribute(androidx.appcompat.R.attr.colorAccent, it, true)
             }.data
@@ -327,7 +318,7 @@ class TeleprompterActivity : AppCompatActivity() {
             setOnClickListener { applyFormat(!formatHorizontal, save = true) }
         }
         micTestBtn = Button(this).apply {
-            text = "Test microphone"
+            text = "Test mic"
             setOnClickListener { startMicTest() }
         }
         micMeter = ProgressBar(
@@ -337,21 +328,41 @@ class TeleprompterActivity : AppCompatActivity() {
             progress = 0
             visibility = View.GONE
         }
+        editBtn = Button(this).apply {
+            text = "Script"
+            setOnClickListener { setEditing(!editing) }
+        }
+        hideBtn = Button(this).apply {
+            text = "Hide"
+            setOnClickListener { hideControls() }
+        }
+        val sizeDownBtn = Button(this).apply {
+            text = "A-"
+            setOnClickListener { changeTextSize(up = false) }
+        }
+        val sizeUpBtn = Button(this).apply {
+            text = "A+"
+            setOnClickListener { changeTextSize(up = true) }
+        }
         val optionsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(soundBtn, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(micTestBtn, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(formatBtn, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(soundBtn, cell())
+            addView(micTestBtn, cell())
+            addView(editBtn, cell())
+            addView(sizeDownBtn, cell())
+            addView(sizeUpBtn, cell())
+            addView(formatBtn, cell())
         }
         val buttonRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(startBtn, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(stopBtn, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(backBtn, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(startBtn, cell())
+            addView(stopBtn, cell())
+            addView(backBtn, cell())
+            addView(hideBtn, cell())
         }
-        val panel = LinearLayout(this).apply {
+        panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(16))
+            setPadding(dp(12), dp(8), dp(12), dp(10))
             background = GradientDrawable().apply { setColor(0xCC000000.toInt()) }
             addView(statusLine)
             addView(progress)
@@ -360,26 +371,41 @@ class TeleprompterActivity : AppCompatActivity() {
             addView(optionsRow)
             addView(buttonRow)
         }
+        hintText = TextView(this).apply {
+            text = "tap to show the controls"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                setColor(0x99000000.toInt())
+                cornerRadius = dp(12).toFloat()
+            }
+            visibility = View.GONE
+        }
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(previewView)
-            addView(promptScroll, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, promptHeightPx
-            ).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                topMargin = dp(56)
+            // Placed by applyOverlayGeometry once the panel has been measured:
+            // its height is the space free above the panel, never a fixed
+            // share of the screen.
+            addView(promptScroll, FrameLayout.LayoutParams(dp(240), dp(120)).apply {
+                gravity = Gravity.TOP or Gravity.START
                 leftMargin = dp(12)
-                rightMargin = dp(12)
+                topMargin = dp(12)
             })
-            // Below the script, not over it: the numbers are a cue to
-            // start talking, and covering the words he is about to read
-            // would defeat the screen.
             addView(countdownText, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                topMargin = dp(56) + promptHeightPx + dp(8)
+                topMargin = dp(12)
+            })
+            addView(hintText, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                topMargin = dp(12)
             })
             addView(panel, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -387,7 +413,115 @@ class TeleprompterActivity : AppCompatActivity() {
             ).apply { gravity = Gravity.BOTTOM })
         }
         setContentView(root)
+        panel.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
+            if (top > 0) applyOverlayGeometry(top)
+        }
+        previewView.setOnClickListener { if (controlsHidden) showControls() }
+        promptScroll.setOnTouchListener(dragOverlay)
+        setEditing(editing)
     }
+
+    private fun cell() = LinearLayout.LayoutParams(0, -2, 1f)
+
+    /**
+     * One mode at a time: while the script is edited the field shows and the
+     * overlay is hidden; otherwise the overlay shows and the field is hidden.
+     * 0.1.20 showed both at once, which drew the script twice on top of
+     * itself.
+     */
+    internal fun setEditing(edit: Boolean) {
+        if (!::scriptField.isInitialized) return
+        editing = edit
+        scriptField.visibility = if (edit) View.VISIBLE else View.GONE
+        promptScroll.visibility = if (edit) View.GONE else View.VISIBLE
+        if (::editBtn.isInitialized) editBtn.text = if (edit) "Done" else "Script"
+        if (::panel.isInitialized) panel.post { applyOverlayGeometry() }
+    }
+
+    /** A- and A+: the overlay's text size, kept for the next clip. */
+    internal fun changeTextSize(up: Boolean) {
+        textSizeSp = TeleprompterLayout.stepTextSize(textSizeSp, up)
+        promptText.textSize = textSizeSp
+        TeleprompterScript.setTextSize(this, textSizeSp)
+    }
+
+    private fun hideControls() {
+        controlsHidden = true
+        panel.visibility = View.GONE
+        hintText.visibility = View.VISIBLE
+        main.postDelayed({
+            if (controlsHidden) hintText.visibility = View.GONE
+        }, 2500L)
+        panel.post { applyOverlayGeometry() }
+    }
+
+    internal fun controlsAreHidden(): Boolean = controlsHidden
+
+    internal fun showControls() {
+        controlsHidden = false
+        panel.visibility = View.VISIBLE
+        hintText.visibility = View.GONE
+        panel.post { applyOverlayGeometry() }
+    }
+
+    /**
+     * Places the overlay in the space above the panel and keeps it there: the
+     * height follows the free space, and a drag is clamped so the script can
+     * never be pushed under the controls or off the screen.
+     */
+    private fun applyOverlayGeometry(
+        panelTop: Int = if (::panel.isInitialized) panel.top else 0
+    ) {
+        if (!::promptScroll.isInitialized) return
+        val dm = resources.displayMetrics
+        val top = if (panelTop > 0) panelTop else (dm.heightPixels * 2 / 3)
+        val margin = dp(12)
+        val freeH = (top - margin - dp(8)).coerceAtLeast(dp(72))
+        val freeW = (dm.widthPixels - 2 * margin).coerceAtLeast(dp(120))
+        val height = TeleprompterLayout.overlayHeight(freeH)
+        val (x, y) = TeleprompterLayout.clampOffset(
+            overlayOffsetX, overlayOffsetY, freeW, height, freeW, freeH
+        )
+        promptScroll.layoutParams = FrameLayout.LayoutParams(freeW, height).apply {
+            gravity = Gravity.TOP or Gravity.START
+            leftMargin = margin + x
+            topMargin = margin + y
+        }
+        (countdownText.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.topMargin = (margin + y + height + dp(6))
+                .coerceAtMost((top - dp(56)).coerceAtLeast(margin))
+            countdownText.layoutParams = lp
+        }
+    }
+
+    /** Dragging the overlay to where his eyes should be. */
+    private val dragOverlay = View.OnTouchListener { _, event ->
+        if (editing || recording || controlsHidden) {
+            false
+        } else {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragStartX = event.rawX
+                    dragStartY = event.rawY
+                    dragBaseX = overlayOffsetX
+                    dragBaseY = overlayOffsetY
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    overlayOffsetX = dragBaseX + (event.rawX - dragStartX).toInt()
+                    overlayOffsetY = dragBaseY + (event.rawY - dragStartY).toInt()
+                    applyOverlayGeometry()
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    TeleprompterScript.setOffset(this, overlayOffsetX, overlayOffsetY)
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
 
     /** The camera id and size for this phone; front first, back if there is none. */
     private fun openCamera() {
@@ -521,6 +655,8 @@ class TeleprompterActivity : AppCompatActivity() {
             statusLine.text = "wait for the microphone test to finish"
             return
         }
+        // The clip shows the script, not the editing field.
+        setEditing(false)
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             != PackageManager.PERMISSION_GRANTED
         ) {
