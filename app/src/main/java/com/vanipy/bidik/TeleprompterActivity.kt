@@ -1,0 +1,675 @@
+package com.vanipy.bidik
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.SurfaceTexture
+import android.graphics.drawable.GradientDrawable
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureRequest
+import android.media.MediaRecorder
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.text.InputType
+import android.view.Gravity
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import java.io.File
+
+/**
+ * Camera mode: one 20-second clip from the front camera with the script
+ * drawn over the preview, so a short piece to camera can be recorded
+ * without looking away from the lens or memorising the words.
+ *
+ * What it does, and nothing else: front camera (back camera only when a
+ * phone has no front one), a three-second countdown, a hard stop at 20
+ * seconds, and the clip saved into the same local recordings folder the
+ * screen recorder uses - so it shows up in the main list with the same
+ * Trim, View, Share and Delete actions. Nothing is uploaded and no
+ * permission beyond the camera and the microphone is asked for.
+ *
+ * The script is typed or pasted on this screen and kept in preferences.
+ * While recording it scrolls itself, paced to the 20 seconds: see
+ * [TeleprompterScript].
+ */
+class TeleprompterActivity : AppCompatActivity() {
+
+    private lateinit var previewView: SurfaceView
+    private lateinit var promptScroll: ScrollView
+    private lateinit var promptText: TextView
+    private lateinit var countdownText: TextView
+    private lateinit var scriptField: EditText
+    private lateinit var statusLine: TextView
+    private lateinit var startBtn: Button
+    private lateinit var stopBtn: Button
+    private lateinit var progress: ProgressBar
+
+    private val main = Handler(Looper.getMainLooper())
+    private var cameraThread: HandlerThread? = null
+    private var cameraHandler: Handler? = null
+    private var camera: CameraDevice? = null
+    private var session: CameraCaptureSession? = null
+    private var recorder: MediaRecorder? = null
+    private var output: File? = null
+    private var chosen: CameraSizes.Size? = null
+    private var sensorOrientation = 90
+    private var frontFacing = true
+    private var audioGranted = false
+    private var recording = false
+    private var stopping = false
+    private var startedAt = 0L
+
+    private val permissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            audioGranted = result[Manifest.permission.RECORD_AUDIO] == true
+            if (result[Manifest.permission.CAMERA] == true) {
+                openCamera()
+            } else {
+                statusLine.text = "bidik needs the camera to record this clip"
+                DiagLog.log(this, "camera", "permission_denied")
+            }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        buildScreen()
+        TeleprompterScript.get(this).let { saved ->
+            scriptField.setText(saved)
+            promptText.text = if (saved.isBlank()) EMPTY_SCRIPT else saved
+        }
+        previewView.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                if (camera == null) openCamera()
+            }
+
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {}
+
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                // The preview surface is gone: a recording on it cannot
+                // continue, so it is finished and saved rather than lost.
+                stopRecording()
+                closeCamera()
+            }
+        })
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            permissions.launch(
+                arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+            )
+        }
+        DiagLog.log(this, "camera", "open")
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun buildScreen() {
+        previewView = SurfaceView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            ).apply { gravity = Gravity.CENTER }
+        }
+        promptText = TextView(this).apply {
+            textSize = 26f
+            setTextColor(Color.WHITE)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setLineSpacing(dp(8).toFloat(), 1f)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            // Shadow as well as the panel behind it: the text has to stay
+            // readable over a bright window and a dark room alike.
+            setShadowLayer(6f, 0f, 2f, Color.BLACK)
+        }
+        promptScroll = ScrollView(this).apply {
+            addView(promptText)
+            isVerticalScrollBarEnabled = false
+            isClickable = false
+            isFocusable = false
+            background = GradientDrawable().apply {
+                setColor(0x99000000.toInt())
+                cornerRadius = dp(16).toFloat()
+            }
+        }
+        val promptHeight = (resources.displayMetrics.heightPixels * 0.42f).toInt()
+        countdownText = TextView(this).apply {
+            textSize = COUNTDOWN_TEXT_SP
+            setTextColor(Color.WHITE)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setShadowLayer(12f, 0f, 4f, Color.BLACK)
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+        }
+        statusLine = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            text = "ready - the clip stops itself at ${TeleprompterScript.CLIP_MS / 1000} seconds"
+        }
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = TeleprompterScript.CLIP_MS.toInt()
+            progress = 0
+        }
+        scriptField = EditText(this).apply {
+            hint = "type or paste the script here"
+            setHintTextColor(0x99FFFFFF.toInt())
+            setTextColor(Color.WHITE)
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            minLines = 3
+            maxLines = 4
+            gravity = Gravity.TOP or Gravity.START
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun afterTextChanged(s: android.text.Editable?) {
+                    val text = s?.toString().orEmpty()
+                    TeleprompterScript.set(this@TeleprompterActivity, text)
+                    promptText.text = if (text.isBlank()) EMPTY_SCRIPT else text
+                    if (!recording) promptScroll.scrollTo(0, 0)
+                }
+
+                override fun beforeTextChanged(
+                    s: CharSequence?, start: Int, count: Int, after: Int
+                ) {}
+
+                override fun onTextChanged(
+                    s: CharSequence?, start: Int, before: Int, count: Int
+                ) {}
+            })
+        }
+        startBtn = Button(this).apply {
+            text = "Start recording"
+            val accent = android.util.TypedValue().also {
+                theme.resolveAttribute(androidx.appcompat.R.attr.colorAccent, it, true)
+            }.data
+            setBackgroundColor(accent)
+            setTextColor(Color.WHITE)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setOnClickListener { beginCountdown() }
+        }
+        stopBtn = Button(this).apply {
+            text = "Stop"
+            visibility = View.GONE
+            setOnClickListener { stopRecording() }
+        }
+        val backBtn = Button(this).apply {
+            text = "Back"
+            setOnClickListener { finish() }
+        }
+        val buttonRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(startBtn, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(stopBtn, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(backBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(16))
+            background = GradientDrawable().apply { setColor(0xCC000000.toInt()) }
+            addView(statusLine)
+            addView(progress)
+            addView(scriptField)
+            addView(buttonRow)
+        }
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(previewView)
+            addView(promptScroll, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, promptHeight
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                topMargin = dp(56)
+                leftMargin = dp(12)
+                rightMargin = dp(12)
+            })
+            // Below the script, not over it: the numbers are a cue to
+            // start talking, and covering the words he is about to read
+            // would defeat the screen.
+            addView(countdownText, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                topMargin = dp(56) + promptHeight + dp(8)
+            })
+            addView(panel, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = Gravity.BOTTOM })
+        }
+        setContentView(root)
+    }
+
+    /** The camera id and size for this phone; front first, back if there is none. */
+    private fun openCamera() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            statusLine.text = "bidik needs the camera to record this clip"
+            return
+        }
+        if (camera != null) return
+        val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        try {
+            val ids = manager.cameraIdList
+            val front = ids.firstOrNull {
+                manager.getCameraCharacteristics(it)
+                    .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
+            }
+            val id = front ?: ids.firstOrNull {
+                manager.getCameraCharacteristics(it)
+                    .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+            }
+            if (id == null) {
+                statusLine.text = "this phone reports no camera"
+                return
+            }
+            frontFacing = id == front
+            val characteristics = manager.getCameraCharacteristics(id)
+            sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            val sizes = characteristics
+                .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                ?.getOutputSizes(SurfaceTexture::class.java)
+                ?.map { CameraSizes.Size(it.width, it.height) }
+                ?: emptyList()
+            val size = CameraSizes.choose(sizes) ?: CameraSizes.Size(720, 1280)
+            chosen = size
+            applyPreviewShape(size)
+            cameraThread = HandlerThread("teleprompter-camera").also { it.start() }
+            cameraHandler = Handler(cameraThread!!.looper)
+            manager.openCamera(id, deviceCallback, cameraHandler)
+        } catch (e: Exception) {
+            statusLine.text = "could not open the camera"
+            DiagLog.log(this, "camera", "failed", detail = "category=" + DiagLog.errorCategory(e))
+        }
+    }
+
+    /** One stream size for preview and recording: the preview then shows
+     *  exactly the frame that is recorded, at the right shape. */
+    private fun applyPreviewShape(size: CameraSizes.Size) {
+        val screenWidth = resources.displayMetrics.widthPixels
+        previewView.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            (screenWidth.toLong() * size.long / size.short).toInt()
+        ).apply { gravity = Gravity.CENTER }
+        previewView.holder.setFixedSize(size.width, size.height)
+    }
+
+    private val deviceCallback = object : CameraDevice.StateCallback() {
+        override fun onOpened(device: CameraDevice) {
+            camera = device
+            startPreview(device)
+        }
+
+        override fun onDisconnected(device: CameraDevice) {
+            device.close()
+            camera = null
+            main.post { statusLine.text = "the camera was taken by another app" }
+        }
+
+        override fun onError(device: CameraDevice, error: Int) {
+            device.close()
+            camera = null
+            main.post { statusLine.text = "the camera stopped; open this screen again" }
+            DiagLog.log(this@TeleprompterActivity, "camera", "failed", detail = "code=$error")
+        }
+    }
+
+    private fun startPreview(device: CameraDevice) {
+        val surface = previewView.holder.surface ?: return
+        if (!surface.isValid) return
+        try {
+            device.createCaptureSession(
+                listOf(surface),
+                object : CameraCaptureSession.StateCallback() {
+                    override fun onConfigured(configured: CameraCaptureSession) {
+                        session = configured
+                        try {
+                            val request = device
+                                .createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+                                .apply { addTarget(surface) }
+                                .build()
+                            configured.setRepeatingRequest(request, null, cameraHandler)
+                            main.post {
+                                if (!recording) statusLine.text =
+                                    "ready - the clip stops itself at " +
+                                    "${TeleprompterScript.CLIP_MS / 1000} seconds"
+                            }
+                        } catch (e: Exception) {
+                            DiagLog.log(
+                                this@TeleprompterActivity, "camera", "failed",
+                                detail = "category=" + DiagLog.errorCategory(e)
+                            )
+                        }
+                    }
+
+                    override fun onConfigureFailed(failed: CameraCaptureSession) {
+                        main.post { statusLine.text = "the camera would not start" }
+                    }
+                },
+                cameraHandler
+            )
+        } catch (e: Exception) {
+            DiagLog.log(this, "camera", "failed", detail = "category=" + DiagLog.errorCategory(e))
+        }
+    }
+
+    /** Three seconds of numbers over the live preview, then the clip starts. */
+    private fun beginCountdown() {
+        if (recording) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            statusLine.text = "bidik needs the camera to record this clip"
+            return
+        }
+        TeleprompterScript.set(this, scriptField.text.toString())
+        promptScroll.scrollTo(0, 0)
+        startBtn.isEnabled = false
+        scriptField.visibility = View.GONE
+        var step = 0
+        fun tick() {
+            step++
+            val label = TeleprompterScript.countdownLabel(step)
+            if (label == null) {
+                countdownText.visibility = View.GONE
+                startRecording()
+                return
+            }
+            countdownText.text = label
+            countdownText.textSize = COUNTDOWN_TEXT_SP
+            countdownText.visibility = View.VISIBLE
+            statusLine.text = "starting in ${TeleprompterScript.COUNTDOWN_SECONDS - step + 1}s"
+            main.postDelayed({ tick() }, 1000L)
+        }
+        tick()
+    }
+
+    private fun startRecording() {
+        val device = camera
+        val size = chosen
+        if (device == null || size == null) {
+            statusLine.text = "the camera is not ready yet"
+            restoreControls()
+            return
+        }
+        val file = RecordingStore.newRecordingFile(this)
+        val rec = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            MediaRecorder(this)
+        } else {
+            @Suppress("DEPRECATION")
+            MediaRecorder()
+        }
+        try {
+            if (audioGranted) rec.setAudioSource(MediaRecorder.AudioSource.MIC)
+            rec.setVideoSource(MediaRecorder.VideoSource.SURFACE)
+            rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            rec.setOutputFile(file.absolutePath)
+            rec.setVideoEncodingBitRate(
+                RecordingStore.videoBitRate(size.width, size.height)
+            )
+            rec.setVideoFrameRate(30)
+            rec.setVideoSize(size.width, size.height)
+            rec.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
+            if (audioGranted) {
+                rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                rec.setAudioChannels(1)
+                rec.setAudioSamplingRate(44100)
+                rec.setAudioEncodingBitRate(96000)
+            }
+            rec.setOrientationHint(orientationHint())
+            rec.prepare()
+        } catch (e: Exception) {
+            file.delete()
+            try {
+                rec.release()
+            } catch (_: Exception) {
+            }
+            statusLine.text = "the recorder would not start"
+            DiagLog.log(this, "camera", "failed", detail = "category=" + DiagLog.errorCategory(e))
+            restoreControls()
+            return
+        }
+        recorder = rec
+        output = file
+        val recordSurface = rec.surface
+        try {
+            session?.close()
+            session = null
+            device.createCaptureSession(
+                listOf(previewView.holder.surface, recordSurface),
+                object : CameraCaptureSession.StateCallback() {
+                    override fun onConfigured(configured: CameraCaptureSession) {
+                        session = configured
+                        try {
+                            val request = device
+                                .createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
+                                .apply {
+                                    addTarget(previewView.holder.surface)
+                                    addTarget(recordSurface)
+                                }
+                                .build()
+                            configured.setRepeatingRequest(request, null, cameraHandler)
+                            rec.start()
+                            recording = true
+                            stopping = false
+                            startedAt = System.currentTimeMillis()
+                            RecordingStore.setActive(this@TeleprompterActivity, file.name)
+                            DiagLog.log(
+                                this@TeleprompterActivity, "camera", "start",
+                                detail = "size=${size.width}x${size.height} " +
+                                    "seconds=${TeleprompterScript.CLIP_MS / 1000}"
+                            )
+                            main.post {
+                                // Recording for real now: the disabled Start
+                                // button gives way to Stop, so the clip can be
+                                // ended early as well as at the 20-second stop.
+                                startBtn.visibility = View.GONE
+                                stopBtn.visibility = View.VISIBLE
+                                tickTape()
+                            }
+                        } catch (e: Exception) {
+                            main.post {
+                                statusLine.text = "the recorder would not start"
+                                restoreControls()
+                            }
+                            DiagLog.log(
+                                this@TeleprompterActivity, "camera", "failed",
+                                detail = "category=" + DiagLog.errorCategory(e)
+                            )
+                        }
+                    }
+
+                    override fun onConfigureFailed(failed: CameraCaptureSession) {
+                        main.post {
+                            statusLine.text = "the camera would not start recording"
+                            restoreControls()
+                        }
+                    }
+                },
+                cameraHandler
+            )
+        } catch (e: Exception) {
+            statusLine.text = "the camera would not start recording"
+            DiagLog.log(this, "camera", "failed", detail = "category=" + DiagLog.errorCategory(e))
+            restoreControls()
+        }
+    }
+
+    /** Moves the tape and counts the clip down; stops it at 20 seconds. */
+    private fun tickTape() {
+        if (!recording) return
+        val elapsed = System.currentTimeMillis() - startedAt
+        progress.progress = elapsed.coerceAtMost(TeleprompterScript.CLIP_MS).toInt()
+        statusLine.text = "recording - ${TeleprompterScript.secondsLeft(elapsed)}s left"
+        promptScroll.scrollTo(
+            0,
+            TeleprompterScript.scrollOffsetPx(
+                promptText.height, promptScroll.height, elapsed
+            )
+        )
+        if (elapsed >= TeleprompterScript.CLIP_MS) {
+            stopRecording()
+            return
+        }
+        main.postDelayed({ tickTape() }, 100L)
+    }
+
+    /**
+     * Ends the clip and keeps the file. Safe to call twice: the timer and
+     * the Stop button, or the timer and the screen going away, can race.
+     */
+    private fun stopRecording() {
+        if (!recording || stopping) return
+        stopping = true
+        recording = false
+        val rec = recorder
+        val file = output
+        recorder = null
+        output = null
+        val elapsed = System.currentTimeMillis() - startedAt
+        var saved = false
+        try {
+            rec?.stop()
+            saved = file != null && file.exists() && file.length() > 0
+        } catch (e: Exception) {
+            // stop() throws when no frame ever reached the encoder; the
+            // file is then unplayable and is removed rather than listed.
+            file?.delete()
+            DiagLog.log(this, "camera", "failed", detail = "category=operation_failed")
+        }
+        try {
+            rec?.reset()
+            rec?.release()
+        } catch (_: Exception) {
+        }
+        RecordingStore.clearActive(this)
+        progress.progress = 0
+        if (saved && file != null) {
+            DiagLog.log(
+                this, "camera", "saved",
+                detail = "seconds=${(elapsed / 1000).toInt()} bytes=${file.length()}"
+            )
+            statusLine.text = "saved ${file.name} - it is in the list on the main screen"
+            flash("saved")
+        } else {
+            statusLine.text = "nothing was saved"
+        }
+        restoreControls()
+        camera?.let { device ->
+            session?.close()
+            session = null
+            startPreview(device)
+        }
+        stopping = false
+    }
+
+    /** A short big word over the preview: the clear sign that it stopped. */
+    private fun flash(label: String) {
+        countdownText.text = label
+        countdownText.textSize = SAVED_TEXT_SP
+        countdownText.visibility = View.VISIBLE
+        main.postDelayed({
+            if (!recording) countdownText.visibility = View.GONE
+        }, 1800L)
+    }
+
+    private fun restoreControls() {
+        startBtn.isEnabled = true
+        startBtn.visibility = View.VISIBLE
+        scriptField.visibility = View.VISIBLE
+        stopBtn.visibility = View.GONE
+    }
+
+    /**
+     * The rotation the video needs so the saved clip stands upright. The
+     * screen is locked to portrait, so the display rotation is 0 and the
+     * sensor's own mounting angle is the answer; the display term is kept
+     * so a future landscape mode does not silently produce sideways video.
+     */
+    private fun orientationHint(): Int {
+        @Suppress("DEPRECATION")
+        val rotation = windowManager.defaultDisplay.rotation
+        val degrees = when (rotation) {
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        }
+        return if (frontFacing) {
+            (sensorOrientation + degrees) % 360
+        } else {
+            (sensorOrientation - degrees + 360) % 360
+        }
+    }
+
+    private fun closeCamera() {
+        try {
+            session?.close()
+        } catch (_: Exception) {
+        }
+        session = null
+        try {
+            camera?.close()
+        } catch (_: Exception) {
+        }
+        camera = null
+        cameraThread?.quitSafely()
+        cameraThread = null
+        cameraHandler = null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (camera == null && previewView.holder.surface?.isValid == true) openCamera()
+        startBtn.visibility = if (recording) View.GONE else View.VISIBLE
+        stopBtn.visibility = if (recording) View.VISIBLE else View.GONE
+    }
+
+    override fun onStop() {
+        // A recording cannot continue without the preview surface the
+        // camera is feeding; finishing it here saves the clip instead of
+        // leaving a broken file behind.
+        if (recording) stopRecording()
+        closeCamera()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        closeCamera()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val EMPTY_SCRIPT = "no script yet - type or paste one below"
+
+        /** Numerals big enough to read from arm's length in one glance. */
+        private const val COUNTDOWN_TEXT_SP = 96f
+
+        /** The word that says the clip stopped, smaller than a numeral. */
+        private const val SAVED_TEXT_SP = 48f
+
+        fun intent(context: Context): Intent =
+            Intent(context, TeleprompterActivity::class.java)
+    }
+}

@@ -51,6 +51,8 @@ object DiagLog {
             Regex("frames=\\d+ bytes=\\d+"),
             Regex("span=\\d+ fps=\\d+"),
             Regex("span=\\d+"),
+            Regex("size=\\d+x\\d+ seconds=\\d+"),
+            Regex("seconds=\\d+ bytes=\\d+"),
             Regex("path=(?:sequential|seek) sampled=\\d+ of \\d+ candidates=\\d+"),
             Regex("store=(?:empty|[A-Za-z0-9.\\-]+:\\d+(?: [A-Za-z0-9.\\-]+:\\d+)*)"),
         )
