@@ -3,6 +3,7 @@ package com.vanipy.bidik
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -143,10 +144,14 @@ class DubActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         )
         root.addView(row)
+        // On a black screen the default (dark) box is invisible when it
+        // is unchecked, which makes the option look like plain text.
+        val whiteBox = ColorStateList.valueOf(Color.WHITE)
         hearOldSound = CheckBox(this).apply {
             text = "Hear the old sound"
             setTextColor(Color.WHITE)
             textSize = 13f
+            buttonTintList = whiteBox
             isChecked = RecordOptions.dubSoundAudible(this@DubActivity)
             setOnCheckedChangeListener { _, checked ->
                 RecordOptions.setDubSoundAudible(this@DubActivity, checked)
@@ -158,6 +163,7 @@ class DubActivity : AppCompatActivity() {
             text = "Make the voice louder"
             setTextColor(Color.WHITE)
             textSize = 13f
+            buttonTintList = whiteBox
             isChecked = RecordOptions.dubBoost(this@DubActivity)
             setOnCheckedChangeListener { _, checked ->
                 RecordOptions.setDubBoost(this@DubActivity, checked)
