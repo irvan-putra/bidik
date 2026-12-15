@@ -69,6 +69,27 @@ class MainActivity : AppCompatActivity() {
             renderRecordSection()
         }
 
+    /**
+     * The dub screen reports back with the new file's name, or with why
+     * it could not save. Either way the list is redrawn, so a finished
+     * dub shows up without reopening the app.
+     */
+    private val dubLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        val dubbed = data?.getStringExtra(DubActivity.EXTRA_DUBBED)
+        val error = data?.getStringExtra(DubActivity.EXTRA_ERROR)
+        when {
+            dubbed != null -> {
+                status.text = "dub saved on this phone"
+                DiagLog.log(this, "dub", "added")
+            }
+            error != null -> status.text = error
+        }
+        renderRecordSection()
+    }
+
     private lateinit var recordBtn: Button
     private lateinit var recordingsBox: LinearLayout
     private var updatingOptions = false
@@ -388,13 +409,25 @@ class MainActivity : AppCompatActivity() {
                     text = "${file.name}  $size"
                     setPadding(24, 20, 24, 4)
                 })
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                // Editing actions (Trim, Dub) sit on their own row above
+                // the everyday ones: five wide buttons on one line
+                // squeezed every label, the way four once squeezed the
+                // file name itself.
                 if (file.extension == "mp4") {
-                    row.addView(Button(this).apply {
+                    val editRow = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                    }
+                    editRow.addView(Button(this).apply {
                         text = "Trim"
                         setOnClickListener { showTrimExport(file) }
                     })
+                    editRow.addView(Button(this).apply {
+                        text = "Dub"
+                        setOnClickListener { startDub(file) }
+                    })
+                    entry.addView(editRow)
                 }
+                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 row.addView(Button(this).apply {
                     text = "View"
                     setOnClickListener { previewRecording(file) }
@@ -501,6 +534,17 @@ class MainActivity : AppCompatActivity() {
         }
         startActivity(android.content.Intent.createChooser(intent, "View recording"))
         DiagLog.log(this, "record", "previewed")
+    }
+
+    /**
+     * Opens the dub screen: play this recording and record a fresh voice
+     * over it. The file is only read here; the dub is a new file.
+     */
+    internal fun startDub(file: File) {
+        val intent = Intent(this, DubActivity::class.java)
+            .putExtra(DubActivity.EXTRA_SOURCE, file.name)
+        dubLauncher.launch(intent)
+        DiagLog.log(this, "dub", "open")
     }
 
     /**

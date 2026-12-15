@@ -93,6 +93,23 @@ object RecordingStore {
     }
 
     /**
+     * Fresh, non-colliding MP4 for a dub. The original keeps its own
+     * name and its own bytes: a dub is always a new file beside it.
+     */
+    fun newDubFile(context: Context, now: Date = Date()): File {
+        val dir = dir(context)
+        dir.mkdirs()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(now)
+        var candidate = File(dir, "bidik-$stamp-dub.mp4")
+        var suffix = 1
+        while (candidate.exists()) {
+            candidate = File(dir, "bidik-$stamp-dub-$suffix.mp4")
+            suffix++
+        }
+        return candidate
+    }
+
+    /**
      * Deletes a saved recording by file name. Only files directly
      * inside the recordings directory can go, and the file an active
      * recording session is writing is never touched. Returns true when
