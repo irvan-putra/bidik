@@ -77,11 +77,16 @@ class DubRenderTest {
         assertTrue("View must stay on the row", findButton(root, "View"))
         assertTrue("Share must stay on the row", findButton(root, "Share"))
         assertTrue("Delete must stay on the row", findButton(root, "Delete"))
+        assertTrue("a saved MP4 must offer a louder copy", findButton(root, "Louder"))
 
         // A GIF has no picture track to dub over: the row must not offer it.
         mp4.delete()
         activity.renderRecordSection()
         assertFalse("a GIF must not offer Dub", findButton(activity.window.decorView, "Dub"))
+        assertFalse(
+            "a GIF has no sound track to raise",
+            findButton(activity.window.decorView, "Louder")
+        )
         assertTrue("the GIF still offers Share", findButton(activity.window.decorView, "Share"))
         gif.delete()
     }
@@ -110,6 +115,12 @@ class DubRenderTest {
         assertTrue(
             "the old sound must be off until he asks for it",
             toggle?.isChecked == false
+        )
+        val boost = findCheckBox(root, "Make the voice louder")
+        assertTrue("the louder-voice option must be on screen", boost != null)
+        assertTrue(
+            "the voice is made louder unless he turns it off",
+            boost?.isChecked == true
         )
         assertTrue(
             "the note must say the old sound is muted",

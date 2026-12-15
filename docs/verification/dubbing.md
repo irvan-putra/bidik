@@ -107,3 +107,45 @@ Silencing the player removes the cause: the microphone records him alone.
 The mute itself on a phone: the host has no audio output, so what is checked
 is the rule and the volume the screen hands the player, not the sound coming
 out of a speaker on the A24.
+
+# A louder copy, measured (0.1.27)
+
+His question after 0.1.25: "how is mixing could be... good? Or maybe we should
+try to increase the sound volume feature". Mixing keeps music or room
+atmosphere under a new voice, which is not his case; a boost fits the
+measurement (mean -28 dB, peak -13 dB).
+
+## The rule
+
+`AudioGain.gainFor` measures the track's loudest sample and raises the whole
+track by the one gain that puts that peak just under full scale (-1 dBFS).
+Every sample is scaled by the same amount, so nothing is squashed, and no
+sample can clip: the peak defines the ceiling by construction. Two limits:
+a track already at the target is left alone (gain never below 1), and the
+boost stops at +24 dB so the microphone's hiss cannot be blown up with the
+voice. `AudioGain.apply` still clamps, so a bug cannot tear the waveform.
+
+## Where it is used
+
+- **Louder** on a saved MP4 writes `bidik-<stamp>-louder.mp4`: the picture is
+  copied unchanged, the audio is decoded, scaled and re-encoded. The original
+  is untouched. Before writing anything the screen measures the track and says
+  what it found in plain words and in dB, including that hiss comes up too.
+- **Make the voice louder**, a checkbox on the dub screen, on by default: a
+  dub's take is measured from the spool and raised the same way before it is
+  encoded.
+
+## Tests
+
+`AudioGainTest` covers the gain arithmetic (cap, target, never quieter,
+silence), the no-clipping guarantee on a synthetic tone whose peak is known,
+the clamp for a runaway gain, the level measurement itself, and the plain-word
+descriptions. `DubRenderTest` asserts the Louder action exists on a saved MP4
+and not on a GIF, and that the dub screen's louder checkbox is there and on.
+
+## Not verified
+
+Nothing here has run on a phone: the host has no audio decoder or encoder, so
+`AudioLoudness.measure`, the gain pass and the re-encode are unexercised. The
+gain arithmetic and the guarantee are checked; the decoder, the encoder and
+how a boosted take actually sounds on the A24 are not.

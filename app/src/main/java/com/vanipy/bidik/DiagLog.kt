@@ -61,6 +61,7 @@ object DiagLog {
             Regex("ms=\\d+"),
             Regex("ms=\\d+ frames=\\d+ resync=\\d+"),
             Regex("ms=\\d+ video=\\d+ audio=\\d+"),
+            Regex("gain=-?\\d+ before=-?\\d+ after=-?\\d+"),
         )
         return if (allowed.any { it.matches(detail) } || detail == "already in progress") {
             detail
