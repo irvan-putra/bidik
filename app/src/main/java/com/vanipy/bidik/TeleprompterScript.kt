@@ -125,10 +125,27 @@ object TeleprompterScript {
      * run short or long. A script that fits on the screen does not move
      * at all, and the first [HOLD_MS] hold it still.
      */
-    fun scrollOffsetPx(contentHeightPx: Int, viewportHeightPx: Int, elapsedMs: Long): Int {
+    fun scrollOffsetPx(contentHeightPx: Int, viewportHeightPx: Int, elapsedMs: Long): Int =
+        scrollOffsetPxFor(contentHeightPx, viewportHeightPx, elapsedMs, CLIP_MS)
+
+    /**
+     * The same scroll, paced to a clip of [totalMs] rather than the fixed
+     * 20 s camera clip.
+     *
+     * Dubbing reads the same script over a video of any length, so the
+     * speed has to follow that video: the text reaches its end as the
+     * picture does, instead of racing ahead on a 40 s clip or crawling on
+     * a 10 s one.
+     */
+    fun scrollOffsetPxFor(
+        contentHeightPx: Int,
+        viewportHeightPx: Int,
+        elapsedMs: Long,
+        totalMs: Long
+    ): Int {
         val travel = (contentHeightPx - viewportHeightPx).coerceAtLeast(0)
-        if (travel == 0) return 0
-        val movingMs = (CLIP_MS - HOLD_MS).coerceAtLeast(1L)
+        if (travel == 0 || totalMs <= 0L) return 0
+        val movingMs = (totalMs - HOLD_MS).coerceAtLeast(1L)
         val moving = (elapsedMs - HOLD_MS).coerceIn(0L, movingMs)
         return (travel.toLong() * moving / movingMs).toInt()
     }

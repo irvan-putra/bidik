@@ -84,4 +84,26 @@ class TeleprompterScriptTest {
         TeleprompterScript.set(context, "")
         assertEquals("", TeleprompterScript.get(context))
     }
+
+    @Test
+    fun theScrollIsPacedToTheVideoItIsReadOver() {
+        // 1,000 px of travel on a 14 s video: the text reaches its end as
+        // the picture does, instead of running at the 20 s camera pace.
+        val content = 1_500
+        val viewport = 500
+        assertEquals(0, TeleprompterScript.scrollOffsetPxFor(content, viewport, 0, 14_000))
+        assertEquals(0, TeleprompterScript.scrollOffsetPxFor(content, viewport, 800, 14_000))
+        assertEquals(
+            1_000,
+            TeleprompterScript.scrollOffsetPxFor(content, viewport, 14_000, 14_000)
+        )
+        val half = TeleprompterScript.scrollOffsetPxFor(content, viewport, 7_600, 14_000)
+        assertTrue("about halfway at halfway: $half", half in 470..530)
+    }
+
+    @Test
+    fun aScriptThatFitsDoesNotMoveAndAnUnknownLengthDoesNotCrash() {
+        assertEquals(0, TeleprompterScript.scrollOffsetPxFor(400, 500, 5_000, 14_000))
+        assertEquals(0, TeleprompterScript.scrollOffsetPxFor(1_500, 500, 5_000, 0))
+    }
 }

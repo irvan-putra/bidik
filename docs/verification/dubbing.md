@@ -149,3 +149,63 @@ Nothing here has run on a phone: the host has no audio decoder or encoder, so
 `AudioLoudness.measure`, the gain pass and the re-encode are unexercised. The
 gain arithmetic and the guarantee are checked; the decoder, the encoder and
 how a boosted take actually sounds on the A24 are not.
+
+# A black picture and a frozen clock (0.1.28)
+
+His report on 0.1.27: "the video should be playing while recording, and i think
+i need the same teleprompter". The screenshot showed a black picture area and
+0:00 / 0:14 while the button said Pause.
+
+## The clock: a real bug, from the code
+
+`refreshTime()` was called from one place only, the player's onPrepared
+callback. Nothing ticked afterwards, so the label could not advance whatever
+the player was doing - the screenshot's 0:00 was the label, not proof that
+playback had stopped. 0.1.28 runs a ticker on the main thread every 200 ms
+that reads the player's own position and drives both the clock and the script
+scroll, and it says so on screen if a playing picture sits at zero for two
+seconds (`dub stalled` in the diagnostics, with the surface state and the
+video size).
+
+## The picture: a path change, with the evidence to settle it
+
+0.1.25 drew the picture with a VideoView and he never reported a black screen.
+0.1.27 replaced it with a SurfaceView, only so the player's volume could be
+set for the mute. A SurfaceView is a separate layer punched into the window;
+a TextureView draws inside the view hierarchy. The picture is now a
+TextureView, the player is given its surface as soon as the texture exists,
+and the screen scales the frame to the box and turns it upright with the
+file's own rotation metadata (a TextureView does neither by itself).
+
+This is not a reproduced defect: the host has no video decoder, so the black
+frame was never seen here. What is proven is the clock bug; the picture fix
+removes the layer that changed between the version that worked and the one
+that did not, and the new `dub play` line records `surface=ok|none` and the
+video size so a second report names the cause instead of narrowing it again.
+
+## The teleprompter, reused
+
+The dub screen now carries the camera screen's script: the same stored text
+(`TeleprompterScript.get`), the same size, width share and drag position, and
+the same controls - Script, A-, A+, Width, Left, Hide. Sizing and clamping
+come from `TeleprompterLayout`. The one new piece is
+`TeleprompterScript.scrollOffsetPxFor`, the existing scroll paced to the
+video's own length instead of the fixed 20 s clip, because a dub can be any
+length. The camera screen and its countdown are untouched.
+
+## Tests
+
+- `DubScreenTest`: the picture is a TextureView and there is no SurfaceView;
+  the ticker is running and the label follows an injected player position
+  (0:07 / 0:20, then 0:19 / 0:20); the dub screen shows the saved script and
+  all six script controls. All three fail against 0.1.27.
+- `DubTimelineTest`: the clock and the label.
+- `TeleprompterScriptTest`: the scroll paced to a 14 s video, and a script
+  that fits not moving.
+
+## Not verified
+
+The picture itself: no decoder on the host, so whether the TextureView shows
+the frames on his A24 is still a phone question, narrowed by the new
+diagnostics. The script's on-screen position and the drag are checked as
+geometry, not on a phone.
