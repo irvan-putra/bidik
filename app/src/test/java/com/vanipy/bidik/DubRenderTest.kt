@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertFalse
@@ -86,7 +87,7 @@ class DubRenderTest {
     }
 
     @Test
-    fun theDubScreenShowsPlaySaveAndTheHeadphonesNote() {
+    fun theDubScreenShowsPlaySaveAndTheOldSoundToggle() {
         val mp4 = aRecording("bidik-20261215-120500.mp4")
         shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
         // The host has no video decoder; give the player a stand-in file.
@@ -104,10 +105,21 @@ class DubRenderTest {
         assertTrue("Play must be there", findButton(root, "Play"))
         assertTrue("Save dub must be there", findButton(root, "Save dub"))
         assertTrue("Close must be there", findButton(root, "Close"))
+        val toggle = findCheckBox(root, "Hear the old sound")
+        assertTrue("the old-sound toggle must be on screen", toggle != null)
         assertTrue(
-            "the headphones note must be on screen",
-            findTextStarting(root, "Headphones:")
+            "the old sound must be off until he asks for it",
+            toggle?.isChecked == false
         )
+        assertTrue(
+            "the note must say the old sound is muted",
+            findTextStarting(root, "The old sound is muted")
+        )
+        assertTrue(
+            "Play must be usable once the recording is open",
+            findButtonView(root, "Play")?.isEnabled == true
+        )
+        assertTrue("the length must be shown", findText(root, "0:00 / 0:20"))
         assertTrue(
             "Save must wait until something was recorded",
             findButtonView(root, "Save dub")?.isEnabled == false
@@ -122,6 +134,17 @@ class DubRenderTest {
                 for (i in 0 until v.childCount) if (findButton(v.getChildAt(i), label)) return true
             }
             return false
+        }
+
+        fun findCheckBox(v: View, label: String): CheckBox? {
+            if (v is CheckBox && v.text.toString() == label) return v
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    val found = findCheckBox(v.getChildAt(i), label)
+                    if (found != null) return found
+                }
+            }
+            return null
         }
 
         fun findButtonView(v: View, label: String): Button? {

@@ -4,11 +4,15 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Bundle
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.VideoView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -28,11 +32,12 @@ import java.util.Locale
  * `bidik-<stamp>-dub.mp4` with the same picture and the new audio as its
  * one sound track.
  *
+ * The old sound is silenced while a take is recorded, so the microphone
+ * hears him and not the speaker ([DubAudio]); the "Hear the old sound"
+ * toggle brings it back for a dub done in headphones.
+ *
  * Sync: the player is the clock (see [DubRecorder]), so pausing and
  * seeking are allowed and the voice stays with the picture.
- *
- * The microphone hears the speaker, so the screen says plainly that
- * headphones keep the old sound out of the new take.
  */
 class DubActivity : AppCompatActivity() {
 
@@ -44,21 +49,27 @@ class DubActivity : AppCompatActivity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private lateinit var videoView: VideoView
+    private lateinit var surfaceView: SurfaceView
     private lateinit var playBtn: Button
     private lateinit var saveBtn: Button
     private lateinit var closeBtn: Button
+    private lateinit var hearOldSound: CheckBox
     private lateinit var timeText: TextView
     private lateinit var statusText: TextView
 
+    private var player: MediaPlayer? = null
     private var source: File? = null
     private var spool: DubSpool? = null
     private var recorder: DubRecorder? = null
     private var playing = false
     private var saving = false
+    private var prepared = false
     private var durationMs = 0L
     private var recorderStarted = false
-    private var prepared = false
+
+    /** Last volume put on the player; the render test reads it. */
+    internal var appliedVolume: Float = -1f
+        private set
 
     private val microphonePermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -92,9 +103,9 @@ class DubActivity : AppCompatActivity() {
             textSize = 16f
             setPadding(0, 0, 0, dp(8))
         })
-        videoView = VideoView(this).apply { setBackgroundColor(Color.BLACK) }
+        surfaceView = SurfaceView(this).apply { setBackgroundColor(Color.BLACK) }
         root.addView(
-            videoView,
+            surfaceView,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         )
         timeText = TextView(this).apply {
@@ -130,6 +141,17 @@ class DubActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         )
         root.addView(row)
+        hearOldSound = CheckBox(this).apply {
+            text = "Hear the old sound"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            isChecked = RecordOptions.dubSoundAudible(this@DubActivity)
+            setOnCheckedChangeListener { _, checked ->
+                RecordOptions.setDubSoundAudible(this@DubActivity, checked)
+                applyPlayerVolume()
+            }
+        }
+        root.addView(hearOldSound)
         statusText = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 13f
@@ -137,46 +159,83 @@ class DubActivity : AppCompatActivity() {
         }
         root.addView(statusText)
         root.addView(TextView(this).apply {
-            text = "Headphones: otherwise the microphone also records the " +
-                "old sound coming out of the speaker."
+            text = "The old sound is muted while you record, so the speaker " +
+                "stays out of the take. Turn on \"Hear the old sound\" with " +
+                "headphones if you want it as a guide."
             setTextColor(Color.LTGRAY)
             textSize = 12f
             setPadding(0, dp(6), 0, 0)
         })
         setContentView(root)
 
-        videoView.setOnPreparedListener { player ->
-            durationMs = player.duration.toLong()
-            player.isLooping = false
-            prepared = true
-            refreshTime()
-            refreshStatus()
-        }
-        videoView.setOnCompletionListener {
-            playing = false
-            playBtn.text = "Play"
-            // The picture ended; stop capturing so the spool's length is
-            // final and Save can start straight away.
-            if (recorderStarted) stopRecorder()
-            refreshStatus()
-        }
-        // A file the phone's player cannot open must say so instead of
-        // leaving a black rectangle with buttons that do nothing.
-        videoView.setOnErrorListener { _, _, _ ->
-            prepared = false
-            statusText.text = "this recording could not be opened for dubbing"
-            playBtn.isEnabled = false
-            true
-        }
-        try {
-            videoView.setVideoPath(file.absolutePath)
-        } catch (e: Exception) {
-            statusText.text = "this recording could not be opened for dubbing"
-            playBtn.isEnabled = false
-        }
+        surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                attachDisplay(holder)
+            }
+
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
+                attachDisplay(holder)
+            }
+
+            override fun surfaceDestroyed(holder: SurfaceHolder) {}
+        })
+        openPlayer(file)
         refreshStatus()
         if (!microphoneGranted()) {
             microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    private fun openPlayer(file: File) {
+        val mp = MediaPlayer()
+        player = mp
+        try {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build()
+            )
+            mp.setOnPreparedListener { preparedPlayer ->
+                prepared = true
+                durationMs = preparedPlayer.duration.toLong()
+                preparedPlayer.isLooping = false
+                applyPlayerVolume()
+                attachDisplay(surfaceView.holder)
+                refreshTime()
+                refreshStatus()
+            }
+            mp.setOnCompletionListener {
+                playing = false
+                playBtn.text = "Play"
+                // The picture ended; stop capturing so the spool's length
+                // is final and Save can start straight away.
+                if (recorderStarted) stopRecorder()
+                refreshStatus()
+            }
+            mp.setOnErrorListener { _, _, _ ->
+                prepared = false
+                statusText.text = "this recording could not be opened for dubbing"
+                playBtn.isEnabled = false
+                true
+            }
+            mp.setDataSource(file.absolutePath)
+            mp.prepareAsync()
+        } catch (e: Exception) {
+            prepared = false
+            statusText.text = "this recording could not be opened for dubbing"
+            playBtn.isEnabled = false
+        }
+    }
+
+    private fun attachDisplay(holder: SurfaceHolder) {
+        val mp = player ?: return
+        if (holder.surface?.isValid != true) return
+        try {
+            mp.setDisplay(holder)
+        } catch (_: Exception) {
+            // A display that cannot be attached yet is retried on the next
+            // surface change; playback itself does not depend on it.
         }
     }
 
@@ -190,7 +249,32 @@ class DubActivity : AppCompatActivity() {
     }
 
     private fun refreshTime() {
-        timeText.text = "${format(videoView.currentPosition.toLong())} / ${format(durationMs)}"
+        val position = player?.currentPosition?.toLong() ?: 0L
+        timeText.text = "${format(position)} / ${format(durationMs)}"
+    }
+
+    /**
+     * Puts the right volume on the player: silent while a take is being
+     * recorded unless the guide track is asked for. Called whenever the
+     * recording state or the toggle changes.
+     */
+    internal fun applyPlayerVolume(recording: Boolean = recorderStarted) {
+        val volume = DubAudio.playerVolume(
+            recording = recording,
+            hearOldSound = hearOldSound.isChecked
+        )
+        appliedVolume = volume
+        try {
+            player?.setVolume(volume, volume)
+        } catch (_: Exception) {
+            // The player may be between states; the next call re-applies.
+        }
+    }
+
+    /** Applies the volume for [recording] and returns what the player got. */
+    internal fun appliedVolumeFor(recording: Boolean): Float {
+        applyPlayerVolume(recording)
+        return appliedVolume
     }
 
     private fun refreshStatus() {
@@ -207,7 +291,11 @@ class DubActivity : AppCompatActivity() {
         if (saving) return
         statusText.text = when {
             !prepared -> "opening the recording..."
-            playing -> "playing and recording your voice - pause or seek as you like"
+            playing -> if (hearOldSound.isChecked) {
+                "playing and recording your voice - the old sound is on as a guide"
+            } else {
+                "playing and recording your voice - the old sound is muted"
+            }
             (recorder?.framesWritten ?: 0L) > 0L ->
                 "recorded ${format(spool?.durationMs ?: 0L)} - save it, or play again to redo a part"
             else -> "press Play to start; the microphone records while the picture plays"
@@ -220,20 +308,27 @@ class DubActivity : AppCompatActivity() {
             microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
+        val mp = player ?: return
         if (playing) {
-            videoView.pause()
+            mp.pause()
             playing = false
             playBtn.text = "Play"
             refreshStatus()
             return
         }
         if (!recorderStarted && !startRecorder()) return
-        if (durationMs > 0 && videoView.currentPosition >= durationMs - 50) {
-            videoView.seekTo(0)
+        if (durationMs > 0 && mp.currentPosition >= durationMs - 50) {
+            mp.seekTo(0)
         }
-        videoView.start()
+        try {
+            mp.start()
+        } catch (e: Exception) {
+            statusText.text = "this recording could not be played"
+            return
+        }
         playing = true
         playBtn.text = "Pause"
+        applyPlayerVolume()
         DiagLog.log(this, "dub", "play")
         refreshStatus()
     }
@@ -243,7 +338,7 @@ class DubActivity : AppCompatActivity() {
         val recorder = DubRecorder(
             spool,
             isPlaying = { playing },
-            playerPositionMs = { videoView.currentPosition.toLong() },
+            playerPositionMs = { player?.currentPosition?.toLong() ?: 0L },
             limitMs = { durationMs }
         )
         return try {
@@ -251,6 +346,7 @@ class DubActivity : AppCompatActivity() {
             recorder.start()
             this.recorder = recorder
             recorderStarted = true
+            applyPlayerVolume()
             DiagLog.log(this, "dub", "start", detail = "ms=$durationMs")
             true
         } catch (e: Exception) {
@@ -265,6 +361,7 @@ class DubActivity : AppCompatActivity() {
         val frames = recorder.stop()
         this.recorder = null
         recorderStarted = false
+        applyPlayerVolume()
         DiagLog.log(
             this, "dub", "stop",
             detail = "ms=${spool?.durationMs ?: 0L} frames=$frames resync=${recorder.resyncs}"
@@ -275,7 +372,12 @@ class DubActivity : AppCompatActivity() {
         if (saving) return
         val source = this.source ?: return
         val spool = this.spool ?: return
-        videoView.pause()
+        player?.let {
+            try {
+                it.pause()
+            } catch (_: Exception) {
+            }
+        }
         playing = false
         playBtn.text = "Play"
         stopRecorder()
@@ -335,7 +437,10 @@ class DubActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         if (playing) {
-            videoView.pause()
+            try {
+                player?.pause()
+            } catch (_: Exception) {
+            }
             playing = false
             playBtn.text = "Play"
         }
@@ -345,6 +450,15 @@ class DubActivity : AppCompatActivity() {
         super.onDestroy()
         recorder?.releaseQuietly()
         recorder = null
+        try {
+            player?.reset()
+        } catch (_: Exception) {
+        }
+        try {
+            player?.release()
+        } catch (_: Exception) {
+        }
+        player = null
         spool?.delete()
         spool = null
         scope.cancel()
