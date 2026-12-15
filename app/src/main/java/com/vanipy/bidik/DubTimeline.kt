@@ -66,6 +66,20 @@ object DubTimeline {
         toleranceMs: Long = DRIFT_TOLERANCE_MS
     ): Boolean = driftMs(recordedMs, playerMs) > toleranceMs
 
+    /** Minutes and seconds, the way a player shows a position. */
+    fun clock(ms: Long): String {
+        val total = ms.coerceAtLeast(0L) / 1000L
+        return String.format(java.util.Locale.US, "%d:%02d", total / 60L, total % 60L)
+    }
+
+    /**
+     * The dub screen's time label: where the picture is and how long it
+     * runs. 0.1.27 wrote this only once, when the player finished
+     * preparing, so it sat at 0:00 for the whole dub.
+     */
+    fun label(positionMs: Long, durationMs: Long): String =
+        clock(positionMs) + " / " + clock(durationMs)
+
     /**
      * How many frames of one chunk may be written when the picture is
      * [limitMs] long: a dub never runs past the end of its video, so the

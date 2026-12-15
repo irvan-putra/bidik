@@ -102,6 +102,21 @@ class DubTimelineTest {
     }
 
     @Test
+    fun theClockShowsMinutesAndSeconds() {
+        assertEquals("0:00", DubTimeline.clock(0))
+        assertEquals("0:07", DubTimeline.clock(7_400))
+        assertEquals("1:05", DubTimeline.clock(65_000))
+        assertEquals("0:00", DubTimeline.clock(-500))
+    }
+
+    @Test
+    fun theTimeLabelFollowsThePlayer() {
+        assertEquals("0:07 / 0:14", DubTimeline.label(7_000, 14_000))
+        assertEquals("0:00 / 0:14", DubTimeline.label(0, 14_000))
+        assertEquals("0:13 / 0:14", DubTimeline.label(13_900, 14_000))
+    }
+
+    @Test
     fun anUnknownLengthKeepsTheWholeChunk() {
         assertEquals(1_024, DubTimeline.framesFitting(19_000, 1_024, 0))
     }

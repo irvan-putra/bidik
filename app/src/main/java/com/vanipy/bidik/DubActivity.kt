@@ -5,16 +5,30 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.SurfaceTexture
 import android.media.AudioAttributes
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.os.Bundle
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.InputType
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.Surface
+import android.view.TextureView
+import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -23,22 +37,32 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.Locale
+import kotlin.math.hypot
 
 /**
- * Dub one saved recording: play the picture and record a fresh voice over
- * it, then save the result as a new file.
+ * Dub one saved recording: play the picture, read the script over it, and
+ * record a fresh voice at the same time; then save the result as a new
+ * file.
  *
  * The original is only ever read. The dub lands beside it as
  * `bidik-<stamp>-dub.mp4` with the same picture and the new audio as its
  * one sound track.
  *
+ * Picture: a TextureView, which draws inside the view hierarchy. 0.1.27
+ * used a SurfaceView and he saw a black rectangle with the clock frozen;
+ * a SurfaceView is a separate layer punched into the window, and the
+ * clock was only ever written once, when the player finished preparing.
+ * Now the picture is drawn in the hierarchy, scaled and rotated to the
+ * video's own numbers, and a ticker reads the player's real position a
+ * few times a second so the clock and the script follow it.
+ *
+ * Script: the same one the camera screen uses - the same stored text, the
+ * same size, width and drag position - scrolling in step with the video
+ * rather than the fixed 20 s camera clip.
+ *
  * The old sound is silenced while a take is recorded, so the microphone
  * hears him and not the speaker ([DubAudio]); the "Hear the old sound"
  * toggle brings it back for a dub done in headphones.
- *
- * Sync: the player is the clock (see [DubRecorder]), so pausing and
- * seeking are allowed and the voice stays with the picture.
  */
 class DubActivity : AppCompatActivity() {
 
@@ -47,11 +71,25 @@ class DubActivity : AppCompatActivity() {
         const val EXTRA_DUBBED = "dubbed"
         const val EXTRA_ERROR = "error"
         const val EXTRA_LEVELS = "levels"
+
+        /** How often the clock and the script read the player. */
+        private const val TICK_MS = 200L
+
+        /** Movement past this is a drag, not a tap, in dp. */
+        private const val DRAG_SLOP_DP = 12f
+
+        /** How long a playing picture may sit at zero before we say so. */
+        private const val STALL_MS = 2_000L
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val ticker = Handler(Looper.getMainLooper())
 
-    private lateinit var surfaceView: SurfaceView
+    private lateinit var pictureBox: FrameLayout
+    private lateinit var picture: TextureView
+    private lateinit var scriptScroll: ScrollView
+    private lateinit var promptText: TextView
+    private lateinit var hideScriptBtn: Button
     private lateinit var playBtn: Button
     private lateinit var saveBtn: Button
     private lateinit var closeBtn: Button
@@ -61,6 +99,7 @@ class DubActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
 
     private var player: MediaPlayer? = null
+    private var pictureSurface: Surface? = null
     private var source: File? = null
     private var spool: DubSpool? = null
     private var recorder: DubRecorder? = null
@@ -69,10 +108,34 @@ class DubActivity : AppCompatActivity() {
     private var prepared = false
     private var durationMs = 0L
     private var recorderStarted = false
+    private var surfaceAttached = false
+    private var rotationDegrees = 0
+    private var videoWidth = 0
+    private var videoHeight = 0
+    private var playStartedAt = 0L
+    private var stalledReported = false
+    private var tickerRunning = false
 
-    /** Last volume put on the player; the render test reads it. */
+    private var textSizeSp = 26f
+    private var widthPercent = 100
+    private var offsetX = 0
+    private var offsetY = 0
+    private var scriptHidden = false
+    private var dragging = false
+    private var dragStartX = 0f
+    private var dragStartY = 0f
+    private var dragBaseX = 0
+    private var dragBaseY = 0
+
+    /** Where the clock reads from; the tests replace this. */
+    internal var positionSource: () -> Long = { player?.currentPosition?.toLong() ?: 0L }
+
+    /** Last volume put on the player; the tests read it. */
     internal var appliedVolume: Float = -1f
         private set
+
+    internal val isTicking: Boolean get() = tickerRunning
+    internal val pictureAttached: Boolean get() = surfaceAttached
 
     private val microphonePermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -82,7 +145,7 @@ class DubActivity : AppCompatActivity() {
             }
         }
 
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Float): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,29 +157,70 @@ class DubActivity : AppCompatActivity() {
         }
         source = file
         spool = DubSpool(DubSpool.newFile(cacheDir))
+        textSizeSp = TeleprompterScript.textSize(this)
+        widthPercent = TeleprompterScript.widthPercent(this)
+        offsetX = TeleprompterScript.offsetX(this)
+        offsetY = TeleprompterScript.offsetY(this)
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.BLACK)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
         }
         root.addView(TextView(this).apply {
             text = "Dub ${file.name}"
             setTextColor(Color.WHITE)
             textSize = 16f
-            setPadding(0, 0, 0, dp(8))
+            setPadding(0, 0, 0, dp(8f))
         })
-        surfaceView = SurfaceView(this).apply { setBackgroundColor(Color.BLACK) }
+
+        pictureBox = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        picture = TextureView(this)
+        pictureBox.addView(
+            picture,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        scriptScroll = ScrollView(this).apply {
+            setBackgroundColor(0x99000000.toInt())
+            setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
+            isFillViewport = false
+        }
+        promptText = TextView(this).apply {
+            text = TeleprompterScript.get(this@DubActivity)
+            setTextColor(Color.WHITE)
+            textSize = textSizeSp
+            setLineSpacing(dp(3f).toFloat(), 1f)
+        }
+        scriptScroll.addView(promptText)
+        pictureBox.addView(
+            scriptScroll,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = Gravity.TOP or Gravity.START }
+        )
+        pictureBox.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, oright, obottom ->
+            if (r - l != oright - ol || b - t != obottom - ot) {
+                applyScriptLayout()
+                applyVideoScale()
+            }
+        }
         root.addView(
-            surfaceView,
+            pictureBox,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
         )
+
         timeText = TextView(this).apply {
             text = "0:00 / 0:00"
             setTextColor(Color.WHITE)
-            setPadding(0, dp(6), 0, dp(6))
+            setPadding(0, dp(6f), 0, dp(6f))
         }
         root.addView(timeText)
+
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         playBtn = Button(this).apply {
             text = "Play"
@@ -131,19 +235,44 @@ class DubActivity : AppCompatActivity() {
             text = "Close"
             setOnClickListener { finish() }
         }
-        row.addView(
-            playBtn,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        row.addView(
-            saveBtn,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        row.addView(
-            closeBtn,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        )
+        row.addView(playBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(saveBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(closeBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(row)
+
+        // The same script controls as the camera screen: the text, its
+        // size, how wide the block is, the Left preset and hiding it.
+        val scriptRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        scriptRow.addView(Button(this).apply {
+            text = "Script"
+            setOnClickListener { editScript() }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        scriptRow.addView(Button(this).apply {
+            text = "A-"
+            setOnClickListener { changeTextSize(up = false) }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        scriptRow.addView(Button(this).apply {
+            text = "A+"
+            setOnClickListener { changeTextSize(up = true) }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        scriptRow.addView(Button(this).apply {
+            text = "Width"
+            setOnClickListener { cycleWidth() }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        scriptRow.addView(Button(this).apply {
+            text = "Left"
+            setOnClickListener { snapToLeft() }
+        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        hideScriptBtn = Button(this).apply {
+            text = "Hide"
+            setOnClickListener { toggleScript() }
+        }
+        scriptRow.addView(
+            hideScriptBtn,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        root.addView(scriptRow)
+
         // On a black screen the default (dark) box is invisible when it
         // is unchecked, which makes the option look like plain text.
         val whiteBox = ColorStateList.valueOf(Color.WHITE)
@@ -156,6 +285,7 @@ class DubActivity : AppCompatActivity() {
             setOnCheckedChangeListener { _, checked ->
                 RecordOptions.setDubSoundAudible(this@DubActivity, checked)
                 applyPlayerVolume()
+                refreshStatus()
             }
         }
         root.addView(hearOldSound)
@@ -173,7 +303,7 @@ class DubActivity : AppCompatActivity() {
         statusText = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 13f
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(8f), 0, 0)
         }
         root.addView(statusText)
         root.addView(TextView(this).apply {
@@ -182,25 +312,62 @@ class DubActivity : AppCompatActivity() {
                 "headphones if you want it as a guide."
             setTextColor(Color.LTGRAY)
             textSize = 12f
-            setPadding(0, dp(6), 0, 0)
+            setPadding(0, dp(6f), 0, 0)
         })
         setContentView(root)
 
-        surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) {
-                attachDisplay(holder)
+        scriptScroll.setOnTouchListener(dragScript)
+        picture.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(
+                surface: SurfaceTexture,
+                width: Int,
+                height: Int
+            ) {
+                attachPicture()
+                applyVideoScale()
             }
 
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
-                attachDisplay(holder)
+            override fun onSurfaceTextureSizeChanged(
+                surface: SurfaceTexture,
+                width: Int,
+                height: Int
+            ) {
+                attachPicture()
+                applyVideoScale()
             }
 
-            override fun surfaceDestroyed(holder: SurfaceHolder) {}
-        })
+            override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                surfaceAttached = false
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+        }
+        readRotation(file)
         openPlayer(file)
+        startTicker()
         refreshStatus()
         if (!microphoneGranted()) {
             microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    // ---- picture -------------------------------------------------------
+
+    private fun readRotation(file: File) {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.absolutePath)
+            rotationDegrees = retriever.extractMetadata(
+                MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION
+            )?.toIntOrNull() ?: 0
+        } catch (_: Exception) {
+            rotationDegrees = 0
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -217,23 +384,33 @@ class DubActivity : AppCompatActivity() {
             mp.setOnPreparedListener { preparedPlayer ->
                 prepared = true
                 durationMs = preparedPlayer.duration.toLong()
+                videoWidth = preparedPlayer.videoWidth
+                videoHeight = preparedPlayer.videoHeight
                 preparedPlayer.isLooping = false
                 applyPlayerVolume()
-                attachDisplay(surfaceView.holder)
+                attachPicture()
+                applyVideoScale()
                 refreshTime()
                 refreshStatus()
+            }
+            mp.setOnVideoSizeChangedListener { _, width, height ->
+                videoWidth = width
+                videoHeight = height
+                applyVideoScale()
             }
             mp.setOnCompletionListener {
                 playing = false
                 playBtn.text = "Play"
-                // The picture ended; stop capturing so the spool's length
-                // is final and Save can start straight away.
                 if (recorderStarted) stopRecorder()
                 refreshStatus()
             }
-            mp.setOnErrorListener { _, _, _ ->
+            mp.setOnErrorListener { _, what, extra ->
                 prepared = false
-                statusText.text = "this recording could not be opened for dubbing"
+                DiagLog.log(
+                    this, "dub", "play-failed",
+                    detail = "code=$what"
+                )
+                statusText.text = "this recording could not be played for dubbing"
                 playBtn.isEnabled = false
                 true
             }
@@ -246,35 +423,223 @@ class DubActivity : AppCompatActivity() {
         }
     }
 
-    private fun attachDisplay(holder: SurfaceHolder) {
+    /** Hands the player the TextureView's surface; safe to call often. */
+    private fun attachPicture() {
         val mp = player ?: return
-        if (holder.surface?.isValid != true) return
+        val texture = picture.surfaceTexture ?: return
         try {
-            mp.setDisplay(holder)
+            val surface = Surface(texture)
+            mp.setSurface(surface)
+            pictureSurface?.release()
+            pictureSurface = surface
+            surfaceAttached = true
         } catch (_: Exception) {
-            // A display that cannot be attached yet is retried on the next
-            // surface change; playback itself does not depend on it.
+            surfaceAttached = false
         }
     }
+
+    /**
+     * Fits the video inside the picture box without stretching it, and
+     * turns it upright using the file's own rotation metadata. A
+     * TextureView draws the decoded frame as-is, so both are the screen's
+     * job.
+     */
+    private fun applyVideoScale() {
+        if (videoWidth <= 0 || videoHeight <= 0) return
+        val viewW = picture.width
+        val viewH = picture.height
+        if (viewW <= 0 || viewH <= 0) return
+        val turned = rotationDegrees == 90 || rotationDegrees == 270
+        val contentW = if (turned) videoHeight else videoWidth
+        val contentH = if (turned) videoWidth else videoHeight
+        val viewAspect = viewW.toFloat() / viewH
+        val contentAspect = contentW.toFloat() / contentH
+        val scaleX: Float
+        val scaleY: Float
+        if (contentAspect > viewAspect) {
+            scaleX = 1f
+            scaleY = viewAspect / contentAspect
+        } else {
+            scaleX = contentAspect / viewAspect
+            scaleY = 1f
+        }
+        val matrix = Matrix()
+        matrix.setScale(scaleX, scaleY, viewW / 2f, viewH / 2f)
+        if (rotationDegrees != 0) {
+            matrix.postRotate(rotationDegrees.toFloat(), viewW / 2f, viewH / 2f)
+        }
+        picture.setTransform(matrix)
+    }
+
+    // ---- script --------------------------------------------------------
+
+    private fun applyScriptLayout() {
+        val boxW = pictureBox.width
+        val boxH = pictureBox.height
+        if (boxW <= 0 || boxH <= 0) return
+        val width = TeleprompterLayout.widthPx(boxW, widthPercent)
+        val height = TeleprompterLayout.overlayHeight(boxH)
+        val clamped = TeleprompterLayout.clampOffset(offsetX, offsetY, width, height, boxW, boxH)
+        offsetX = clamped.first
+        offsetY = clamped.second
+        scriptScroll.layoutParams = FrameLayout.LayoutParams(width, height).apply {
+            leftMargin = offsetX
+            topMargin = offsetY
+            gravity = Gravity.TOP or Gravity.START
+        }
+        promptText.textSize = textSizeSp
+        scriptScroll.visibility = if (scriptHidden) View.GONE else View.VISIBLE
+        scriptScroll.requestLayout()
+    }
+
+    private fun editScript() {
+        val field = EditText(this).apply {
+            setText(TeleprompterScript.get(this@DubActivity))
+            setTextColor(Color.BLACK)
+            setMinLines(4)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setPadding(dp(12f), dp(8f), dp(12f), dp(8f))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("script")
+            .setView(field)
+            .setPositiveButton("Save") { _, _ ->
+                val text = field.text.toString()
+                TeleprompterScript.set(this, text)
+                promptText.text = text
+                scriptHidden = false
+                hideScriptBtn.text = "Hide"
+                applyScriptLayout()
+                scriptScroll.scrollTo(0, 0)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun changeTextSize(up: Boolean) {
+        textSizeSp = TeleprompterLayout.stepTextSize(textSizeSp, up)
+        TeleprompterScript.setTextSize(this, textSizeSp)
+        promptText.textSize = textSizeSp
+        applyScriptLayout()
+    }
+
+    private fun cycleWidth() {
+        widthPercent = TeleprompterLayout.nextWidthPercent(widthPercent)
+        TeleprompterScript.setWidthPercent(this, widthPercent)
+        applyScriptLayout()
+    }
+
+    /** Against the left edge, where the lens is and where he reads. */
+    private fun snapToLeft() {
+        offsetX = 0
+        TeleprompterScript.setOffset(this, offsetX, offsetY)
+        applyScriptLayout()
+    }
+
+    private fun toggleScript() {
+        scriptHidden = !scriptHidden
+        hideScriptBtn.text = if (scriptHidden) "Show" else "Hide"
+        applyScriptLayout()
+    }
+
+    private val dragScript = View.OnTouchListener { _, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragStartX = event.rawX
+                dragStartY = event.rawY
+                dragBaseX = offsetX
+                dragBaseY = offsetY
+                dragging = false
+                true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - dragStartX
+                val dy = event.rawY - dragStartY
+                if (!dragging && hypot(dx, dy) > dp(DRAG_SLOP_DP)) dragging = true
+                if (dragging) {
+                    offsetX = dragBaseX + dx.toInt()
+                    offsetY = dragBaseY + dy.toInt()
+                    applyScriptLayout()
+                }
+                true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (dragging) {
+                    TeleprompterScript.setOffset(this, offsetX, offsetY)
+                    DiagLog.log(this, "dub", "script-moved")
+                }
+                dragging = false
+                true
+            }
+            else -> false
+        }
+    }
+
+    // ---- clock ---------------------------------------------------------
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!tickerRunning) return
+            refreshTime()
+            updateScriptScroll()
+            ticker.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private fun startTicker() {
+        if (tickerRunning) return
+        tickerRunning = true
+        ticker.post(tick)
+    }
+
+    private fun stopTicker() {
+        tickerRunning = false
+        ticker.removeCallbacksAndMessages(null)
+    }
+
+    /** One tick, for the tests: the clock and the script, once. */
+    internal fun tickForTest() {
+        refreshTime()
+        updateScriptScroll()
+    }
+
+    internal fun timeLabelForTest(): String = timeText.text.toString()
+
+    internal fun scriptTextForTest(): String = promptText.text.toString()
+
+    private fun refreshTime() {
+        val position = positionSource()
+        timeText.text = DubTimeline.label(position, durationMs)
+        if (playing && position == 0L && !stalledReported &&
+            SystemClock.elapsedRealtime() - playStartedAt > STALL_MS
+        ) {
+            stalledReported = true
+            DiagLog.log(
+                this, "dub", "stalled",
+                detail = "surface=${if (surfaceAttached) "ok" else "none"} " +
+                    "video=${videoWidth}x$videoHeight"
+            )
+            statusText.text = "the picture is not moving - the sound is still being recorded"
+        }
+    }
+
+    private fun updateScriptScroll() {
+        if (scriptHidden || promptText.height <= 0 || scriptScroll.height <= 0) return
+        val offset = TeleprompterScript.scrollOffsetPxFor(
+            promptText.height, scriptScroll.height, positionSource(), durationMs
+        )
+        if (scriptScroll.scrollY != offset) scriptScroll.scrollTo(0, offset)
+    }
+
+    // ---- recording and saving -----------------------------------------
 
     private fun microphoneGranted(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
-    private fun format(ms: Long): String {
-        val total = ms.coerceAtLeast(0L) / 1000L
-        return String.format(Locale.US, "%d:%02d", total / 60L, total % 60L)
-    }
-
-    private fun refreshTime() {
-        val position = player?.currentPosition?.toLong() ?: 0L
-        timeText.text = "${format(position)} / ${format(durationMs)}"
-    }
-
     /**
      * Puts the right volume on the player: silent while a take is being
-     * recorded unless the guide track is asked for. Called whenever the
-     * recording state or the toggle changes.
+     * recorded unless the guide track is asked for.
      */
     internal fun applyPlayerVolume(recording: Boolean = recorderStarted) {
         val volume = DubAudio.playerVolume(
@@ -301,9 +666,6 @@ class DubActivity : AppCompatActivity() {
             playBtn.isEnabled = false
             return
         }
-        // Play waits for the player to know the file: starting an
-        // un-prepared player is how a black screen with a dead button
-        // happens.
         playBtn.isEnabled = !saving && prepared
         saveBtn.isEnabled = !saving && (recorder?.framesWritten ?: 0L) > 0L
         if (saving) return
@@ -315,7 +677,8 @@ class DubActivity : AppCompatActivity() {
                 "playing and recording your voice - the old sound is muted"
             }
             (recorder?.framesWritten ?: 0L) > 0L ->
-                "recorded ${format(spool?.durationMs ?: 0L)} - save it, or play again to redo a part"
+                "recorded ${DubTimeline.clock(spool?.durationMs ?: 0L)} - save it, " +
+                    "or play again to redo a part"
             else -> "press Play to start; the microphone records while the picture plays"
         }
     }
@@ -338,6 +701,7 @@ class DubActivity : AppCompatActivity() {
         if (durationMs > 0 && mp.currentPosition >= durationMs - 50) {
             mp.seekTo(0)
         }
+        attachPicture()
         try {
             mp.start()
         } catch (e: Exception) {
@@ -345,9 +709,15 @@ class DubActivity : AppCompatActivity() {
             return
         }
         playing = true
+        playStartedAt = SystemClock.elapsedRealtime()
+        stalledReported = false
         playBtn.text = "Pause"
         applyPlayerVolume()
-        DiagLog.log(this, "dub", "play")
+        DiagLog.log(
+            this, "dub", "play",
+            detail = "surface=${if (surfaceAttached) "ok" else "none"} " +
+                "video=${videoWidth}x$videoHeight"
+        )
         refreshStatus()
     }
 
@@ -382,7 +752,8 @@ class DubActivity : AppCompatActivity() {
         applyPlayerVolume()
         DiagLog.log(
             this, "dub", "stop",
-            detail = "ms=${spool?.durationMs ?: 0L} frames=$frames resync=${recorder.resyncs}"
+            detail = "ms=${spool?.durationMs ?: 0L} frames=$frames " +
+                "resync=${recorder.resyncs} pos=${positionSource()}"
         )
     }
 
@@ -469,10 +840,17 @@ class DubActivity : AppCompatActivity() {
             playing = false
             playBtn.text = "Play"
         }
+        stopTicker()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        startTicker()
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        stopTicker()
         recorder?.releaseQuietly()
         recorder = null
         try {
@@ -484,6 +862,11 @@ class DubActivity : AppCompatActivity() {
         } catch (_: Exception) {
         }
         player = null
+        try {
+            pictureSurface?.release()
+        } catch (_: Exception) {
+        }
+        pictureSurface = null
         spool?.delete()
         spool = null
         scope.cancel()
