@@ -421,11 +421,13 @@ class TeleprompterActivity : AppCompatActivity() {
                 leftMargin = dp(12)
                 topMargin = dp(12)
             })
+            // Near the left edge, where he looks at the lens.
             addView(countdownText, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                gravity = Gravity.TOP or Gravity.START
+                leftMargin = dp(24)
                 topMargin = dp(12)
             })
             addView(recBadge, FrameLayout.LayoutParams(
@@ -537,9 +539,16 @@ class TeleprompterActivity : AppCompatActivity() {
             leftMargin = margin + x
             topMargin = margin + y
         }
+        val numeralHeight =
+            (COUNTDOWN_TEXT_SP * resources.displayMetrics.scaledDensity * 1.3f).toInt()
         (countdownText.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.topMargin = (margin + y + height + dp(6))
-                .coerceAtMost((bottom - dp(56)).coerceAtLeast(margin))
+            lp.topMargin = TeleprompterLayout.countdownTop(
+                blockTop = margin + y,
+                blockBottom = margin + y + height,
+                numeralHeight = numeralHeight,
+                screenHeight = dm.heightPixels,
+                margin = margin
+            )
             countdownText.layoutParams = lp
         }
     }

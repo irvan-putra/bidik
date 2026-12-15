@@ -204,3 +204,34 @@ once with the controls showing and once with them hidden, and asserts the
 second position is lower and that the block's bottom stays inside the screen.
 There is no device evidence for the drag feel or for where the block sits
 relative to the lens.
+
+# The countdown vanished with the controls hidden (0.1.24)
+
+He tapped to start a clip with the controls hidden and saw no 3-2-1.
+
+## The cause, from the code
+
+The countdown numeral's top offset was clamped to 56dp above the bottom of
+the range, without asking how tall the numeral is. The numeral is 96sp - a
+quarter of a 1080px screen. 0.1.22 kept the script block above the panel, so
+the clamp never mattered; 0.1.23 let the block go down to the bottom edge, and
+from then on a tap with the block low pushed the numerals below the screen.
+The countdown was running the whole time and the clip started normally: only
+the numerals were off screen, which is exactly "the countdown miss".
+
+## What 0.1.24 does
+
+- `TeleprompterLayout.countdownTop` places the numeral from its own height:
+  above the script block when there is room, below it when there is not, and
+  pinned inside the screen when neither fits. It can never go off screen.
+- The numeral sits at the left edge, where he looks at the lens, instead of
+  centred across the picture.
+- Tests: `TeleprompterLayoutTest` covers the three placements, and
+  `TeleprompterFormatTest` hides the controls, drags the script to the bottom,
+  taps to start, and asserts the numeral is visible, fully on screen, clear of
+  the script and in the left third. That test fails against 0.1.23.
+
+## Still rendered-layout evidence
+
+How the numeral reads against a real scene at arm's length is a phone
+question; the placement maths and its on-screen guarantee are not.
