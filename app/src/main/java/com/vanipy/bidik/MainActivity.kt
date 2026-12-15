@@ -260,6 +260,19 @@ class MainActivity : AppCompatActivity() {
                 minimumHeight = (28 * resources.displayMetrics.density).toInt()
             })
             addView(recordBtn)
+            addView(sectionHeader("Camera with the script on screen"))
+            addView(TextView(this@MainActivity).apply {
+                text = "Records one 20-second clip from the front camera " +
+                    "with your script drawn over the preview. The clip stops " +
+                    "itself and lands in the list below like any other recording."
+                setPadding(24, 0, 24, 12)
+            })
+            addView(Button(this@MainActivity).apply {
+                text = "Open the teleprompter"
+                setOnClickListener {
+                    startActivity(TeleprompterActivity.intent(this@MainActivity))
+                }
+            })
             addView(recordingsBox)
         }
         val mainScroll = ScrollView(this).apply { addView(mainColumn) }

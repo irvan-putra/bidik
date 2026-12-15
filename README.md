@@ -1,8 +1,9 @@
 # bidik
 
 Bidik records your Android screen and trims the recording into a
-looping GIF or a shorter MP4. Everything stays on the phone: no
-accounts, no upload.
+looping GIF or a shorter MP4. It also records one 20-second clip from the
+camera with your script drawn over the preview. Everything stays on the
+phone: no accounts, no upload.
 
 The roadmap is the [Roadmap](#roadmap): one line per item, each pointing at its issue.
 
@@ -18,6 +19,11 @@ Download the APK from the latest release on the
 2. Do the thing you want to capture, then stop the recording.
 3. Tap **Trim** on the recording to cut it and export a looping GIF
    or an MP4.
+4. For a short piece to camera, tap **Open the teleprompter**: type or
+   paste the script, then **Start recording**. Three numbers count you
+   in, the clip runs 20 seconds and stops itself, and the video lands in
+   the same recordings list. The script scrolls itself, paced to those
+   20 seconds, and stays on this phone.
 
 ## Roadmap
 
