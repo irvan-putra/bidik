@@ -45,6 +45,7 @@ class DubActivity : AppCompatActivity() {
         const val EXTRA_SOURCE = "source"
         const val EXTRA_DUBBED = "dubbed"
         const val EXTRA_ERROR = "error"
+        const val EXTRA_LEVELS = "levels"
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -54,6 +55,7 @@ class DubActivity : AppCompatActivity() {
     private lateinit var saveBtn: Button
     private lateinit var closeBtn: Button
     private lateinit var hearOldSound: CheckBox
+    private lateinit var boostVoice: CheckBox
     private lateinit var timeText: TextView
     private lateinit var statusText: TextView
 
@@ -152,6 +154,16 @@ class DubActivity : AppCompatActivity() {
             }
         }
         root.addView(hearOldSound)
+        boostVoice = CheckBox(this).apply {
+            text = "Make the voice louder"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            isChecked = RecordOptions.dubBoost(this@DubActivity)
+            setOnCheckedChangeListener { _, checked ->
+                RecordOptions.setDubBoost(this@DubActivity, checked)
+            }
+        }
+        root.addView(boostVoice)
         statusText = TextView(this).apply {
             setTextColor(Color.WHITE)
             textSize = 13f
@@ -394,7 +406,9 @@ class DubActivity : AppCompatActivity() {
         scope.launch(Dispatchers.Default) {
             val started = System.currentTimeMillis()
             try {
-                val result = DubMuxer.dub(source, spool, target) { done, total ->
+                val result = DubMuxer.dub(
+                    source, spool, target, boost = boostVoice.isChecked
+                ) { done, total ->
                     val percent = if (total > 0) (done * 100L / total).toInt() else 0
                     launch(Dispatchers.Main) {
                         statusText.text = "saving the dub... $percent%"
@@ -409,7 +423,12 @@ class DubActivity : AppCompatActivity() {
                 launch(Dispatchers.Main) {
                     saving = false
                     closeBtn.isEnabled = true
-                    setResult(RESULT_OK, Intent().putExtra(EXTRA_DUBBED, target.name))
+                    setResult(
+                        RESULT_OK,
+                        Intent()
+                            .putExtra(EXTRA_DUBBED, target.name)
+                            .putExtra(EXTRA_LEVELS, result.levelLine())
+                    )
                     finish()
                 }
             } catch (e: Exception) {

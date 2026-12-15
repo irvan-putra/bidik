@@ -80,9 +80,14 @@ class MainActivity : AppCompatActivity() {
         val data = result.data
         val dubbed = data?.getStringExtra(DubActivity.EXTRA_DUBBED)
         val error = data?.getStringExtra(DubActivity.EXTRA_ERROR)
+        val levels = data?.getStringExtra(DubActivity.EXTRA_LEVELS)
         when {
             dubbed != null -> {
-                status.text = "dub saved on this phone"
+                status.text = if (levels.isNullOrBlank()) {
+                    "dub saved on this phone"
+                } else {
+                    "dub saved on this phone: $levels"
+                }
                 DiagLog.log(this, "dub", "added")
             }
             error != null -> status.text = error
@@ -425,6 +430,10 @@ class MainActivity : AppCompatActivity() {
                         text = "Dub"
                         setOnClickListener { startDub(file) }
                     })
+                    editRow.addView(Button(this).apply {
+                        text = "Louder"
+                        setOnClickListener { startLouder(file) }
+                    })
                     entry.addView(editRow)
                 }
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -545,6 +554,109 @@ class MainActivity : AppCompatActivity() {
             .putExtra(DubActivity.EXTRA_SOURCE, file.name)
         dubLauncher.launch(intent)
         DiagLog.log(this, "dub", "open")
+    }
+
+    /**
+     * Makes a quiet recording louder as a new file: the picture is copied
+     * unchanged and only the sound is re-encoded with a gain measured from
+     * the track's own peak. The original stays exactly as it is.
+     */
+    internal fun startLouder(file: File) {
+        status.text = "measuring the sound of ${file.name}..."
+        scope.launch(Dispatchers.Default) {
+            val plan = try {
+                AudioLoudness.plan(file)
+            } catch (e: Exception) {
+                null
+            }
+            launch(Dispatchers.Main) {
+                if (plan == null) {
+                    status.text = "the sound of that recording could not be read"
+                    return@launch
+                }
+                when {
+                    !plan.levels.hasAudio -> {
+                        status.text = "that recording has no sound to make louder"
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("no sound to raise")
+                            .setMessage(
+                                "this video has no audio track, so there is nothing to make louder."
+                            )
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                    !plan.worthDoing -> {
+                        status.text = "the sound is already loud enough"
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("already loud enough")
+                            .setMessage(
+                                "the sound already peaks at ${plan.levels.peakDb.toInt()} dB of " +
+                                    "full scale, so raising it would only distort it. " +
+                                    "nothing was changed."
+                            )
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                    else -> confirmLouder(file, plan)
+                }
+            }
+        }
+    }
+
+    private fun confirmLouder(file: File, plan: AudioLoudness.Plan) {
+        val peak = plan.levels.peakDb.toInt()
+        val mean = plan.levels.meanDb.toInt()
+        val gain = plan.gainDb.toInt()
+        val after = plan.afterPeakDb.toInt()
+        AlertDialog.Builder(this)
+            .setTitle("make ${file.name} louder?")
+            .setMessage(
+                "the sound is quiet: it peaks at $peak dB and averages $mean dB of full scale.\n\n" +
+                    "making it louder raises the whole track by $gain dB, so the peaks sit at " +
+                    "$after dB without distorting. the microphone's own hiss comes up with the voice.\n\n" +
+                    "the picture is copied unchanged and a new file is written; the original " +
+                    "stays as it is."
+            )
+            .setPositiveButton("Make it louder") { _, _ -> runLouder(file, plan) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun runLouder(file: File, plan: AudioLoudness.Plan) {
+        val target = RecordingStore.newLouderFile(this)
+        status.text = "making it louder..."
+        scope.launch(Dispatchers.Default) {
+            val started = System.currentTimeMillis()
+            try {
+                val result = AudioLoudness.boost(file, target, plan.gain) { done, total ->
+                    val percent = if (total > 0) (done * 100L / total).toInt() else 0
+                    launch(Dispatchers.Main) {
+                        status.text = "making it louder... $percent%"
+                    }
+                }
+                DiagLog.log(
+                    this@MainActivity, "louder", "saved",
+                    ms = System.currentTimeMillis() - started,
+                    detail = "gain=${result.gainDb.toInt()} " +
+                        "before=${result.beforeDb.toInt()} after=${result.afterDb.toInt()}"
+                )
+                launch(Dispatchers.Main) {
+                    status.text = "louder copy saved: ${target.name} " +
+                        "(peaks ${result.beforeDb.toInt()} dB to ${result.afterDb.toInt()} dB)"
+                    renderRecordSection()
+                }
+            } catch (e: Exception) {
+                DiagLog.log(
+                    this@MainActivity, "louder", "failed",
+                    ms = System.currentTimeMillis() - started,
+                    detail = "category=${DiagLog.errorCategory(e)}"
+                )
+                launch(Dispatchers.Main) {
+                    status.text = "the louder copy could not be saved; the original is untouched"
+                    renderRecordSection()
+                }
+            }
+        }
     }
 
     /**

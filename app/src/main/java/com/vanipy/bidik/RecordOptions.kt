@@ -64,6 +64,7 @@ object RecordOptions {
     private const val KEY_DOT = "motion_dot"
     private const val KEY_SHAKE = "motion_shake"
     private const val KEY_DUB_SOUND = "dub_hear_old_sound"
+    private const val KEY_DUB_BOOST = "dub_boost"
 
     val DELAY_CHOICES = intArrayOf(0, 3, 5, 10)
     const val DEFAULT_DELAY_SEC = 3
@@ -89,6 +90,18 @@ object RecordOptions {
      */
     fun dubSoundAudible(context: Context): Boolean =
         prefs(context).getBoolean(KEY_DUB_SOUND, false)
+
+    /**
+     * Whether a dub's voice is raised before it is saved. On by default:
+     * a voice recorded close to the phone is usually quiet, and the boost
+     * only ever moves the peak up to just under full scale.
+     */
+    fun dubBoost(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DUB_BOOST, true)
+
+    fun setDubBoost(context: Context, boost: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DUB_BOOST, boost).apply()
+    }
 
     fun setDubSoundAudible(context: Context, audible: Boolean) {
         prefs(context).edit().putBoolean(KEY_DUB_SOUND, audible).apply()
