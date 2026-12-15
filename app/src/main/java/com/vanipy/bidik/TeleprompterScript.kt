@@ -31,6 +31,7 @@ object TeleprompterScript {
     private const val KEY_TEXT_SIZE = "text_size"
     private const val KEY_OFFSET_X = "offset_x"
     private const val KEY_OFFSET_Y = "offset_y"
+    private const val KEY_WIDTH_PERCENT = "width_percent"
 
     /** The stored script, or empty when nothing has been typed yet. */
     fun get(context: Context): String =
@@ -75,6 +76,16 @@ object TeleprompterScript {
     fun setOffset(context: Context, x: Int, y: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putInt(KEY_OFFSET_X, x).putInt(KEY_OFFSET_Y, y).apply()
+    }
+
+    /** How wide the script block is, as a share of the free width. */
+    fun widthPercent(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_WIDTH_PERCENT, 100)
+
+    fun setWidthPercent(context: Context, percent: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_WIDTH_PERCENT, percent).apply()
     }
 
     /**

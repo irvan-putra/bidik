@@ -73,11 +73,18 @@ class TeleprompterActivity : AppCompatActivity() {
     private lateinit var editBtn: Button
     private lateinit var hideBtn: Button
     private lateinit var hintText: TextView
+    private lateinit var recBadge: TextView
+    private lateinit var widthBtn: Button
+    private lateinit var leftBtn: Button
     private var editing = false
     private var controlsHidden = false
     private var overlayOffsetX = 0
     private var overlayOffsetY = 0
     private var textSizeSp = 26f
+    private var widthPercent = 100
+    private var counting = false
+    private var dragged = false
+    private var touchSlop = 0
     private var dragStartX = 0f
     private var dragStartY = 0f
     private var dragBaseX = 0
@@ -220,6 +227,8 @@ class TeleprompterActivity : AppCompatActivity() {
             ).apply { gravity = Gravity.CENTER }
         }
         textSizeSp = TeleprompterScript.textSize(this)
+        widthPercent = TeleprompterScript.widthPercent(this)
+        touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
         overlayOffsetX = TeleprompterScript.offsetX(this)
         overlayOffsetY = TeleprompterScript.offsetY(this)
         editing = TeleprompterScript.get(this).isBlank()
@@ -336,6 +345,13 @@ class TeleprompterActivity : AppCompatActivity() {
             text = "Hide"
             setOnClickListener { hideControls() }
         }
+        widthBtn = Button(this).apply {
+            setOnClickListener { cycleWidth() }
+        }
+        leftBtn = Button(this).apply {
+            text = "Left"
+            setOnClickListener { snapToLeft() }
+        }
         val sizeDownBtn = Button(this).apply {
             text = "A-"
             setOnClickListener { changeTextSize(up = false) }
@@ -351,6 +367,8 @@ class TeleprompterActivity : AppCompatActivity() {
             addView(editBtn, cell())
             addView(sizeDownBtn, cell())
             addView(sizeUpBtn, cell())
+            addView(widthBtn, cell())
+            addView(leftBtn, cell())
             addView(formatBtn, cell())
         }
         val buttonRow = LinearLayout(this).apply {
@@ -371,8 +389,18 @@ class TeleprompterActivity : AppCompatActivity() {
             addView(optionsRow)
             addView(buttonRow)
         }
+        recBadge = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            background = GradientDrawable().apply {
+                setColor(0xCC000000.toInt())
+                cornerRadius = dp(10).toFloat()
+            }
+            visibility = View.GONE
+        }
         hintText = TextView(this).apply {
-            text = "tap to show the controls"
+            text = "tap to record - hold the picture to show the controls"
             setTextColor(Color.WHITE)
             textSize = 14f
             setPadding(dp(12), dp(6), dp(12), dp(6))
@@ -400,6 +428,14 @@ class TeleprompterActivity : AppCompatActivity() {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 topMargin = dp(12)
             })
+            addView(recBadge, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.END
+                topMargin = dp(12)
+                rightMargin = dp(12)
+            })
             addView(hintText, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
@@ -416,8 +452,13 @@ class TeleprompterActivity : AppCompatActivity() {
         panel.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
             if (top > 0) applyOverlayGeometry(top)
         }
-        previewView.setOnClickListener { if (controlsHidden) showControls() }
+        previewView.setOnClickListener { onPreviewTap() }
+        previewView.setOnLongClickListener {
+            showControls()
+            true
+        }
         promptScroll.setOnTouchListener(dragOverlay)
+        updateWidthLabel()
         setEditing(editing)
     }
 
@@ -479,10 +520,11 @@ class TeleprompterActivity : AppCompatActivity() {
         val freeH = (top - margin - dp(8)).coerceAtLeast(dp(72))
         val freeW = (dm.widthPixels - 2 * margin).coerceAtLeast(dp(120))
         val height = TeleprompterLayout.overlayHeight(freeH)
+        val width = TeleprompterLayout.widthPx(freeW, widthPercent)
         val (x, y) = TeleprompterLayout.clampOffset(
-            overlayOffsetX, overlayOffsetY, freeW, height, freeW, freeH
+            overlayOffsetX, overlayOffsetY, width, height, freeW, freeH
         )
-        promptScroll.layoutParams = FrameLayout.LayoutParams(freeW, height).apply {
+        promptScroll.layoutParams = FrameLayout.LayoutParams(width, height).apply {
             gravity = Gravity.TOP or Gravity.START
             leftMargin = margin + x
             topMargin = margin + y
@@ -494,9 +536,15 @@ class TeleprompterActivity : AppCompatActivity() {
         }
     }
 
-    /** Dragging the overlay to where his eyes should be. */
+    /**
+     * One touch handler for the script block, and it separates a drag from a
+     * tap: a touch that travels further than the system's touch slop is a
+     * drag and only moves the block, while a touch that stays inside the slop
+     * is a tap and does what a tap on the picture does. That is what stops a
+     * stray touch while positioning the script from starting a clip.
+     */
     private val dragOverlay = View.OnTouchListener { _, event ->
-        if (editing || recording || controlsHidden) {
+        if (editing) {
             false
         } else {
             when (event.actionMasked) {
@@ -505,16 +553,35 @@ class TeleprompterActivity : AppCompatActivity() {
                     dragStartY = event.rawY
                     dragBaseX = overlayOffsetX
                     dragBaseY = overlayOffsetY
+                    dragged = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    overlayOffsetX = dragBaseX + (event.rawX - dragStartX).toInt()
-                    overlayOffsetY = dragBaseY + (event.rawY - dragStartY).toInt()
-                    applyOverlayGeometry()
+                    val dx = event.rawX - dragStartX
+                    val dy = event.rawY - dragStartY
+                    if (!dragged &&
+                        Math.hypot(dx.toDouble(), dy.toDouble()) > touchSlop
+                    ) {
+                        dragged = true
+                    }
+                    if (dragged) {
+                        overlayOffsetX = dragBaseX + dx.toInt()
+                        overlayOffsetY = dragBaseY + dy.toInt()
+                        applyOverlayGeometry()
+                    }
                     true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    TeleprompterScript.setOffset(this, overlayOffsetX, overlayOffsetY)
+                MotionEvent.ACTION_UP -> {
+                    if (dragged) {
+                        TeleprompterScript.setOffset(this, overlayOffsetX, overlayOffsetY)
+                    } else {
+                        onPreviewTap()
+                    }
+                    dragged = false
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    dragged = false
                     true
                 }
                 else -> false
@@ -522,6 +589,52 @@ class TeleprompterActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * A tap on the picture. With the controls showing it does nothing, so a
+     * stray touch cannot start a clip; with them hidden it starts one, and a
+     * second tap stops it.
+     */
+    internal fun onPreviewTap() {
+        if (!controlsHidden) return
+        when {
+            recording -> stopRecording()
+            counting -> Unit
+            else -> beginCountdown()
+        }
+    }
+
+    internal fun countingNow(): Boolean = counting
+
+    /** Width button: full width, then a column, then narrower. */
+    internal fun cycleWidth() {
+        widthPercent = TeleprompterLayout.nextWidthPercent(widthPercent)
+        TeleprompterScript.setWidthPercent(this, widthPercent)
+        updateWidthLabel()
+        applyOverlayGeometry()
+    }
+
+    /** Left preset: against the left edge, where the lens is in landscape. */
+    internal fun snapToLeft() {
+        overlayOffsetX = 0
+        TeleprompterScript.setOffset(this, overlayOffsetX, overlayOffsetY)
+        applyOverlayGeometry()
+    }
+
+    /** The only chrome left while the controls are hidden: a red dot and
+     *  the seconds left, so a recording in progress is unmistakable. */
+    private fun updateRecBadge(elapsedMs: Long) {
+        if (!::recBadge.isInitialized) return
+        if (controlsHidden && recording) {
+            recBadge.text = "\u25CF ${TeleprompterScript.secondsLeft(elapsedMs)}s"
+            recBadge.visibility = View.VISIBLE
+        } else {
+            recBadge.visibility = View.GONE
+        }
+    }
+
+    private fun updateWidthLabel() {
+        if (::widthBtn.isInitialized) widthBtn.text = "W$widthPercent"
+    }
 
     /** The camera id and size for this phone; front first, back if there is none. */
     private fun openCamera() {
@@ -657,6 +770,7 @@ class TeleprompterActivity : AppCompatActivity() {
         }
         // The clip shows the script, not the editing field.
         setEditing(false)
+        counting = true
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -692,6 +806,7 @@ class TeleprompterActivity : AppCompatActivity() {
         val audioSource = if (withSound) pickAudioSource() else 0
         if (device == null || size == null) {
             statusLine.text = "the camera is not ready yet"
+            counting = false
             restoreControls()
             return
         }
@@ -754,6 +869,7 @@ class TeleprompterActivity : AppCompatActivity() {
                             configured.setRepeatingRequest(request, null, cameraHandler)
                             rec.start()
                             recording = true
+                            counting = false
                             stopping = false
                             startedAt = System.currentTimeMillis()
                             RecordingStore.setActive(this@TeleprompterActivity, file.name)
@@ -880,6 +996,7 @@ class TeleprompterActivity : AppCompatActivity() {
         val elapsed = System.currentTimeMillis() - startedAt
         progress.progress = elapsed.coerceAtMost(TeleprompterScript.CLIP_MS).toInt()
         statusLine.text = "recording - ${TeleprompterScript.secondsLeft(elapsed)}s left"
+        updateRecBadge(elapsed)
         promptScroll.scrollTo(
             0,
             TeleprompterScript.scrollOffsetPx(
@@ -901,6 +1018,7 @@ class TeleprompterActivity : AppCompatActivity() {
         if (!recording || stopping) return
         stopping = true
         recording = false
+        counting = false
         val rec = recorder
         val file = output
         recorder = null
@@ -923,6 +1041,7 @@ class TeleprompterActivity : AppCompatActivity() {
         }
         RecordingStore.clearActive(this)
         progress.progress = 0
+        recBadge.visibility = View.GONE
         if (saved && file != null) {
             DiagLog.log(
                 this, "camera", "saved",
