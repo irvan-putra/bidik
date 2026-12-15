@@ -3,7 +3,9 @@ package com.vanipy.bidik
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.SurfaceTexture
 import android.graphics.drawable.GradientDrawable
@@ -62,6 +64,8 @@ class TeleprompterActivity : AppCompatActivity() {
     private lateinit var statusLine: TextView
     private lateinit var startBtn: Button
     private lateinit var stopBtn: Button
+    private lateinit var soundBtn: Button
+    private lateinit var formatBtn: Button
     private lateinit var progress: ProgressBar
 
     private val main = Handler(Looper.getMainLooper())
@@ -73,26 +77,28 @@ class TeleprompterActivity : AppCompatActivity() {
     private var output: File? = null
     private var chosen: CameraSizes.Size? = null
     private var sensorOrientation = 90
-    private var frontFacing = true
-    private var audioGranted = false
+    private var formatHorizontal = true
+    private var promptHeightPx = 0
     private var recording = false
     private var stopping = false
     private var startedAt = 0L
 
     private val permissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-            audioGranted = result[Manifest.permission.RECORD_AUDIO] == true
             if (result[Manifest.permission.CAMERA] == true) {
                 openCamera()
-            } else {
+            } else if (!cameraGrantedNow()) {
                 statusLine.text = "bidik needs the camera to record this clip"
                 DiagLog.log(this, "camera", "permission_denied")
             }
+            refreshSoundState()
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        formatHorizontal = TeleprompterScript.isHorizontal(this)
         buildScreen()
+        applyFormat(formatHorizontal, save = false)
         TeleprompterScript.get(this).let { saved ->
             scriptField.setText(saved)
             promptText.text = if (saved.isBlank()) EMPTY_SCRIPT else saved
@@ -111,17 +117,108 @@ class TeleprompterActivity : AppCompatActivity() {
                 closeCamera()
             }
         })
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            permissions.launch(
-                arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-            )
-        }
+        ensurePermissions()
+        refreshSoundState()
         DiagLog.log(this, "camera", "open")
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    internal fun cameraGrantedNow(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Read from the system every time, never from a flag captured earlier.
+     * The 0.1.18 bug: the microphone state was only ever learned from the
+     * permission dialog's callback, and that dialog was only opened when
+     * the camera was still missing - so a phone that had already allowed
+     * the camera recorded a clip with no audio track at all.
+     */
+    internal fun micGrantedNow(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    /** Ask for whatever is still missing - camera and microphone both. */
+    private fun ensurePermissions() {
+        val missing = ArrayList<String>(2)
+        if (!cameraGrantedNow()) missing.add(Manifest.permission.CAMERA)
+        if (!micGrantedNow()) missing.add(Manifest.permission.RECORD_AUDIO)
+        if (missing.isNotEmpty()) permissions.launch(missing.toTypedArray())
+    }
+
+    /**
+     * Says whether this clip will have sound, and keeps a way to fix it on
+     * screen: when the microphone is not allowed, the Allow sound button is
+     * shown rather than leaving a silent clip to be discovered afterwards.
+     */
+    internal fun refreshSoundState() {
+        if (!::soundBtn.isInitialized) return
+        val mic = micGrantedNow()
+        soundBtn.visibility = if (mic) View.GONE else View.VISIBLE
+        if (recording) return
+        statusLine.text = if (mic) {
+            "ready - the clip stops itself at ${TeleprompterScript.CLIP_MS / 1000} seconds"
+        } else {
+            "sound is off - tap Allow sound to record the microphone"
+        }
+    }
+
+    /** Horizontal is the default: a clip meant for someone else is wide. */
+    internal fun applyFormat(horizontal: Boolean, save: Boolean) {
+        formatHorizontal = horizontal
+        if (save) TeleprompterScript.setHorizontal(this, horizontal)
+        requestedOrientation = if (horizontal) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        if (::formatBtn.isInitialized) {
+            formatBtn.text = if (horizontal) "Format: horizontal" else "Format: vertical"
+        }
+        applyScreenShape()
+    }
+
+    private fun promptHeight(): Int {
+        val h = resources.displayMetrics.heightPixels
+        return (h * (if (formatHorizontal) 0.46f else 0.42f)).toInt()
+    }
+
+    /** Re-lays the script panel and the preview after a rotation or a
+     *  format change; the screen is short in landscape, so the field is
+     *  smaller there. */
+    private fun applyScreenShape() {
+        if (!::promptScroll.isInitialized) return
+        promptHeightPx = promptHeight()
+        (promptScroll.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.height = promptHeightPx
+            promptScroll.layoutParams = lp
+        }
+        (countdownText.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.topMargin = dp(56) + promptHeightPx + dp(8)
+            countdownText.layoutParams = lp
+        }
+        if (::scriptField.isInitialized) {
+            scriptField.minLines = if (formatHorizontal) 2 else 3
+            scriptField.maxLines = if (formatHorizontal) 3 else 4
+        }
+        chosen?.let { applyPreviewShape(it) }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyScreenShape()
+    }
+
+    private fun displayRotationDegrees(): Int {
+        @Suppress("DEPRECATION")
+        return when (windowManager.defaultDisplay.rotation) {
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        }
+    }
 
     private fun buildScreen() {
         previewView = SurfaceView(this).apply {
@@ -151,7 +248,7 @@ class TeleprompterActivity : AppCompatActivity() {
                 cornerRadius = dp(16).toFloat()
             }
         }
-        val promptHeight = (resources.displayMetrics.heightPixels * 0.42f).toInt()
+        promptHeightPx = promptHeight()
         countdownText = TextView(this).apply {
             textSize = COUNTDOWN_TEXT_SP
             setTextColor(Color.WHITE)
@@ -215,6 +312,21 @@ class TeleprompterActivity : AppCompatActivity() {
             text = "Back"
             setOnClickListener { finish() }
         }
+        soundBtn = Button(this).apply {
+            text = "Allow sound"
+            visibility = View.GONE
+            setOnClickListener {
+                permissions.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+            }
+        }
+        formatBtn = Button(this).apply {
+            setOnClickListener { applyFormat(!formatHorizontal, save = true) }
+        }
+        val optionsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(soundBtn, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(formatBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        }
         val buttonRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(startBtn, LinearLayout.LayoutParams(0, -2, 1f))
@@ -228,13 +340,14 @@ class TeleprompterActivity : AppCompatActivity() {
             addView(statusLine)
             addView(progress)
             addView(scriptField)
+            addView(optionsRow)
             addView(buttonRow)
         }
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(previewView)
             addView(promptScroll, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, promptHeight
+                FrameLayout.LayoutParams.MATCH_PARENT, promptHeightPx
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 topMargin = dp(56)
@@ -249,7 +362,7 @@ class TeleprompterActivity : AppCompatActivity() {
                 FrameLayout.LayoutParams.WRAP_CONTENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                topMargin = dp(56) + promptHeight + dp(8)
+                topMargin = dp(56) + promptHeightPx + dp(8)
             })
             addView(panel, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -283,7 +396,6 @@ class TeleprompterActivity : AppCompatActivity() {
                 statusLine.text = "this phone reports no camera"
                 return
             }
-            frontFacing = id == front
             val characteristics = manager.getCameraCharacteristics(id)
             sensorOrientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
             val sizes = characteristics
@@ -306,11 +418,22 @@ class TeleprompterActivity : AppCompatActivity() {
     /** One stream size for preview and recording: the preview then shows
      *  exactly the frame that is recorded, at the right shape. */
     private fun applyPreviewShape(size: CameraSizes.Size) {
-        val screenWidth = resources.displayMetrics.widthPixels
-        previewView.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            (screenWidth.toLong() * size.long / size.short).toInt()
-        ).apply { gravity = Gravity.CENTER }
+        val dm = resources.displayMetrics
+        val params = if (dm.widthPixels >= dm.heightPixels) {
+            // Landscape: the sensor frame and the screen agree, so the
+            // preview fills the height and keeps the frame's own shape.
+            FrameLayout.LayoutParams(
+                (dm.heightPixels.toLong() * size.long / size.short).toInt(),
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        } else {
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                (dm.widthPixels.toLong() * size.long / size.short).toInt()
+            )
+        }
+        params.gravity = Gravity.CENTER
+        previewView.layoutParams = params
         previewView.holder.setFixedSize(size.width, size.height)
     }
 
@@ -407,6 +530,7 @@ class TeleprompterActivity : AppCompatActivity() {
     private fun startRecording() {
         val device = camera
         val size = chosen
+        val withSound = micGrantedNow()
         if (device == null || size == null) {
             statusLine.text = "the camera is not ready yet"
             restoreControls()
@@ -420,7 +544,7 @@ class TeleprompterActivity : AppCompatActivity() {
             MediaRecorder()
         }
         try {
-            if (audioGranted) rec.setAudioSource(MediaRecorder.AudioSource.MIC)
+            if (withSound) rec.setAudioSource(MediaRecorder.AudioSource.MIC)
             rec.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             rec.setOutputFile(file.absolutePath)
@@ -430,7 +554,7 @@ class TeleprompterActivity : AppCompatActivity() {
             rec.setVideoFrameRate(30)
             rec.setVideoSize(size.width, size.height)
             rec.setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-            if (audioGranted) {
+            if (withSound) {
                 rec.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                 rec.setAudioChannels(1)
                 rec.setAudioSamplingRate(44100)
@@ -475,7 +599,8 @@ class TeleprompterActivity : AppCompatActivity() {
                             startedAt = System.currentTimeMillis()
                             RecordingStore.setActive(this@TeleprompterActivity, file.name)
                             DiagLog.log(
-                                this@TeleprompterActivity, "camera", "start",
+                                this@TeleprompterActivity, "camera",
+                                if (withSound) "start_with_sound" else "start_without_sound",
                                 detail = "size=${size.width}x${size.height} " +
                                     "seconds=${TeleprompterScript.CLIP_MS / 1000}"
                             )
@@ -606,21 +731,10 @@ class TeleprompterActivity : AppCompatActivity() {
      * sensor's own mounting angle is the answer; the display term is kept
      * so a future landscape mode does not silently produce sideways video.
      */
-    private fun orientationHint(): Int {
-        @Suppress("DEPRECATION")
-        val rotation = windowManager.defaultDisplay.rotation
-        val degrees = when (rotation) {
-            Surface.ROTATION_90 -> 90
-            Surface.ROTATION_180 -> 180
-            Surface.ROTATION_270 -> 270
-            else -> 0
-        }
-        return if (frontFacing) {
-            (sensorOrientation + degrees) % 360
-        } else {
-            (sensorOrientation - degrees + 360) % 360
-        }
-    }
+    private fun orientationHint(): Int =
+        TeleprompterScript.orientationHintDegrees(
+            sensorOrientation, displayRotationDegrees()
+        )
 
     private fun closeCamera() {
         try {
@@ -640,6 +754,9 @@ class TeleprompterActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Coming back from the system settings, the microphone may have
+        // just been allowed; read it again rather than trusting a flag.
+        refreshSoundState()
         if (camera == null && previewView.holder.surface?.isValid == true) openCamera()
         startBtn.visibility = if (recording) View.GONE else View.VISIBLE
         stopBtn.visibility = if (recording) View.VISIBLE else View.GONE
