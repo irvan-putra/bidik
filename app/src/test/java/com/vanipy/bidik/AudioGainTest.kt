@@ -72,7 +72,7 @@ class AudioGainTest {
         val pcm = shortArrayOf(30_000, -30_000, 1_000, -1_000)
         val clamped = AudioGain.apply(pcm, pcm.size, 8.0)
         assertEquals(2, clamped)
-        assertEquals(Short.MAX_VALUE, pcm[0].toInt())
+        assertEquals(Short.MAX_VALUE.toInt(), pcm[0].toInt())
         assertEquals(Short.MIN_VALUE.toInt(), pcm[1].toInt())
         assertEquals(8_000, pcm[2].toInt())
     }
