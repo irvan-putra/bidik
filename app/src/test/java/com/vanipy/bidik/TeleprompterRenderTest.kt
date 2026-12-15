@@ -66,6 +66,9 @@ class TeleprompterRenderTest {
         val (root, activity) = render()
         val field = findEditText(root)!!
         field.setText(script)
+        // 0.1.21: the field and the overlay never show together, so the
+        // overlay is what a recording sees. This is the recording mode.
+        (activity as TeleprompterActivity).setEditing(false)
         root.measure(
             View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.EXACTLY)
@@ -106,7 +109,7 @@ class TeleprompterRenderTest {
         )
 
         // The controls a person needs before starting.
-        assertTrue("Start recording button missing", findButton(root, "Start recording") != null)
+        assertTrue("Start recording button missing", findButton(root, "Record") != null)
         assertTrue("Back button missing", findButton(root, "Back") != null)
         assertTrue("Stop must be hidden until recording", findButton(root, "Stop") == null)
         assertTrue("the script field must be editable", field.isEnabled)
@@ -120,8 +123,9 @@ class TeleprompterRenderTest {
         // The same text layer over a flat light background: the panel
         // behind the words is what keeps white text readable over a
         // bright window or a white wall.
-        val (root, _) = render()
+        val (root, activity) = render()
         findEditText(root)!!.setText(script)
+        (activity as TeleprompterActivity).setEditing(false)
         root.measure(
             View.MeasureSpec.makeMeasureSpec(root.width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.EXACTLY)
@@ -169,7 +173,7 @@ class TeleprompterRenderTest {
             View.MeasureSpec.makeMeasureSpec(root.height, View.MeasureSpec.EXACTLY)
         )
         root.layout(0, 0, root.width, root.height)
-        findButton(root, "Start recording")!!.performClick()
+        findButton(root, "Record")!!.performClick()
         shadowOf(android.os.Looper.getMainLooper()).idleFor(
             java.time.Duration.ofMillis(50)
         )

@@ -28,6 +28,9 @@ object TeleprompterScript {
     private const val PREFS = "teleprompter"
     private const val KEY_SCRIPT = "script"
     private const val KEY_HORIZONTAL = "horizontal"
+    private const val KEY_TEXT_SIZE = "text_size"
+    private const val KEY_OFFSET_X = "offset_x"
+    private const val KEY_OFFSET_Y = "offset_y"
 
     /** The stored script, or empty when nothing has been typed yet. */
     fun get(context: Context): String =
@@ -48,6 +51,30 @@ object TeleprompterScript {
     fun setHorizontal(context: Context, horizontal: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_HORIZONTAL, horizontal).apply()
+    }
+
+    /** Text size of the overlay, in sp; the size he last chose. */
+    fun textSize(context: Context): Float =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getFloat(KEY_TEXT_SIZE, 26f)
+
+    fun setTextSize(context: Context, sizeSp: Float) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putFloat(KEY_TEXT_SIZE, sizeSp).apply()
+    }
+
+    /** Where he last dragged the overlay, in pixels from its home corner. */
+    fun offsetX(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_OFFSET_X, 0)
+
+    fun offsetY(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_OFFSET_Y, 0)
+
+    fun setOffset(context: Context, x: Int, y: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_OFFSET_X, x).putInt(KEY_OFFSET_Y, y).apply()
     }
 
     /**

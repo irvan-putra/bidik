@@ -139,3 +139,42 @@ the microphone input was empty.
   `mic_peak` and the file is still silent, the fault is downstream of the
   input and the next step is recording audio through AudioRecord +
   MediaCodec instead of MediaRecorder.
+
+# The screen drew the script twice (0.1.21)
+
+The 0.1.20 device screenshot showed the script twice - a large faded copy
+behind the editable field - with the "microphone: hearing you" status line
+drawn on top of the script.
+
+## What was wrong
+
+The overlay and the field were both live from the moment the screen opened,
+and the overlay's height was a fixed 46% of the screen. In landscape that
+box ran down over the bottom panel, so the big script copy sat behind the
+field and behind the status line.
+
+## What 0.1.21 does
+
+- **One mode at a time.** The field shows while the script is edited and the
+  overlay shows otherwise; starting a clip switches to the overlay. A blank
+  script opens in editing mode.
+- **The overlay is sized from the space that is actually free** above the
+  panel, measured after layout, so it can never reach the controls or the
+  status line.
+- **Drag to move, A- / A+ for size**, both kept for next time, clamped so the
+  script cannot be pushed off the screen or under the controls.
+- **Hide** clears the controls for a clean look at the preview; a tap on the
+  preview brings them back.
+- `TeleprompterLayoutTest` pins the size steps, the height and the drag
+  clamping; `TeleprompterFormatTest` renders the recording-mode landscape
+  screen and asserts the overlay stays clear of the panel and that the field
+  and overlay are never visible together.
+
+## Still not verified here
+
+- How it looks on his phone: the panel height, the drag feel and the text
+  sizes are checked in a rendered layout, not on the device.
+- The preview is still the camera's raw surface with no transform, so what
+  he sees when the controls are hidden is the camera's frame, not
+  necessarily framed the way the saved file is rotated. The saved file's
+  rotation is the part that is pinned by device results.
