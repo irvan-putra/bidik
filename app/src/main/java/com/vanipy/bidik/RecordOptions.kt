@@ -63,6 +63,7 @@ object RecordOptions {
     private const val KEY_MOTION = "motion_log"
     private const val KEY_DOT = "motion_dot"
     private const val KEY_SHAKE = "motion_shake"
+    private const val KEY_DUB_SOUND = "dub_hear_old_sound"
 
     val DELAY_CHOICES = intArrayOf(0, 3, 5, 10)
     const val DEFAULT_DELAY_SEC = 3
@@ -81,6 +82,17 @@ object RecordOptions {
 
     fun autoStopSeconds(context: Context): Int =
         prefs(context).getInt(KEY_AUTOSTOP, DEFAULT_AUTOSTOP_SEC).coerceAtLeast(0)
+
+    /**
+     * Whether the old sound plays while a dub is recorded. Off by default:
+     * the microphone would otherwise record the speaker as well as him.
+     */
+    fun dubSoundAudible(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DUB_SOUND, false)
+
+    fun setDubSoundAudible(context: Context, audible: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DUB_SOUND, audible).apply()
+    }
 
     fun barsHidden(context: Context): Boolean =
         prefs(context).getBoolean(KEY_BARS_HIDDEN, false)

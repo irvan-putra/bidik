@@ -75,3 +75,35 @@ assumed.
 - **Long dubs.** A 10-minute recording means a ~53 MB scratch file and about
   26 M samples through the AAC encoder. Time and memory on the A24 are
   unknown; the screen shows a percentage while it saves.
+
+# The old sound is muted while recording (0.1.26)
+
+His feedback on 0.1.25: "seems like you should disable old sound while
+dubbing."
+
+0.1.25 played the old track through the speaker while recording, so the
+microphone heard it too and the screen could only advise headphones.
+Silencing the player removes the cause: the microphone records him alone.
+
+## What 0.1.26 does
+
+- `DubAudio.playerVolume(recording, hearOldSound)` is the whole rule: silent
+  while a take is recorded, full volume otherwise.
+- The player is muted the moment a take starts and stays muted through pauses,
+  seeks and the save.
+- A "Hear the old sound" checkbox, off by default and remembered, brings the
+  guide track back for a dub done in headphones. The on-screen note says the
+  old sound is muted and when to turn the toggle on.
+- The screen now uses a MediaPlayer on a SurfaceView instead of VideoView,
+  because VideoView offers no way to set the player's volume.
+- Tests: `DubAudioTest` covers the rule itself, the toggle's default, and the
+  screen applying 0 to the player while recording with the toggle off (and 1
+  with it on, and 1 outside a take). `DubRenderTest` asserts the toggle is on
+  screen and unchecked, the note reads "The old sound is muted...", Play is
+  usable once the file is open and the length is shown.
+
+## Still not verified
+
+The mute itself on a phone: the host has no audio output, so what is checked
+is the rule and the volume the screen hands the player, not the sound coming
+out of a speaker on the A24.
