@@ -1,13 +1,9 @@
-# Native build check for the vendored rnnoise library.
-# Runs on pushes to this branch (workflow_dispatch needs the file on the
-# default branch, which is why this one listens to pushes).
+# Native build check for the vendored rnnoise library: builds the app and
+# prints the compiled library's path and size. Manual only; the release
+# workflow builds and signs the same code.
 name: native-check
 on:
-  push:
-    paths:
-      - 'app/src/main/cpp/**'
-      - 'app/build.gradle'
-      - '.github/workflows/native-check.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
