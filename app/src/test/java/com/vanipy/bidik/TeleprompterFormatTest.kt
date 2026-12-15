@@ -157,6 +157,36 @@ class TeleprompterFormatTest {
     }
 
     @Test
+    fun theScriptCanGoLowerOnceTheControlsAreHidden() {
+        val activity = launch()
+        activity.setEditing(false)
+        val root = activity.window.decorView
+        val overlay = findScroll(root)
+        assertNotNull(overlay)
+        dragDown(overlay!!)
+        val shownTop = (overlay.layoutParams as FrameLayout.LayoutParams).topMargin
+        findButton(root, "Hide")!!.performClick()
+        dragDown(overlay)
+        val hiddenTop = (overlay.layoutParams as FrameLayout.LayoutParams).topMargin
+        assertTrue(
+            "the block must reach lower with the controls hidden: shown=$shownTop hidden=$hiddenTop",
+            hiddenTop > shownTop
+        )
+        val height = overlay.layoutParams.height
+        val screenHeight = activity.resources.displayMetrics.heightPixels
+        assertTrue("bottom off screen", hiddenTop + height <= screenHeight)
+    }
+
+    private fun dragDown(overlay: View) {
+        val now = android.os.SystemClock.uptimeMillis()
+        fun touch(action: Int, y: Float) =
+            android.view.MotionEvent.obtain(now, now, action, 100f, y, 0)
+        overlay.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 100f))
+        overlay.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, 4000f))
+        overlay.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, 4000f))
+    }
+
+    @Test
     fun theWidthButtonNarrowsTheScriptAndLeftSnapsItToTheEdge() {
         val activity = launch()
         activity.setEditing(false)

@@ -178,3 +178,29 @@ field and behind the status line.
   he sees when the controls are hidden is the camera's frame, not
   necessarily framed the way the saved file is rotated. The saved file's
   rotation is the part that is pinned by device results.
+
+# The script could not go low enough (0.1.23)
+
+He wanted the script lower, down at the height of the lens on the left edge.
+The block was clamped to the strip above the control panel, so the bottom of
+the screen was out of reach.
+
+## What 0.1.23 does
+
+- With the controls showing, the block still stops just above the panel, so
+  the buttons never cover the words.
+- With the controls hidden it can be dragged over the whole picture, down to
+  a margin from the bottom edge, always fully on screen.
+- Its height does not change when the controls are hidden, so hiding them
+  never resizes the script under his hands.
+- The stored position is the one he dragged to, so hiding the controls again
+  puts the block back where he left it; showing them only pulls it up as far
+  as the panel requires.
+
+## Evidence, and what kind
+
+Rendered layout only: `TeleprompterFormatTest` drags the block down twice,
+once with the controls showing and once with them hidden, and asserts the
+second position is lower and that the block's bottom stays inside the screen.
+There is no device evidence for the drag feel or for where the block sits
+relative to the lens.
