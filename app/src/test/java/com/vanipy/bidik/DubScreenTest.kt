@@ -3,6 +3,8 @@ package com.vanipy.bidik
 import android.Manifest
 import android.app.Application
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
@@ -20,6 +22,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowMediaPlayer
 import java.io.File
+import java.io.FileOutputStream
 
 /**
  * The dub screen's picture and clock, which is what he could not use in
@@ -98,6 +101,36 @@ class DubScreenTest {
         }
     }
 
+    @Test
+    fun theScriptPanelRendersOverThePicture() {
+        val script = "Merry Christmas from Jakarta. I am building small tools on " +
+            "my phone this month, and this clip is the first one recorded with the " +
+            "words right here on the screen, read while the picture plays."
+        val activity = open("bidik-20261215-150300.mp4", script)
+        val root = activity.window.decorView
+        val w = 1080 / 2
+        val h = 2400 / 2
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, w, h)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bmp))
+        val out = File("build/reports/bidik-dub-script.png").apply { parentFile?.mkdirs() }
+        FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("render missing: $out", out.exists() && out.length() > 5_000)
+
+        val panel = findScrollView(root)
+        assertTrue("the script panel must be on screen", panel != null)
+        assertTrue("the script panel must have a size", (panel?.height ?: 0) > 0)
+        assertTrue(
+            "the script text must have laid itself out",
+            (findTextView(root, script)?.height ?: 0) > 0
+        )
+    }
+
     companion object {
         fun findTextureView(v: View): TextureView? {
             if (v is TextureView) return v
@@ -115,6 +148,28 @@ class DubScreenTest {
             if (v is ViewGroup) {
                 for (i in 0 until v.childCount) {
                     val found = findSurfaceView(v.getChildAt(i))
+                    if (found != null) return found
+                }
+            }
+            return null
+        }
+
+        fun findScrollView(v: View): android.widget.ScrollView? {
+            if (v is android.widget.ScrollView) return v
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    val found = findScrollView(v.getChildAt(i))
+                    if (found != null) return found
+                }
+            }
+            return null
+        }
+
+        fun findTextView(v: View, label: String): android.widget.TextView? {
+            if (v is android.widget.TextView && v.text.toString() == label) return v
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    val found = findTextView(v.getChildAt(i), label)
                     if (found != null) return found
                 }
             }
