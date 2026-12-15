@@ -135,7 +135,13 @@ class DubScreenTest {
 
         val panel = findScrollView(root)
         assertTrue("the script panel must be on screen", panel != null)
-        assertTrue("the script panel must have a size", (panel?.height ?: 0) > 0)
+        val box = panel?.parent as? View
+        val expected = TeleprompterLayout.overlayHeight(box?.height ?: 0)
+        assertTrue(
+            "panel=${panel?.height} expected=$expected box=${box?.height} " +
+                "boxW=${box?.width} text=${findTextView(root, script)?.height}",
+            (panel?.height ?: 0) >= expected - 2
+        )
         assertTrue(
             "the script text must have laid itself out",
             (findTextView(root, script)?.height ?: 0) > 0
