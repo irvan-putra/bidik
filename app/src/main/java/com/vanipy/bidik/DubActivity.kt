@@ -58,6 +58,7 @@ class DubActivity : AppCompatActivity() {
     private var saving = false
     private var durationMs = 0L
     private var recorderStarted = false
+    private var prepared = false
 
     private val microphonePermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -147,6 +148,7 @@ class DubActivity : AppCompatActivity() {
         videoView.setOnPreparedListener { player ->
             durationMs = player.duration.toLong()
             player.isLooping = false
+            prepared = true
             refreshTime()
             refreshStatus()
         }
@@ -161,6 +163,7 @@ class DubActivity : AppCompatActivity() {
         // A file the phone's player cannot open must say so instead of
         // leaving a black rectangle with buttons that do nothing.
         videoView.setOnErrorListener { _, _, _ ->
+            prepared = false
             statusText.text = "this recording could not be opened for dubbing"
             playBtn.isEnabled = false
             true
@@ -196,10 +199,14 @@ class DubActivity : AppCompatActivity() {
             playBtn.isEnabled = false
             return
         }
-        playBtn.isEnabled = !saving
+        // Play waits for the player to know the file: starting an
+        // un-prepared player is how a black screen with a dead button
+        // happens.
+        playBtn.isEnabled = !saving && prepared
         saveBtn.isEnabled = !saving && (recorder?.framesWritten ?: 0L) > 0L
         if (saving) return
         statusText.text = when {
+            !prepared -> "opening the recording..."
             playing -> "playing and recording your voice - pause or seek as you like"
             (recorder?.framesWritten ?: 0L) > 0L ->
                 "recorded ${format(spool?.durationMs ?: 0L)} - save it, or play again to redo a part"
