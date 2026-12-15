@@ -13,8 +13,8 @@ class TeleprompterLayoutTest {
 
     @Test
     fun theTextSizeStepsInBothDirections() {
-        assertEquals(30f, TeleprompterLayout.stepTextSize(26f, up = true), 0.001f)
-        assertEquals(22f, TeleprompterLayout.stepTextSize(26f, up = false), 0.001f)
+        assertEquals(28f, TeleprompterLayout.stepTextSize(26f, up = true), 0.001f)
+        assertEquals(24f, TeleprompterLayout.stepTextSize(26f, up = false), 0.001f)
     }
 
     @Test
@@ -29,6 +29,34 @@ class TeleprompterLayoutTest {
             TeleprompterLayout.stepTextSize(TeleprompterLayout.MIN_TEXT_SP, up = false),
             0.001f
         )
+    }
+
+    @Test
+    fun theTextCanGoDownToANarrowColumn() {
+        // He asked for smaller than the old 18sp floor: a left-edge column
+        // needs it.
+        assertTrue(TeleprompterLayout.MIN_TEXT_SP <= 12f)
+        assertEquals(
+            TeleprompterLayout.MIN_TEXT_SP,
+            TeleprompterLayout.stepTextSize(11f, up = false),
+            0.001f
+        )
+    }
+
+    @Test
+    fun theWidthCyclesThroughPresets() {
+        assertEquals(60, TeleprompterLayout.nextWidthPercent(100))
+        assertEquals(40, TeleprompterLayout.nextWidthPercent(60))
+        assertEquals(100, TeleprompterLayout.nextWidthPercent(40))
+        assertEquals(100, TeleprompterLayout.nextWidthPercent(12345))
+    }
+
+    @Test
+    fun aNarrowBlockIsAShareOfTheFreeWidth() {
+        assertEquals(800, TeleprompterLayout.widthPx(800, 100))
+        assertEquals(480, TeleprompterLayout.widthPx(800, 60))
+        assertEquals(320, TeleprompterLayout.widthPx(800, 40))
+        assertTrue(TeleprompterLayout.widthPx(800, 0) >= 1)
     }
 
     @Test

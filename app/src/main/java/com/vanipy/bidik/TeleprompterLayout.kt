@@ -12,15 +12,29 @@ package com.vanipy.bidik
  */
 object TeleprompterLayout {
 
-    const val MIN_TEXT_SP = 18f
+    const val MIN_TEXT_SP = 10f
     const val MAX_TEXT_SP = 44f
-    const val STEP_SP = 4f
+    const val STEP_SP = 2f
 
     /** Text size after one A- or A+ press, kept inside the readable range. */
     fun stepTextSize(current: Float, up: Boolean): Float {
         val next = current + if (up) STEP_SP else -STEP_SP
         return next.coerceIn(MIN_TEXT_SP, MAX_TEXT_SP)
     }
+
+    /** Widths the Width button cycles through, as a share of the free width. */
+    val WIDTH_PERCENTS = intArrayOf(100, 60, 40)
+
+    /** The next width share after [current]. */
+    fun nextWidthPercent(current: Int): Int {
+        val at = WIDTH_PERCENTS.indexOfFirst { it == current }
+        if (at < 0) return WIDTH_PERCENTS[0]
+        return WIDTH_PERCENTS[(at + 1) % WIDTH_PERCENTS.size]
+    }
+
+    /** Pixel width for a width share of [freeWidthPx]. */
+    fun widthPx(freeWidthPx: Int, percent: Int): Int =
+        (freeWidthPx * percent.coerceIn(10, 100) / 100).coerceAtLeast(1)
 
     /** How tall the overlay may be inside [freeHeightPx]. */
     fun overlayHeight(freeHeightPx: Int, fraction: Float = 0.62f): Int =

@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.ActivityInfo
 import android.graphics.Bitmap
+import android.widget.FrameLayout
 import android.view.SurfaceView
 import android.graphics.Canvas
 import android.view.View
@@ -110,11 +111,65 @@ class TeleprompterFormatTest {
             "the panel must go away, found ${panel.javaClass.simpleName}",
             View.GONE, panel.visibility
         )
+        // 0.1.22: a tap on the picture records, a hold brings the controls
+        // back, so that a stray touch cannot start a clip.
         val preview = findSurfaceView(root)
-        assertNotNull("no preview surface to tap", preview)
-        preview!!.performClick()
-        assertFalse("a tap brings the controls back", activity.controlsAreHidden())
+        assertNotNull("no preview surface to hold", preview)
+        preview!!.performLongClick()
+        assertFalse("a hold brings the controls back", activity.controlsAreHidden())
         assertEquals(View.VISIBLE, panel.visibility)
+    }
+
+    @Test
+    fun aTapOnThePictureWithTheControlsShowingDoesNothing() {
+        val activity = launch()
+        val preview = findSurfaceView(activity.window.decorView)
+        assertNotNull(preview)
+        preview!!.performClick()
+        assertFalse("a stray touch must not start a clip", activity.countingNow())
+    }
+
+    @Test
+    fun aTapOnThePictureWhileHiddenStartsAClip() {
+        val activity = launch()
+        val root = activity.window.decorView
+        findButton(root, "Hide")!!.performClick()
+        val preview = findSurfaceView(root)
+        assertNotNull(preview)
+        preview!!.performClick()
+        assertTrue("a tap while hidden must start a clip", activity.countingNow())
+    }
+
+    @Test
+    fun draggingTheScriptDoesNotStartAClip() {
+        val activity = launch()
+        val root = activity.window.decorView
+        findButton(root, "Hide")!!.performClick()
+        val overlay = findScroll(root)
+        assertNotNull(overlay)
+        val now = android.os.SystemClock.uptimeMillis()
+        fun touch(action: Int, x: Float, y: Float) =
+            android.view.MotionEvent.obtain(now, now, action, x, y, 0)
+        overlay!!.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 100f, 100f))
+        overlay.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, 300f, 260f))
+        overlay.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, 300f, 260f))
+        assertFalse("a drag must not start a clip", activity.countingNow())
+    }
+
+    @Test
+    fun theWidthButtonNarrowsTheScriptAndLeftSnapsItToTheEdge() {
+        val activity = launch()
+        activity.setEditing(false)
+        val root = activity.window.decorView
+        val overlay = findScroll(root)
+        assertNotNull(overlay)
+        val full = overlay!!.layoutParams.width
+        activity.cycleWidth()
+        val narrow = overlay.layoutParams.width
+        assertTrue("full=$full narrow=$narrow", narrow < full)
+        activity.snapToLeft()
+        val margin = (overlay.layoutParams as FrameLayout.LayoutParams).leftMargin
+        assertTrue("left margin must be the plain margin, was $margin", margin <= 40)
     }
 
     @Test
