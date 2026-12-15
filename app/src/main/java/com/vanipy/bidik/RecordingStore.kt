@@ -93,6 +93,23 @@ object RecordingStore {
     }
 
     /**
+     * Fresh, non-colliding MP4 for a cleaned copy. The original keeps its
+     * own name and its own bytes.
+     */
+    fun newCleanedFile(context: Context, now: Date = Date()): File {
+        val dir = dir(context)
+        dir.mkdirs()
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(now)
+        var candidate = File(dir, "bidik-$stamp-clean.mp4")
+        var suffix = 1
+        while (candidate.exists()) {
+            candidate = File(dir, "bidik-$stamp-clean-$suffix.mp4")
+            suffix++
+        }
+        return candidate
+    }
+
+    /**
      * Fresh, non-colliding MP4 for a louder copy. The original keeps its
      * own name and its own bytes.
      */

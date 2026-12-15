@@ -62,6 +62,7 @@ object DiagLog {
             Regex("ms=\\d+ frames=\\d+ resync=\\d+"),
             Regex("ms=\\d+ video=\\d+ audio=\\d+"),
             Regex("gain=-?\\d+ before=-?\\d+ after=-?\\d+"),
+            Regex("before=-?\\d+ after=-?\\d+ frames=\\d+ voice=\\d+"),
             Regex("surface=(?:ok|none) video=\\d+x\\d+"),
             Regex("ms=\\d+ frames=\\d+ resync=\\d+ pos=\\d+"),
         )

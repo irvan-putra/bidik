@@ -434,6 +434,10 @@ class MainActivity : AppCompatActivity() {
                         text = "Louder"
                         setOnClickListener { startLouder(file) }
                     })
+                    editRow.addView(Button(this).apply {
+                        text = "Clean up"
+                        setOnClickListener { startCleaning(file) }
+                    })
                     entry.addView(editRow)
                 }
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -653,6 +657,92 @@ class MainActivity : AppCompatActivity() {
                 )
                 launch(Dispatchers.Main) {
                     status.text = "the louder copy could not be saved; the original is untouched"
+                    renderRecordSection()
+                }
+            }
+        }
+    }
+
+    /**
+     * Removes background noise from a recording as a new file, with
+     * rnnoise: the picture is copied unchanged and only the sound is
+     * decoded, cleaned and encoded again. The original stays as it is.
+     */
+    internal fun startCleaning(file: File) {
+        status.text = "measuring the sound of ${file.name}..."
+        scope.launch(Dispatchers.Default) {
+            val plan = try {
+                SoundCleaner.plan(file)
+            } catch (e: Exception) {
+                null
+            }
+            launch(Dispatchers.Main) {
+                when {
+                    plan == null -> status.text = "the sound of that recording could not be read"
+                    !plan.usable -> {
+                        status.text = plan.reason
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("nothing to clean")
+                            .setMessage(plan.reason)
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                    else -> confirmCleaning(file, plan)
+                }
+            }
+        }
+    }
+
+    private fun confirmCleaning(file: File, plan: SoundCleaner.Plan) {
+        val peak = plan.levels.peakDb.toInt()
+        val mean = plan.levels.meanDb.toInt()
+        AlertDialog.Builder(this)
+            .setTitle("remove background noise from ${file.name}?")
+            .setMessage(
+                "this cleans the voice and pushes down the room: hiss, hum and " +
+                    "the air in the room. the sound peaks at $peak dB and averages " +
+                    "$mean dB now.\n\n" +
+                    "it cannot remove other people talking, and it can make a " +
+                    "clip with no speech in it sound odd. the picture is copied " +
+                    "unchanged and a new file is written; the original stays as it is."
+            )
+            .setPositiveButton("Clean it") { _, _ -> runCleaning(file) }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun runCleaning(file: File) {
+        val target = RecordingStore.newCleanedFile(this)
+        status.text = "removing background noise..."
+        scope.launch(Dispatchers.Default) {
+            val started = System.currentTimeMillis()
+            try {
+                val result = SoundCleaner.clean(file, target) { done, total ->
+                    val percent = if (total > 0) (done * 100L / total).toInt() else 0
+                    launch(Dispatchers.Main) {
+                        status.text = "removing background noise... $percent%"
+                    }
+                }
+                DiagLog.log(
+                    this@MainActivity, "noise", "saved",
+                    ms = System.currentTimeMillis() - started,
+                    detail = "before=${result.beforeDb.toInt()} " +
+                        "after=${result.afterDb.toInt()} " +
+                        "frames=${result.framesProcessed} voice=${result.framesWithVoice}"
+                )
+                launch(Dispatchers.Main) {
+                    status.text = "cleaned copy saved: ${target.name} " +
+                        "(peak ${result.beforeDb.toInt()} dB to ${result.afterDb.toInt()} dB)"
+                    renderRecordSection()
+                }
+            } catch (e: Exception) {
+                DiagLog.log(
+                    this@MainActivity, "noise", "failed",
+                    ms = System.currentTimeMillis() - started,
+                    detail = "category=${DiagLog.errorCategory(e)}"
+                )
+                launch(Dispatchers.Main) {
+                    status.text = "the cleaned copy could not be saved; the original is untouched"
                     renderRecordSection()
                 }
             }
