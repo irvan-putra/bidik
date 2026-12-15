@@ -187,6 +187,60 @@ class TeleprompterFormatTest {
     }
 
     @Test
+    fun theCountdownIsOnScreenAndClearOfTheScriptWithTheControlsHidden() {
+        val activity = launch()
+        activity.setEditing(false)
+        val root = activity.window.decorView
+        val overlay = findScroll(root)
+        assertNotNull(overlay)
+        // Put the script at the bottom of the picture first, which is the
+        // position 0.1.23 lost the countdown from.
+        findButton(root, "Hide")!!.performClick()
+        dragDown(overlay!!)
+        val preview = findSurfaceView(root)
+        assertNotNull(preview)
+        preview!!.performClick()
+        assertTrue("the tap must start the countdown", activity.countingNow())
+
+        val width = activity.resources.displayMetrics.widthPixels
+        val height = activity.resources.displayMetrics.heightPixels
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, width, height)
+
+        val numeral = findTextView(root, "3")
+        assertNotNull("the countdown numeral is missing", numeral)
+        assertEquals("the numeral must be visible", View.VISIBLE, numeral!!.visibility)
+        val top = yOnScreen(root, numeral)
+        val bottom = top + numeral.height
+        assertTrue(
+            "the numeral must be fully on screen: top=$top bottom=$bottom screen=$height",
+            top >= 0 && bottom <= height
+        )
+        val blockTop = yOnScreen(root, overlay)
+        val blockBottom = blockTop + overlay.height
+        assertTrue(
+            "the numeral must not sit on the script: numeral=$top..$bottom block=$blockTop..$blockBottom",
+            bottom <= blockTop || top >= blockBottom
+        )
+        // And near the left edge, where he looks at the lens.
+        val left = xOnScreen(root, numeral)
+        assertTrue("the numeral must sit near the left edge, was $left", left < width / 3)
+    }
+
+    private fun xOnScreen(root: View, target: View): Int {
+        var x = 0
+        var current: View? = target
+        while (current != null && current !== root) {
+            x += current.left
+            current = current.parent as? View
+        }
+        return x
+    }
+
+    @Test
     fun theWidthButtonNarrowsTheScriptAndLeftSnapsItToTheEdge() {
         val activity = launch()
         activity.setEditing(false)
