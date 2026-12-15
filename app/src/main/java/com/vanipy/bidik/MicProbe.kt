@@ -46,13 +46,34 @@ object MicProbe {
     /** Whether a measured peak counts as real signal. */
     fun hasSignal(peak: Int): Boolean = peak >= SILENT_PEAK
 
+    /** The plain verdict the microphone test shows. */
+    fun verdictFor(peak: Int): String =
+        if (hasSignal(peak)) "hearing you" else "hearing nothing"
+
+    /** Meter fill 0..100 from a peak, on a decibel scale so a quiet room
+     *  sits low and speech fills the bar. */
+    fun meterPercent(peak: Int): Int {
+        if (peak <= 0) return 0
+        val db = 20.0 * kotlin.math.log10(peak.toDouble() / 32767.0)
+        return (((db + 60.0) / 60.0) * 100.0).toInt().coerceIn(0, 100)
+    }
+
     /**
      * Peak level a source delivers over [millis], or -1 when it cannot be
      * opened at all. Released before returning, so the recorder that
      * follows is not competing for the microphone.
      */
     @Suppress("DEPRECATION")
-    fun measure(source: Int, millis: Int = 200): Int {
+    fun measure(source: Int, millis: Int = 200): Int = stream(source, millis) { }
+
+    /**
+     * Reads [source] for [millis], reporting the peak of every chunk to
+     * [onLevel] as it arrives (the live meter), and returning the overall
+     * peak, or -1 when the source cannot be opened. Nothing is written to
+     * disk and nothing leaves the phone.
+     */
+    @Suppress("DEPRECATION")
+    fun stream(source: Int, millis: Int, onLevel: (Int) -> Unit): Int {
         val minBytes = AudioRecord.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
@@ -77,7 +98,11 @@ object MicProbe {
             val deadline = System.currentTimeMillis() + millis
             while (System.currentTimeMillis() < deadline) {
                 val read = record.read(buffer, 0, buffer.size)
-                if (read > 0) peak = maxOf(peak, peakOf(buffer, read))
+                if (read > 0) {
+                    val chunk = peakOf(buffer, read)
+                    peak = maxOf(peak, chunk)
+                    onLevel(chunk)
+                }
             }
             peak
         } catch (e: Exception) {

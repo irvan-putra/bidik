@@ -66,6 +66,8 @@ class TeleprompterActivity : AppCompatActivity() {
     private lateinit var stopBtn: Button
     private lateinit var soundBtn: Button
     private lateinit var formatBtn: Button
+    private lateinit var micTestBtn: Button
+    private lateinit var micMeter: ProgressBar
     private lateinit var progress: ProgressBar
 
     private val main = Handler(Looper.getMainLooper())
@@ -83,6 +85,7 @@ class TeleprompterActivity : AppCompatActivity() {
     private var recording = false
     private var stopping = false
     private var startedAt = 0L
+    private var micTestThread: Thread? = null
 
     private val permissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
@@ -323,9 +326,21 @@ class TeleprompterActivity : AppCompatActivity() {
         formatBtn = Button(this).apply {
             setOnClickListener { applyFormat(!formatHorizontal, save = true) }
         }
+        micTestBtn = Button(this).apply {
+            text = "Test microphone"
+            setOnClickListener { startMicTest() }
+        }
+        micMeter = ProgressBar(
+            this, null, android.R.attr.progressBarStyleHorizontal
+        ).apply {
+            max = 100
+            progress = 0
+            visibility = View.GONE
+        }
         val optionsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(soundBtn, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(micTestBtn, LinearLayout.LayoutParams(0, -2, 1f))
             addView(formatBtn, LinearLayout.LayoutParams(0, -2, 1f))
         }
         val buttonRow = LinearLayout(this).apply {
@@ -341,6 +356,7 @@ class TeleprompterActivity : AppCompatActivity() {
             addView(statusLine)
             addView(progress)
             addView(scriptField)
+            addView(micMeter)
             addView(optionsRow)
             addView(buttonRow)
         }
@@ -501,6 +517,10 @@ class TeleprompterActivity : AppCompatActivity() {
     /** Three seconds of numbers over the live preview, then the clip starts. */
     private fun beginCountdown() {
         if (recording) return
+        if (micTestThread?.isAlive == true) {
+            statusLine.text = "wait for the microphone test to finish"
+            return
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -649,6 +669,51 @@ class TeleprompterActivity : AppCompatActivity() {
             DiagLog.log(this, "camera", "failed", detail = "category=" + DiagLog.errorCategory(e))
             restoreControls()
         }
+    }
+
+    /**
+     * The microphone test he can run before recording: a few seconds of
+     * listening with a live level meter and a plain verdict, using the same
+     * source the clip will use. Nothing is written to disk, nothing leaves
+     * the phone, and no clip is made.
+     */
+    internal fun startMicTest() {
+        if (recording) return
+        if (micTestThread?.isAlive == true) return
+        if (!micGrantedNow()) {
+            permissions.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
+            return
+        }
+        micTestBtn.isEnabled = false
+        micMeter.progress = 0
+        micMeter.visibility = View.VISIBLE
+        statusLine.text = "listening - say something for three seconds"
+        micTestThread = Thread {
+            val micPeak = MicProbe.stream(MediaRecorder.AudioSource.MIC, 2000) { level ->
+                main.post { micMeter.progress = MicProbe.meterPercent(level) }
+            }
+            var best = micPeak
+            if (!MicProbe.hasSignal(micPeak)) {
+                val camcorder = MicProbe.stream(
+                    MediaRecorder.AudioSource.CAMCORDER, 1000
+                ) { level ->
+                    main.post { micMeter.progress = MicProbe.meterPercent(level) }
+                }
+                if (MicProbe.hasSignal(camcorder)) best = camcorder
+            }
+            DiagLog.log(this, "camera", "mic_test", detail = "mic_peak=$best")
+            val verdict = MicProbe.verdictFor(best)
+            main.post {
+                micMeter.progress = 0
+                micMeter.visibility = View.GONE
+                micTestBtn.isEnabled = true
+                statusLine.text = if (MicProbe.hasSignal(best)) {
+                    "microphone: $verdict"
+                } else {
+                    "microphone: $verdict - check the phone's mic"
+                }
+            }
+        }.also { it.start() }
     }
 
     /**
