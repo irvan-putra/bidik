@@ -2,6 +2,12 @@ plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 
 android {
     testOptions { unitTests { includeAndroidResources = true } }
+    // rnnoise is compiled from the vendored C under src/main/cpp.
+    ndkVersion '27.0.12077973'
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+    defaultConfig {
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=none' } }
+    }
     buildFeatures { buildConfig true }
     namespace 'com.vanipy.bidik' // application namespace
     compileSdk 34
