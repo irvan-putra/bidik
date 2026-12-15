@@ -129,16 +129,14 @@ internal class DubSpool(
     }
 
     companion object {
-        /** A fresh scratch file for one dub, in the app's cache. */
+        /**
+         * A fresh scratch file for one dub, in the app's cache. Created by
+         * the platform so two dubs started in the same millisecond cannot
+         * end up sharing one file.
+         */
         fun newFile(dir: File): File {
             dir.mkdirs()
-            var candidate = File(dir, "dub-${System.currentTimeMillis()}.pcm")
-            var suffix = 1
-            while (candidate.exists()) {
-                candidate = File(dir, "dub-${System.currentTimeMillis()}-$suffix.pcm")
-                suffix++
-            }
-            return candidate
+            return File.createTempFile("dub-", ".pcm", dir)
         }
     }
 }

@@ -119,7 +119,6 @@ object DubMuxer {
             val pcm = ShortArray(CHUNK_FRAMES * spool.channels)
             var offsetBytes = 0L
             var framesDone = 0L
-            var eos = false
 
             fun drain(expectEos: Boolean): Boolean {
                 val deadline = System.nanoTime() + DRAIN_TIMEOUT_NS
