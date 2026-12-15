@@ -259,6 +259,13 @@ class TeleprompterActivity : AppCompatActivity() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setShadowLayer(12f, 0f, 4f, Color.BLACK)
             gravity = Gravity.CENTER
+            // A dark pill behind the numeral: white on a bright ceiling was
+            // one of the ways the countdown got missed.
+            setPadding(dp(24), dp(4), dp(24), dp(4))
+            background = GradientDrawable().apply {
+                setColor(0xCC000000.toInt())
+                cornerRadius = dp(24).toFloat()
+            }
             visibility = View.GONE
         }
         statusLine = TextView(this).apply {
@@ -539,12 +546,11 @@ class TeleprompterActivity : AppCompatActivity() {
             leftMargin = margin + x
             topMargin = margin + y
         }
-        val numeralHeight =
-            (COUNTDOWN_TEXT_SP * resources.displayMetrics.scaledDensity * 1.3f).toInt()
+        val numeralHeight = TeleprompterLayout.countdownHeightPx(dm.heightPixels)
         (countdownText.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             lp.topMargin = TeleprompterLayout.countdownTop(
-                blockTop = margin + y,
-                blockBottom = margin + y + height,
+                freeTop = margin,
+                freeBottom = bottom,
                 numeralHeight = numeralHeight,
                 screenHeight = dm.heightPixels,
                 margin = margin
@@ -647,6 +653,14 @@ class TeleprompterActivity : AppCompatActivity() {
         } else {
             recBadge.visibility = View.GONE
         }
+    }
+
+    /** The numeral at 96sp, but never taller than a fifth of the screen. */
+    private fun countdownTextSp(): Float {
+        val dm = resources.displayMetrics
+        val maxPx = TeleprompterLayout.countdownHeightPx(dm.heightPixels)
+        val wanted = COUNTDOWN_TEXT_SP * dm.scaledDensity
+        return if (wanted <= maxPx) COUNTDOWN_TEXT_SP else (maxPx / dm.scaledDensity)
     }
 
     private fun updateWidthLabel() {
@@ -808,7 +822,15 @@ class TeleprompterActivity : AppCompatActivity() {
                 return
             }
             countdownText.text = label
-            countdownText.textSize = COUNTDOWN_TEXT_SP
+            countdownText.textSize = countdownTextSp()
+            // Where the numeral actually went, so a countdown he cannot see
+            // says where it was instead of needing another guess.
+            DiagLog.log(
+                this, "camera", "countdown",
+                detail = "top=" +
+                    ((countdownText.layoutParams as? FrameLayout.LayoutParams)?.topMargin ?: -1) +
+                    " screen=" + resources.displayMetrics.heightPixels
+            )
             countdownText.visibility = View.VISIBLE
             statusLine.text = "starting in ${TeleprompterScript.COUNTDOWN_SECONDS - step + 1}s"
             main.postDelayed({ tick() }, 1000L)
