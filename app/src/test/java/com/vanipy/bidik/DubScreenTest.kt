@@ -110,12 +110,14 @@ class DubScreenTest {
         val root = activity.window.decorView
         val w = 1080 / 2
         val h = 2400 / 2
+        // Lay out at phone width before any pending main-thread work runs:
+        // a later layout pass would put the window back to the host's
+        // 320dp default and the render would show that instead.
         root.measure(
             View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)
         )
         root.layout(0, 0, w, h)
-        shadowOf(android.os.Looper.getMainLooper()).idle()
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bmp))
         val out = File("build/reports/bidik-dub-script.png").apply { parentFile?.mkdirs() }
