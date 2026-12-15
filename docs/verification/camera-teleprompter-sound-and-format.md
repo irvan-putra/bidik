@@ -57,3 +57,85 @@ still only proven on a machine without a camera.
 - Whether the microphone reaches the file as audible sound. The test proves
   the encoder is configured with an audio source; it cannot prove the
   phone's microphone actually captured speech.
+
+# The wide clip played upside down (0.1.20)
+
+The 0.1.19 device clip had sound and was wide, but every frame was upside
+down - 180 degrees off.
+
+## What was wrong
+
+0.1.19 used one rotation rule for both cameras: the sensor angle minus the
+device angle. That is right for the back camera. The front camera adds
+instead of subtracting, which is the documented MediaRecorder orientation
+for a mirrored camera. Two device results, same phone, pin it:
+
+- 0.1.18 recorded upright in portrait with the front camera. Portrait means
+  device angle 0, so the working hint was the sensor angle alone.
+- 0.1.19 subtracted in landscape as well, and the clip came out exactly
+  180 degrees off.
+
+Adding for the front camera satisfies both; subtracting satisfies only the
+first. `TeleprompterOrientationTest` now covers the front camera in
+portrait, both landscape directions and upside down, plus the back camera,
+and the front landscape cases fail against 0.1.19's arithmetic.
+
+## Diagnostics
+
+Each clip now logs a `geometry` event with the camera's own numbers -
+`sensor`, `rotation`, `front` - so a clip that still plays the wrong way up
+says exactly which input was wrong instead of needing another guess.
+
+## Still not verified here
+
+- That the wide clip is upright on the phone. Only the phone can show that;
+  the arithmetic is pinned by the two device results above and the tests,
+  not by a recording on this machine.
+- **The preview's own orientation.** The preview is the camera's raw
+  surface with no transform applied, so it is not necessarily drawn the
+  same way as the file. If the saved clip is upright while the preview
+  looks wrong (or the other way round), that is a preview transform issue,
+  separate from the saved file, and it needs a device to judge.
+
+## Why the screen's rotation value, not a second sensor read
+
+He asked for the accelerometer. The value already used,
+`Display.getRotation()`, is the system's own answer computed from the motion
+sensors, and this screen sets itself to `SCREEN_ORIENTATION_SENSOR_LANDSCAPE`,
+which follows the sensor in both landscape directions and ignores a user
+auto-rotate lock. It is read at the instant recording starts, not when the
+screen opened, so turning the phone just before tapping Start is picked up.
+
+0.1.19's 180-degree error came from the front camera's sign, not from where
+the device angle came from. Adding a second sensor path would duplicate the
+system's own filtering and bring its own sign convention, which can only be
+settled on a phone - the next clip would be a coin flip instead of a fix.
+The clip's own log now carries `sensor`, `rotation` and `front`, so if a
+clip still plays the wrong way up, the next report is decisive.
+
+# The track existed but was digital silence (0.1.20)
+
+The 0.1.19 clip had a real AAC track - 44.1 kHz mono, full length - with a
+mean level of -71 dB and a peak of -53 dB: digital silence plus noise floor,
+not speech. So the permission, the encoder and the muxer were all fine and
+the microphone input was empty.
+
+## What 0.1.20 does about it
+
+- Before each clip the level each candidate source actually delivers is
+  measured for 200 ms (`MicProbe.measure`): MIC first, and CAMCORDER when
+  MIC measures nothing. The source that has a signal is the one recorded.
+- The measurements are logged (`mic_probe` with `mic_peak`, `camcorder_peak`)
+  so the next clip's log says whether the phone fed the microphone at all.
+- When neither source delivers a signal, the screen says the microphone is
+  delivering silence instead of saving another silent clip unexplained.
+- `MicProbeTest` pins the measurement, the silence threshold and the source
+  choice, including 0.1.19's -53 dB peak as silent.
+
+## Still not verified here
+
+- That the phone now records audible sound. The probe proves whether the
+  microphone delivers a signal at record time; if the log shows a healthy
+  `mic_peak` and the file is still silent, the fault is downstream of the
+  input and the next step is recording audio through AudioRecord +
+  MediaCodec instead of MediaRecorder.

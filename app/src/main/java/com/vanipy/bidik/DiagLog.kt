@@ -53,6 +53,8 @@ object DiagLog {
             Regex("span=\\d+"),
             Regex("size=\\d+x\\d+ seconds=\\d+"),
             Regex("seconds=\\d+ bytes=\\d+"),
+            Regex("sensor=\\d+ rotation=\\d+ front=(?:true|false)"),
+            Regex("(?:mic|camcorder)_peak=-?\\d+"),
             Regex("path=(?:sequential|seek) sampled=\\d+ of \\d+ candidates=\\d+"),
             Regex("store=(?:empty|[A-Za-z0-9.\\-]+:\\d+(?: [A-Za-z0-9.\\-]+:\\d+)*)"),
         )

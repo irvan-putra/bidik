@@ -77,6 +77,7 @@ class TeleprompterActivity : AppCompatActivity() {
     private var output: File? = null
     private var chosen: CameraSizes.Size? = null
     private var sensorOrientation = 90
+    private var frontFacing = true
     private var formatHorizontal = true
     private var promptHeightPx = 0
     private var recording = false
@@ -388,6 +389,7 @@ class TeleprompterActivity : AppCompatActivity() {
                 manager.getCameraCharacteristics(it)
                     .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
             }
+            frontFacing = front != null
             val id = front ?: ids.firstOrNull {
                 manager.getCameraCharacteristics(it)
                     .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
@@ -531,6 +533,7 @@ class TeleprompterActivity : AppCompatActivity() {
         val device = camera
         val size = chosen
         val withSound = micGrantedNow()
+        val audioSource = if (withSound) pickAudioSource() else 0
         if (device == null || size == null) {
             statusLine.text = "the camera is not ready yet"
             restoreControls()
@@ -544,7 +547,7 @@ class TeleprompterActivity : AppCompatActivity() {
             MediaRecorder()
         }
         try {
-            if (withSound) rec.setAudioSource(MediaRecorder.AudioSource.MIC)
+            if (withSound) rec.setAudioSource(audioSource)
             rec.setVideoSource(MediaRecorder.VideoSource.SURFACE)
             rec.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             rec.setOutputFile(file.absolutePath)
@@ -604,6 +607,14 @@ class TeleprompterActivity : AppCompatActivity() {
                                 detail = "size=${size.width}x${size.height} " +
                                     "seconds=${TeleprompterScript.CLIP_MS / 1000}"
                             )
+                            // The camera's own numbers, so a clip that still
+                            // plays the wrong way up says exactly why.
+                            DiagLog.log(
+                                this@TeleprompterActivity, "camera", "geometry",
+                                detail = "sensor=$sensorOrientation " +
+                                    "rotation=${displayRotationDegrees()} " +
+                                    "front=$frontFacing"
+                            )
                             main.post {
                                 // Recording for real now: the disabled Start
                                 // button gives way to Stop, so the clip can be
@@ -638,6 +649,28 @@ class TeleprompterActivity : AppCompatActivity() {
             DiagLog.log(this, "camera", "failed", detail = "category=" + DiagLog.errorCategory(e))
             restoreControls()
         }
+    }
+
+    /**
+     * Which microphone source to record with: MIC first, CAMCORDER when MIC
+     * measures silence. 0.1.19 wrote an AAC track of digital silence, so the
+     * level each source delivers is measured and logged before the clip
+     * starts; when neither has a signal the screen says so instead of
+     * leaving another silent clip to be discovered afterwards.
+     */
+    private fun pickAudioSource(): Int {
+        statusLine.text = "checking the microphone"
+        val mic = MicProbe.measure(MediaRecorder.AudioSource.MIC)
+        DiagLog.log(this, "camera", "mic_probe", detail = "mic_peak=$mic")
+        if (MicProbe.hasSignal(mic)) return MediaRecorder.AudioSource.MIC
+        val camcorder = MicProbe.measure(MediaRecorder.AudioSource.CAMCORDER)
+        DiagLog.log(this, "camera", "mic_probe", detail = "camcorder_peak=$camcorder")
+        if (!MicProbe.hasSignal(camcorder)) {
+            statusLine.text =
+                "the microphone is delivering silence - check the phone's mic"
+            DiagLog.log(this, "camera", "mic_silent")
+        }
+        return MicProbe.chooseSource(mic, camcorder)
     }
 
     /** Moves the tape and counts the clip down; stops it at 20 seconds. */
@@ -733,7 +766,7 @@ class TeleprompterActivity : AppCompatActivity() {
      */
     private fun orientationHint(): Int =
         TeleprompterScript.orientationHintDegrees(
-            sensorOrientation, displayRotationDegrees()
+            sensorOrientation, displayRotationDegrees(), frontFacing
         )
 
     private fun closeCamera() {
