@@ -48,7 +48,7 @@ object DubMuxer {
      * @param onProgress called with (doneMs, totalMs) while the audio is
      *   encoded, so the screen can say how far along it is.
      */
-    fun dub(
+    internal fun dub(
         source: File,
         spool: DubSpool,
         target: File,
