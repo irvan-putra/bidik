@@ -61,6 +61,31 @@ class MicProbeTest {
     }
 
     @Test
+    fun theVerdictIsPlain() {
+        assertEquals("hearing you", MicProbe.verdictFor(9000))
+        assertEquals("hearing nothing", MicProbe.verdictFor(0))
+        assertEquals("hearing nothing", MicProbe.verdictFor(199))
+        assertEquals("hearing you", MicProbe.verdictFor(200))
+    }
+
+    @Test
+    fun theMeterStaysInsideItsBar() {
+        assertEquals(0, MicProbe.meterPercent(0))
+        assertEquals(100, MicProbe.meterPercent(32767))
+        for (peak in listOf(1, 90, 500, 3000, 20000)) {
+            val percent = MicProbe.meterPercent(peak)
+            assertTrue("peak=$peak gave $percent", percent in 0..100)
+        }
+    }
+
+    @Test
+    fun aLouderSignalFillsMoreOfTheMeter() {
+        val quiet = MicProbe.meterPercent(300)
+        val speech = MicProbe.meterPercent(6000)
+        assertTrue("quiet=$quiet speech=$speech", speech > quiet)
+    }
+
+    @Test
     fun aPhoneThatFeedsNeitherStillRecordsWithTheUsualSource() {
         assertEquals(
             MediaRecorder.AudioSource.MIC,
