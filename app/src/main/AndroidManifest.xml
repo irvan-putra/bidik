@@ -28,6 +28,13 @@
             android:name=".TeleprompterActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" />
+        <!-- Dubbing: plays a saved recording while recording a new voice
+             over it. Rotation must not restart it mid-take (the recorded
+             audio would be lost), so it handles the changes itself. -->
+        <activity
+            android:name=".DubActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
         <service
             android:name=".ScreenRecordService"
             android:exported="false"

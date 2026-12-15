@@ -58,6 +58,9 @@ object DiagLog {
             Regex("top=-?\\d+ screen=\\d+"),
             Regex("path=(?:sequential|seek) sampled=\\d+ of \\d+ candidates=\\d+"),
             Regex("store=(?:empty|[A-Za-z0-9.\\-]+:\\d+(?: [A-Za-z0-9.\\-]+:\\d+)*)"),
+            Regex("ms=\\d+"),
+            Regex("ms=\\d+ frames=\\d+ resync=\\d+"),
+            Regex("ms=\\d+ video=\\d+ audio=\\d+"),
         )
         return if (allowed.any { it.matches(detail) } || detail == "already in progress") {
             detail
