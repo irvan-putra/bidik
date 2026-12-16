@@ -132,6 +132,30 @@ class HomeScreenTest {
         mp4.delete()
     }
 
+    /**
+     * A status line that says what a measurement is doing must not outlive
+     * the flow. His 0.1.35 report: he tapped Louder, cancelled the
+     * confirmation, and "measuring the sound of ..." stayed on screen with no
+     * way back to a clean state.
+     */
+    @Test
+    fun cancellingTheLouderConfirmationLeavesNoStatusBehind() {
+        val activity = home()
+        val plan = AudioLoudness.Plan(
+            AudioLoudness.Levels(peakDb = -20.0, meanDb = -30.0, hasAudio = true, durationMs = 4_000),
+            gain = AudioGain.gainFor(0.1)
+        )
+        activity.status.text = "measuring the sound of something.mp4..."
+        activity.confirmLouderForTest(java.io.File("something.mp4"), plan)
+
+        val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        assertNotNull("the confirmation must appear", dialog)
+        assertEquals("the measuring line must not survive the dialog", "", activity.status.text.toString())
+
+        dialog!!.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).performClick()
+        assertEquals("cancel must leave a clean status line", "", activity.status.text.toString())
+    }
+
     private fun findButton(v: View, label: String): Button? {
         if (v is Button && v.text.toString() == label) return v
         if (v is ViewGroup) {

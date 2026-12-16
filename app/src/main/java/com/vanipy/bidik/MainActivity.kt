@@ -326,11 +326,21 @@ class MainActivity : AppCompatActivity() {
                             .setPositiveButton("OK", null)
                             .show()
                     }
-                    else -> confirmLouder(file, plan)
+                    else -> {
+                        // The measurement is done: the status line belongs to
+                        // it, so it goes before the dialog. Leaving it there
+                        // stranded the message when he cancelled.
+                        status.text = ""
+                        confirmLouder(file, plan)
+                    }
                 }
             }
         }
     }
+
+    /** The confirmation, reachable from a test so the cancel path is checked. */
+    internal fun confirmLouderForTest(file: File, plan: AudioLoudness.Plan) =
+        confirmLouder(file, plan)
 
     private fun confirmLouder(file: File, plan: AudioLoudness.Plan) {
         val peak = plan.levels.peakDb.toInt()
@@ -347,7 +357,8 @@ class MainActivity : AppCompatActivity() {
                     "stays as it is."
             )
             .setPositiveButton("Make it louder") { _, _ -> runLouder(file, plan) }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ -> status.text = "" }
+            .setOnCancelListener { status.text = "" }
             .show()
     }
 
@@ -412,7 +423,10 @@ class MainActivity : AppCompatActivity() {
                             .setPositiveButton("OK", null)
                             .show()
                     }
-                    else -> confirmCleaning(file, plan)
+                    else -> {
+                        status.text = ""
+                        confirmCleaning(file, plan)
+                    }
                 }
             }
         }
@@ -432,7 +446,8 @@ class MainActivity : AppCompatActivity() {
                     "unchanged and a new file is written; the original stays as it is."
             )
             .setPositiveButton("Clean it") { _, _ -> runCleaning(file) }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ -> status.text = "" }
+            .setOnCancelListener { status.text = "" }
             .show()
     }
 
