@@ -1119,7 +1119,7 @@ class MainActivity : AppCompatActivity() {
     }
 
 
-    private fun showDiagnostics() {
+    internal fun showDiagnostics() {
         val view = ScrollView(this).apply {
             addView(TextView(this@MainActivity).apply {
                 text = DiagLog.header(this@MainActivity) + "\n\n" +

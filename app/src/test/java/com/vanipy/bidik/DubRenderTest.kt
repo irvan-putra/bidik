@@ -81,7 +81,7 @@ class DubRenderTest {
 
         // A GIF has no picture track to dub over: the row must not offer it.
         mp4.delete()
-        activity.renderRecordSection()
+        activity.renderClips()
         assertFalse("a GIF must not offer Dub", findButton(activity.window.decorView, "Dub"))
         assertFalse(
             "a GIF has no sound track to raise",

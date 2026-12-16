@@ -51,7 +51,7 @@ class SoundCleanTest {
             findButton(activity.window.decorView, "Clean up")
         )
         mp4.delete()
-        activity.renderRecordSection()
+        activity.renderClips()
         assertFalse(
             "a GIF has no sound track to clean",
             findButton(activity.window.decorView, "Clean up")
