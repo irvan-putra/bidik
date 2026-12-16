@@ -81,6 +81,8 @@ class TeleprompterActivity : AppCompatActivity() {
     private var overlayOffsetX = 0
     private var overlayOffsetY = 0
     private var textSizeSp = 26f
+    private var clipMs = TeleprompterScript.CLIP_MS
+    private lateinit var clipBtn: Button
     private var widthPercent = 100
     private var counting = false
     private var dragged = false
@@ -122,6 +124,8 @@ class TeleprompterActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         formatHorizontal = TeleprompterScript.isHorizontal(this)
         buildScreen()
+        clipMs = TeleprompterScript.clipMs(this)
+        progress.max = clipMs.toInt()
         applyFormat(formatHorizontal, save = false)
         TeleprompterScript.get(this).let { saved ->
             scriptField.setText(saved)
@@ -182,7 +186,7 @@ class TeleprompterActivity : AppCompatActivity() {
         soundBtn.visibility = if (mic) View.GONE else View.VISIBLE
         if (recording) return
         statusLine.text = if (mic) {
-            "ready - the clip stops itself at ${TeleprompterScript.CLIP_MS / 1000} seconds"
+            "ready - the clip stops itself at ${clipMs / 1000} seconds"
         } else {
             "sound is off - tap Allow sound to record the microphone"
         }
@@ -271,10 +275,10 @@ class TeleprompterActivity : AppCompatActivity() {
         statusLine = TextView(this).apply {
             textSize = 14f
             setTextColor(Color.WHITE)
-            text = "ready - the clip stops itself at ${TeleprompterScript.CLIP_MS / 1000} seconds"
+            text = "ready - the clip stops itself at ${clipMs / 1000} seconds"
         }
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = TeleprompterScript.CLIP_MS.toInt()
+            max = clipMs.toInt()
             progress = 0
         }
         scriptField = EditText(this).apply {
@@ -378,11 +382,16 @@ class TeleprompterActivity : AppCompatActivity() {
             addView(leftBtn, cell())
             addView(formatBtn, cell())
         }
+        clipBtn = Button(this).apply {
+            text = "Clip " + TeleprompterScript.clipLabel(clipMs)
+            setOnClickListener { cycleClipLength() }
+        }
         val buttonRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(startBtn, cell())
             addView(stopBtn, cell())
             addView(backBtn, cell())
+            addView(clipBtn, cell())
             addView(hideBtn, cell())
         }
         panel = LinearLayout(this).apply {
@@ -636,6 +645,21 @@ class TeleprompterActivity : AppCompatActivity() {
         applyOverlayGeometry()
     }
 
+    /**
+     * Steps the clip length on: 5, 10, 15, 20, 30, 45, 60 seconds and round
+     * again. 20 s is where a fresh install starts, so nothing changes for
+     * him unless he presses it.
+     */
+    internal fun cycleClipLength() {
+        if (recording) return
+        clipMs = TeleprompterScript.nextClipMs(clipMs)
+        TeleprompterScript.setClipMs(this, clipMs)
+        if (::clipBtn.isInitialized) clipBtn.text = "Clip " + TeleprompterScript.clipLabel(clipMs)
+        progress.max = clipMs.toInt()
+        refreshSoundState()
+        DiagLog.log(this, "camera", "clip-length", detail = "seconds=${clipMs / 1000}")
+    }
+
     /** Left preset: against the left edge, where the lens is in landscape. */
     internal fun snapToLeft() {
         overlayOffsetX = 0
@@ -648,7 +672,7 @@ class TeleprompterActivity : AppCompatActivity() {
     private fun updateRecBadge(elapsedMs: Long) {
         if (!::recBadge.isInitialized) return
         if (controlsHidden && recording) {
-            recBadge.text = "\u25CF ${TeleprompterScript.secondsLeft(elapsedMs)}s"
+            recBadge.text = "\u25CF ${TeleprompterScript.secondsLeft(elapsedMs, clipMs)}s"
             recBadge.visibility = View.VISIBLE
         } else {
             recBadge.visibility = View.GONE
@@ -1033,16 +1057,16 @@ class TeleprompterActivity : AppCompatActivity() {
     private fun tickTape() {
         if (!recording) return
         val elapsed = System.currentTimeMillis() - startedAt
-        progress.progress = elapsed.coerceAtMost(TeleprompterScript.CLIP_MS).toInt()
-        statusLine.text = "recording - ${TeleprompterScript.secondsLeft(elapsed)}s left"
+        progress.progress = elapsed.coerceAtMost(clipMs).toInt()
+        statusLine.text = "recording - ${TeleprompterScript.secondsLeft(elapsed, clipMs)}s left"
         updateRecBadge(elapsed)
         promptScroll.scrollTo(
             0,
-            TeleprompterScript.scrollOffsetPx(
-                promptText.height, promptScroll.height, elapsed
+            TeleprompterScript.scrollOffsetPxFor(
+                promptText.height, promptScroll.height, elapsed, clipMs
             )
         )
-        if (elapsed >= TeleprompterScript.CLIP_MS) {
+        if (elapsed >= clipMs) {
             stopRecording()
             return
         }

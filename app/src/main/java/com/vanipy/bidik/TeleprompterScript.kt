@@ -13,8 +13,22 @@ import android.content.Context
  * machine with no camera attached.
  */
 object TeleprompterScript {
-    /** One clip is 20 seconds; the recorder stops itself there. */
+    /**
+     * How long a camera clip runs unless it has been changed: the recorder
+     * stops itself at this point.
+     */
     const val CLIP_MS = 20_000L
+
+    /**
+     * The lengths the Clip button offers, in milliseconds. Five seconds is
+     * short enough to rehearse a line; a minute is long enough for a
+     * paragraph; 20 s stays the default so a fresh install behaves as it
+     * always has.
+     */
+    val CLIP_CHOICES_MS = longArrayOf(5_000L, 10_000L, 15_000L, 20_000L, 30_000L, 45_000L, 60_000L)
+
+    const val MIN_CLIP_MS = 5_000L
+    const val MAX_CLIP_MS = 60_000L
 
     /** The countdown before recording starts, in seconds. */
     const val COUNTDOWN_SECONDS = 3
@@ -32,6 +46,28 @@ object TeleprompterScript {
     private const val KEY_OFFSET_X = "offset_x"
     private const val KEY_OFFSET_Y = "offset_y"
     private const val KEY_WIDTH_PERCENT = "width_percent"
+    private const val KEY_CLIP_MS = "clip_ms"
+
+    /** How long a clip runs; [CLIP_MS] until he changes it. */
+    fun clipMs(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(KEY_CLIP_MS, CLIP_MS)
+            .coerceIn(MIN_CLIP_MS, MAX_CLIP_MS)
+
+    fun setClipMs(context: Context, ms: Long) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putLong(KEY_CLIP_MS, ms.coerceIn(MIN_CLIP_MS, MAX_CLIP_MS)).apply()
+    }
+
+    /** The next length in the button's cycle, wrapping back to the shortest. */
+    fun nextClipMs(current: Long): Long {
+        val at = CLIP_CHOICES_MS.indexOfFirst { it == current }
+        if (at < 0) return CLIP_MS
+        return CLIP_CHOICES_MS[(at + 1) % CLIP_CHOICES_MS.size]
+    }
+
+    /** The length in whole seconds, for a button or a status line. */
+    fun clipLabel(ms: Long): String = "${ms / 1000}s"
 
     /** The stored script, or empty when nothing has been typed yet. */
     fun get(context: Context): String =
@@ -151,8 +187,8 @@ object TeleprompterScript {
     }
 
     /** Seconds left in the clip, rounded up, never below zero. */
-    fun secondsLeft(elapsedMs: Long): Int {
-        val left = CLIP_MS - elapsedMs
+    fun secondsLeft(elapsedMs: Long, clipMs: Long = CLIP_MS): Int {
+        val left = clipMs - elapsedMs
         if (left <= 0L) return 0
         return ((left + 999L) / 1000L).toInt()
     }
