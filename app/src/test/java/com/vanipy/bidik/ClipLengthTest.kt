@@ -15,11 +15,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
 /**
- * The camera clip length is his to set now, instead of a fixed 20 seconds.
+ * The camera clip length is his to type now, not only to pick from a list.
  *
- * What is checked: a fresh install still records 20 s, the button steps
- * through the offered lengths, the choice is remembered, and the countdown
- * and the script pacing follow it.
+ * What is checked: a fresh install still records 20 s, a typed number is
+ * taken as typed and held inside the range, the quick lengths still work,
+ * the choice is remembered, and the countdown and the script pacing follow
+ * it.
  */
 @RunWith(RobolectricTestRunner::class)
 class ClipLengthTest {
@@ -33,18 +34,14 @@ class ClipLengthTest {
     }
 
     @Test
-    fun theLengthCyclesThroughTheOfferedChoices() {
-        assertEquals(15_000L, TeleprompterScript.nextClipMs(10_000L))
-        assertEquals(20_000L, TeleprompterScript.nextClipMs(15_000L))
-        assertEquals(30_000L, TeleprompterScript.nextClipMs(20_000L))
-        assertEquals(45_000L, TeleprompterScript.nextClipMs(30_000L))
-        assertEquals(60_000L, TeleprompterScript.nextClipMs(45_000L))
-        assertEquals("wraps back to the shortest", 5_000L, TeleprompterScript.nextClipMs(60_000L))
-        assertEquals(
-            "an unknown length falls back to the default",
-            20_000L,
-            TeleprompterScript.nextClipMs(7_000L)
-        )
+    fun aTypedNumberIsTakenAsTyped() {
+        assertEquals(7, TeleprompterScript.parseClipSeconds("7"))
+        assertEquals(90, TeleprompterScript.parseClipSeconds(" 90 "))
+        assertEquals(45, TeleprompterScript.parseClipSeconds("45"))
+        assertEquals("anything below the floor is held at the floor", 2, TeleprompterScript.parseClipSeconds("1"))
+        assertEquals("anything above the ceiling is held at the ceiling", 300, TeleprompterScript.parseClipSeconds("9999"))
+        assertEquals("an empty field is not a number", null, TeleprompterScript.parseClipSeconds(""))
+        assertEquals("letters are not a number", null, TeleprompterScript.parseClipSeconds("12s"))
     }
 
     @Test
@@ -52,7 +49,9 @@ class ClipLengthTest {
         TeleprompterScript.setClipMs(app(), 45_000L)
         assertEquals(45_000L, TeleprompterScript.clipMs(app()))
         TeleprompterScript.setClipMs(app(), 1_000L)
-        assertEquals("too short is clamped, not stored", 5_000L, TeleprompterScript.clipMs(app()))
+        assertEquals("too short is clamped, not stored", 2_000L, TeleprompterScript.clipMs(app()))
+        TeleprompterScript.setClipMs(app(), 900_000L)
+        assertEquals("too long is clamped too", 300_000L, TeleprompterScript.clipMs(app()))
     }
 
     @Test
@@ -64,7 +63,7 @@ class ClipLengthTest {
     }
 
     @Test
-    fun theClipButtonShowsAndChangesTheLength() {
+    fun theClipButtonAsksForASecondsNumber() {
         val application = app()
         shadowOf(application).grantPermissions(
             Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO
@@ -73,11 +72,27 @@ class ClipLengthTest {
         val button = findButton(activity.window.decorView, "Clip 20s")
         assertTrue("the clip length must be visible on the camera screen", button != null)
         button!!.performClick()
-        assertEquals(30_000L, TeleprompterScript.clipMs(application))
-        assertTrue(
-            "the button must show the new length",
-            findButton(activity.window.decorView, "Clip 30s") != null
+        val dialog = org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog()
+        assertTrue("tapping Clip must ask for a number", dialog != null)
+    }
+
+    @Test
+    fun aTypedLengthReachesTheButtonAndThePhone() {
+        val application = app()
+        shadowOf(application).grantPermissions(
+            Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO
         )
+        val activity = Robolectric.buildActivity(TeleprompterActivity::class.java).setup().get()
+        activity.setClipSeconds(7)
+        assertEquals(7_000L, TeleprompterScript.clipMs(application))
+        assertTrue(
+            "the button must show the typed length",
+            findButton(activity.window.decorView, "Clip 7s") != null
+        )
+        activity.setClipSeconds(1)
+        assertEquals("below the floor is held at the floor", 2_000L, TeleprompterScript.clipMs(application))
+        activity.setClipSeconds(9_999)
+        assertEquals("above the ceiling is held at the ceiling", 300_000L, TeleprompterScript.clipMs(application))
     }
 
     companion object {
