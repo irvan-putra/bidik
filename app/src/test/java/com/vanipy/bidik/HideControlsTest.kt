@@ -3,7 +3,6 @@ package com.vanipy.bidik
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
-import android.widget.LinearLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -14,12 +13,13 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The home screen leads with the camera, and Hide belongs to the screen
- * recording panel.
+ * Hide takes the screen recording's own controls out of the shot, not the
+ * whole app.
  *
- * His reason: he is sharing Bidik for camera clips, so the camera section
- * comes first and the screen recording panel sits below it, with its own
- * Hide inside it rather than on the title row.
+ * His words: "i meant that Hide button in home screen to hide the screen
+ * recording, not everything". So the status line and the recording panel
+ * go, and the title row, the camera section and the saved clips stay where
+ * they are and stay usable.
  */
 @RunWith(RobolectricTestRunner::class)
 class HideControlsTest {
@@ -31,50 +31,18 @@ class HideControlsTest {
     }
 
     @Test
-    fun theCameraSectionComesBeforeTheScreenRecordingPanel() {
-        val activity = home()
-        val column = activity.recordSectionView().parent as ViewGroup
-        val cameraAt = indexOfChildContaining(column, "Open the teleprompter")
-        val recordingAt = indexOf(column, activity.recordSectionView())
-        assertTrue("the camera section must be found: $cameraAt", cameraAt >= 0)
-        assertTrue("the recording panel must be found: $recordingAt", recordingAt >= 0)
-        assertTrue(
-            "the camera section must come first (camera $cameraAt, recording $recordingAt)",
-            cameraAt < recordingAt
-        )
-    }
-
-    @Test
-    fun theHideButtonSitsInsideTheRecordingPanelAndNotOnTheTitleRow() {
-        val activity = home()
-        val hide = activity.hideButtonView()
-        assertTrue("Hide must be in the tree", hide.isAttachedToWindow || hide.parent != null)
-        assertTrue(
-            "Hide must live inside the screen recording section",
-            isInside(hide, activity.recordSectionView())
-        )
-        val titleRow = findText(activity.window.decorView, "bidik " + BuildConfig.VERSION_NAME)!!.parent as ViewGroup
-        assertFalse("Hide must not sit on the title row", findButton(titleRow, "Hide") != null)
-        assertTrue("Diagnostics stays on the title row", findButton(titleRow, "Diagnostics") != null)
-    }
-
-    @Test
-    fun hideTakesThePanelOutAndLeavesTheWayBack() {
+    fun hideTakesTheRecordingPanelAndStatusOutAndShowBringsThemBack() {
         val activity = home()
         val root = activity.window.decorView
         assertTrue("the recording panel starts on screen", findButton(root, "Record screen")!!.isShown)
+        assertEquals(View.VISIBLE, activity.status.visibility)
 
         findButton(root, "Hide")!!.performClick()
 
         assertTrue("the screen must report the hide", activity.controlsAreHidden())
-        assertEquals("the status line must be out of the shot", View.GONE, activity.status.visibility)
+        assertEquals("the recording panel must be out of the shot", View.GONE, activity.recordSectionView().visibility)
         assertFalse("nothing from the panel may stay visible", findButton(root, "Record screen")!!.isShown)
-        assertFalse(
-            "the panel's title must go too",
-            findText(root, "Screen recording")!!.isShown
-        )
-        assertNotNull("the way back must stay", findButton(root, "Show"))
-        assertTrue("Show must be on screen", findButton(root, "Show")!!.isShown)
+        assertEquals("the status line must be out of the shot", View.GONE, activity.status.visibility)
 
         // The rest of the app is untouched and still usable.
         assertTrue(
@@ -86,32 +54,24 @@ class HideControlsTest {
             "the camera section must still be reachable",
             findButton(root, "Open the teleprompter")!!.isShown
         )
+        assertNotNull("the button must offer the way back", findButton(root, "Show"))
 
         findButton(root, "Show")!!.performClick()
         assertFalse("Show must bring the controls back", activity.controlsAreHidden())
+        assertEquals(View.VISIBLE, activity.recordSectionView().visibility)
         assertEquals(View.VISIBLE, activity.status.visibility)
         assertTrue("the recording panel is usable again", findButton(root, "Record screen")!!.isShown)
     }
 
-    private fun indexOf(parent: ViewGroup, child: View): Int {
-        for (i in 0 until parent.childCount) if (parent.getChildAt(i) === child) return i
-        return -1
-    }
-
-    private fun indexOfChildContaining(parent: ViewGroup, label: String): Int {
-        for (i in 0 until parent.childCount) {
-            if (findButton(parent.getChildAt(i), label) != null) return i
-        }
-        return -1
-    }
-
-    private fun isInside(node: View, container: View): Boolean {
-        var at: View? = node
-        while (at != null) {
-            if (at === container) return true
-            at = at.parent as? View
-        }
-        return false
+    @Test
+    fun theRecordingItselfKeepsRunningThroughAHide() {
+        val activity = home()
+        // No recording is started here (the consent flow needs a device), so
+        // this only pins the intent: Hide touches views, never the service.
+        activity.hideControls()
+        assertEquals(View.GONE, activity.recordSectionView().visibility)
+        activity.showControls()
+        assertEquals(View.VISIBLE, activity.recordSectionView().visibility)
     }
 
     private fun findButton(v: View, label: String): Button? {

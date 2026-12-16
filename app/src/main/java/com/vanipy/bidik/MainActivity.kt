@@ -115,9 +115,6 @@ class MainActivity : AppCompatActivity() {
     // status line above it - out of a recording in one go. Everything else
     // on the screen stays usable.
     private lateinit var recordSection: LinearLayout
-    private lateinit var recordHeader: TextView
-    private lateinit var recordSpacer: View
-    private lateinit var optionsBox: LinearLayout
     private lateinit var hideBtn: Button
     private var controlsHidden = false
 
@@ -181,6 +178,7 @@ class MainActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(diagnosticsBtn)
+            addView(hideBtn)
         }
         status = TextView(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(24, 8, 24, 8) }
 
@@ -229,7 +227,6 @@ class MainActivity : AppCompatActivity() {
             renderRecordSection()
         })
         val optionsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        this.optionsBox = optionsBox
         optionsBox.addView(delayLabel)
         optionsBox.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -302,29 +299,18 @@ class MainActivity : AppCompatActivity() {
             textSize = 16f
             setPadding(24, 24, 24, 4)
         }
-        // The camera section leads: the app is shared for camera clips, so
-        // that is what someone opening it should meet first. The screen
-        // recording panel sits below it, with its own Hide inside it.
-        recordHeader = sectionHeader("Screen recording")
-        recordSpacer = android.widget.Space(this).apply {
-            minimumHeight = (28 * resources.displayMetrics.density).toInt()
-        }
         recordSection = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(recordHeader)
+            addView(sectionHeader("Screen recording"))
             addView(optionsBox)
-            addView(recordSpacer)
-            addView(recordBtn)
-            // Hide lives inside the section it hides, in a row that stays
-            // behind: a control that removed its own way back would leave
-            // no way back at all.
-            addView(LinearLayout(this@MainActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                addView(hideBtn, LinearLayout.LayoutParams(-2, -2))
+            addView(android.widget.Space(this@MainActivity).apply {
+                minimumHeight = (28 * resources.displayMetrics.density).toInt()
             })
+            addView(recordBtn)
         }
         val mainColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            addView(recordSection)
             addView(sectionHeader("Camera with the script on screen"))
             addView(TextView(this@MainActivity).apply {
                 text = "Records one 20-second clip from the front camera " +
@@ -338,7 +324,6 @@ class MainActivity : AppCompatActivity() {
                     startActivity(TeleprompterActivity.intent(this@MainActivity))
                 }
             })
-            addView(recordSection)
             addView(recordingsBox)
         }
         val mainScroll = ScrollView(this).apply { addView(mainColumn) }
@@ -1433,20 +1418,17 @@ class MainActivity : AppCompatActivity() {
 
 
     /**
-     * Takes the screen recording's own controls out of the shot: the
-     * section's title, every option and the Record/Stop button. The Hide
-     * button stays where it is - inside the section, reading Show - because
-     * a control that hid its own way back would strand him. The title row,
-     * the camera section and the saved clips are untouched, and the
-     * recording keeps running; the notification still stops it.
+     * Takes the screen recording's own controls out of the shot: the status
+     * line and the whole recording panel - its header, every option and the
+     * Record/Stop button. The title row, the camera section and the list of
+     * saved clips stay where they are, and this button turns into Show. The
+     * recording itself is untouched: it keeps running, and the notification
+     * still stops it.
      */
     internal fun hideControls() {
         controlsHidden = true
         status.visibility = View.GONE
-        recordHeader.visibility = View.GONE
-        optionsBox.visibility = View.GONE
-        recordSpacer.visibility = View.GONE
-        recordBtn.visibility = View.GONE
+        recordSection.visibility = View.GONE
         hideBtn.text = "Show"
         DiagLog.log(this, "ui", "recording_ui_hidden")
     }
@@ -1455,17 +1437,13 @@ class MainActivity : AppCompatActivity() {
     internal fun showControls() {
         controlsHidden = false
         status.visibility = View.VISIBLE
-        recordHeader.visibility = View.VISIBLE
-        optionsBox.visibility = View.VISIBLE
-        recordSpacer.visibility = View.VISIBLE
-        recordBtn.visibility = View.VISIBLE
+        recordSection.visibility = View.VISIBLE
         hideBtn.text = "Hide"
         DiagLog.log(this, "ui", "recording_ui_shown")
     }
 
     internal fun controlsAreHidden(): Boolean = controlsHidden
     internal fun recordSectionView(): LinearLayout = recordSection
-    internal fun hideButtonView(): Button = hideBtn
 
     internal fun showDiagnostics() {
         val view = ScrollView(this).apply {
