@@ -406,12 +406,7 @@ class DubActivity : AppCompatActivity() {
                 videoHeight = height
                 applyVideoScale()
             }
-            mp.setOnCompletionListener {
-                playing = false
-                playBtn.text = "Play"
-                if (recorderStarted) stopRecorder()
-                refreshStatus()
-            }
+            mp.setOnCompletionListener { onPictureEnded() }
             mp.setOnErrorListener { _, what, extra ->
                 prepared = false
                 DiagLog.log(
@@ -693,8 +688,13 @@ class DubActivity : AppCompatActivity() {
             playBtn.isEnabled = false
             return
         }
+        // The take lives in the spool, not in the recorder object: the
+        // recorder is deliberately thrown away when the picture ends, and
+        // 0.1.29 read the frame count from it, so a take that had just
+        // finished looked like no take at all and Save dub stayed grey.
+        val takeFrames = spool?.frames ?: 0L
         playBtn.isEnabled = !saving && prepared
-        saveBtn.isEnabled = !saving && (recorder?.framesWritten ?: 0L) > 0L
+        saveBtn.isEnabled = !saving && takeFrames > 0L
         if (saving) return
         statusText.text = when {
             !prepared -> "opening the recording..."
@@ -703,7 +703,7 @@ class DubActivity : AppCompatActivity() {
             } else {
                 "playing and recording your voice - the old sound is muted"
             }
-            (recorder?.framesWritten ?: 0L) > 0L ->
+            takeFrames > 0L ->
                 "recorded ${DubTimeline.clock(spool?.durationMs ?: 0L)} - save it, " +
                     "or play again to redo a part"
             else -> "press Play to start; the microphone records while the picture plays"
@@ -782,7 +782,34 @@ class DubActivity : AppCompatActivity() {
             detail = "ms=${spool?.durationMs ?: 0L} frames=$frames " +
                 "resync=${recorder.resyncs} pos=${positionSource()}"
         )
+        if (recorder.hasFailed) {
+            DiagLog.log(this, "dub", "failed", detail = "category=operation_failed")
+        }
     }
+
+    /**
+     * The picture reached its end. The take stays in the spool and stays
+     * savable; only the recorder object goes away, because its buffer is
+     * no longer needed.
+     */
+    private fun onPictureEnded() {
+        playing = false
+        playBtn.text = "Play"
+        if (recorderStarted) stopRecorder()
+        refreshStatus()
+        DiagLog.log(
+            this, "dub", "ended",
+            detail = "frames=${spool?.frames ?: 0L} pos=${positionSource()}"
+        )
+    }
+
+    /** The spool holding this take; the tests put a take in it. */
+    internal fun spoolForTest(): DubSpool? = spool
+
+    /** What the player does when the picture ends, for the tests. */
+    internal fun pictureEndedForTest() = onPictureEnded()
+
+    internal fun statusTextForTest(): String = statusText.text.toString()
 
     private fun saveDub() {
         if (saving) return
