@@ -97,6 +97,13 @@ class DiagLogTest {
         val tail = DiagLog.tail(c)
         assertTrue(tail.contains("\"event\":\"open\""))
         assertTrue(tail.contains("\"event\":\"end\""))
-        assertEquals(tail, DiagLog.fullText(c).trim())
+        // Every line the viewer shows starts with the time it was written.
+        val lines = tail.lines().filter { it.isNotBlank() }
+        assertTrue(
+            "each viewer line must lead with a clock time: " + lines,
+            lines.all { Regex("^\\d\\d:\\d\\d:\\d\\d\\.\\d\\d\\d  \\{").containsMatchIn(it) }
+        )
+        // The raw history is what the export carries, header first.
+        assertTrue(DiagLog.fullText(c).trim().startsWith("{\"ts\""))
     }
 }
