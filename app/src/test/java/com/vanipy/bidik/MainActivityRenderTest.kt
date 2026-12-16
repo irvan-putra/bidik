@@ -56,8 +56,12 @@ class MainActivityRenderTest {
         assertTrue("Diagnostics button must be on the main screen", findButton(root, "Diagnostics"))
         assertTrue("the page-capture Run button must be gone", !findButton(root, "Run capture"))
         assertTrue("the record button must not be on the home screen", !findButton(root, "Record screen"))
-        assertTrue("the delay setting must not be here", findText(root, "Start delay") == null)
-        assertTrue("the shake setting must not be here", findText(root, "Handycam shake") == null)
+        // The panel itself is the thing to check: no Record button and no
+        // "Screen recording" section header on the home screen.
+        assertTrue(
+            "the screen recording section must not be here",
+            findText(root, "Screen recording") == null
+        )
 
         // The recording name sits on its own full-width line.
         assertTrue(
