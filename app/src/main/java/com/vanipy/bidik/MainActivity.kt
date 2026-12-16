@@ -111,13 +111,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dotSwitch: android.widget.Switch
     private lateinit var shakeSwitch: android.widget.Switch
 
-    // The hide-the-app's-own-UI state: set by the Hide button, cleared by
-    // a tap on the empty surface it leaves behind.
-    private lateinit var headerRow: LinearLayout
-    private lateinit var mainScrollView: ScrollView
-    private lateinit var diagnosticsButton: Button
-    private lateinit var hiddenSurface: LinearLayout
-    private lateinit var hiddenHint: TextView
+    // The screen-recording panel as one view, so Hide can take it - and the
+    // status line above it - out of a recording in one go. Everything else
+    // on the screen stays usable.
+    private lateinit var recordSection: LinearLayout
+    private lateinit var hideBtn: Button
     private var controlsHidden = false
 
     private val recordStatusReceiver = object : BroadcastReceiver() {
@@ -161,14 +159,14 @@ class MainActivity : AppCompatActivity() {
             text = "Diagnostics"
             setOnClickListener { showDiagnostics() }
         }
-        diagnosticsButton = diagnosticsBtn
-        // Hide takes Bidik's own chrome out of the shot while a screen
-        // recording runs, so the video shows the screen and not the app's
-        // panel. A tap on the empty surface it leaves brings the controls
+        // Hide takes the screen recording's own controls out of the shot -
+        // the status line and the whole recording panel - so a recording
+        // shows the screen and not Bidik's controls. The rest of the app
+        // stays as it is, and this button turns into Show to bring them
         // back.
-        val hideBtn = Button(this).apply {
+        hideBtn = Button(this).apply {
             text = "Hide"
-            setOnClickListener { hideControls() }
+            setOnClickListener { if (controlsHidden) showControls() else hideControls() }
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -182,7 +180,6 @@ class MainActivity : AppCompatActivity() {
             addView(diagnosticsBtn)
             addView(hideBtn)
         }
-        headerRow = header
         status = TextView(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(24, 8, 24, 8) }
 
         recordingsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -302,7 +299,7 @@ class MainActivity : AppCompatActivity() {
             textSize = 16f
             setPadding(24, 24, 24, 4)
         }
-        val mainColumn = LinearLayout(this).apply {
+        recordSection = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(sectionHeader("Screen recording"))
             addView(optionsBox)
@@ -310,6 +307,10 @@ class MainActivity : AppCompatActivity() {
                 minimumHeight = (28 * resources.displayMetrics.density).toInt()
             })
             addView(recordBtn)
+        }
+        val mainColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(recordSection)
             addView(sectionHeader("Camera with the script on screen"))
             addView(TextView(this@MainActivity).apply {
                 text = "Records one 20-second clip from the front camera " +
@@ -326,30 +327,11 @@ class MainActivity : AppCompatActivity() {
             addView(recordingsBox)
         }
         val mainScroll = ScrollView(this).apply { addView(mainColumn) }
-        mainScrollView = mainScroll
-        // The surface a hide leaves behind: the theme background with one
-        // line saying how to come back, and that line clears itself after a
-        // moment so a recording of the screen shows no Bidik UI at all.
-        hiddenHint = TextView(this).apply {
-            text = HIDDEN_HINT
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setPadding(24, 24, 24, 24)
-        }
-        hiddenSurface = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            visibility = View.GONE
-            isClickable = true
-            addView(hiddenHint)
-            setOnClickListener { showControls() }
-        }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(header)
             addView(status)
             addView(mainScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(hiddenSurface, LinearLayout.LayoutParams(-1, 0, 1f))
         }
 
         setContentView(content)
@@ -1436,41 +1418,32 @@ class MainActivity : AppCompatActivity() {
 
 
     /**
-     * Takes Bidik's own chrome out of the shot: the title row, the status
-     * line, the options column and Diagnostics all go, leaving the theme
-     * background with one line saying how to come back. That line clears
-     * itself after a moment, so a recording of the screen shows no Bidik UI
-     * at all. The recording is untouched - it keeps running, and the
-     * notification still stops it.
+     * Takes the screen recording's own controls out of the shot: the status
+     * line and the whole recording panel - its header, every option and the
+     * Record/Stop button. The title row, the camera section and the list of
+     * saved clips stay where they are, and this button turns into Show. The
+     * recording itself is untouched: it keeps running, and the notification
+     * still stops it.
      */
     internal fun hideControls() {
         controlsHidden = true
-        headerRow.visibility = View.GONE
         status.visibility = View.GONE
-        mainScrollView.visibility = View.GONE
-        diagnosticsButton.visibility = View.GONE
-        hiddenHint.text = HIDDEN_HINT
-        hiddenSurface.visibility = View.VISIBLE
-        hiddenSurface.postDelayed({
-            if (controlsHidden) hiddenHint.text = ""
-        }, HIDDEN_HINT_MS)
-        DiagLog.log(this, "ui", "controls_hidden")
+        recordSection.visibility = View.GONE
+        hideBtn.text = "Show"
+        DiagLog.log(this, "ui", "recording_ui_hidden")
     }
 
-    /** Puts the home screen's controls back after a hide. */
+    /** Puts the recording's controls back after a hide. */
     internal fun showControls() {
         controlsHidden = false
-        headerRow.visibility = View.VISIBLE
         status.visibility = View.VISIBLE
-        mainScrollView.visibility = View.VISIBLE
-        diagnosticsButton.visibility = View.VISIBLE
-        hiddenSurface.visibility = View.GONE
-        DiagLog.log(this, "ui", "controls_shown")
+        recordSection.visibility = View.VISIBLE
+        hideBtn.text = "Hide"
+        DiagLog.log(this, "ui", "recording_ui_shown")
     }
 
     internal fun controlsAreHidden(): Boolean = controlsHidden
-    internal fun hiddenHintView(): TextView = hiddenHint
-    internal fun hiddenSurfaceView(): LinearLayout = hiddenSurface
+    internal fun recordSectionView(): LinearLayout = recordSection
 
     internal fun showDiagnostics() {
         val view = ScrollView(this).apply {
@@ -1520,9 +1493,5 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXPORT_MARKER = "mp4-export-running"
-
-        /** How long the way back stays on the hidden surface before it goes. */
-        internal const val HIDDEN_HINT_MS = 2_500L
-        internal const val HIDDEN_HINT = "tap anywhere to bring the controls back"
     }
 }
