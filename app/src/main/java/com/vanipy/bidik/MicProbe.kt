@@ -1,7 +1,5 @@
 package com.vanipy.bidik
 
-import android.media.AudioFormat
-import android.media.AudioRecord
 import android.media.MediaRecorder
 
 /**
@@ -79,46 +77,5 @@ object MicProbe {
         millis: Int,
         sampleRate: Int = SAMPLE_RATE,
         onLevel: (Int) -> Unit
-    ): Int {
-        val minBytes = AudioRecord.getMinBufferSize(
-            sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-        )
-        if (minBytes <= 0) return -1
-        val bytes = maxOf(minBytes, sampleRate / 1000 * 2 * millis)
-        val record = try {
-            AudioRecord(
-                source, sampleRate, AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT, bytes
-            )
-        } catch (e: Exception) {
-            return -1
-        }
-        if (record.state != AudioRecord.STATE_INITIALIZED) {
-            record.release()
-            return -1
-        }
-        return try {
-            record.startRecording()
-            val buffer = ShortArray(bytes / 2)
-            var peak = 0
-            val deadline = System.currentTimeMillis() + millis
-            while (System.currentTimeMillis() < deadline) {
-                val read = record.read(buffer, 0, buffer.size)
-                if (read > 0) {
-                    val chunk = peakOf(buffer, read)
-                    peak = maxOf(peak, chunk)
-                    onLevel(chunk)
-                }
-            }
-            peak
-        } catch (e: Exception) {
-            -1
-        } finally {
-            try {
-                record.stop()
-            } catch (_: Exception) {
-            }
-            record.release()
-        }
-    }
+    ): Int = MicCapture.measurePeak(source, millis, sampleRate, onLevel)
 }
