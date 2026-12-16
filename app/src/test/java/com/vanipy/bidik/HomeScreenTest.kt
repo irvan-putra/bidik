@@ -4,7 +4,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,12 +12,12 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The home screen is the camera, the script and the saved clips; the screen
- * recording panel opens from Menu.
+ * The home screen is the saved clips, with a button to each recorder.
  *
- * His reason: he shares Bidik for camera clips, and he wants his saved clips
- * on the home screen. The recording panel is there when he wants it, and a
- * panel that is closed cannot be in the shot of a screen recording.
+ * His shape: "the home screen is mostly about the clips we have" - so the
+ * clips are the home screen, each recorder is its own screen with its own
+ * settings, and the screen recording settings are not on the home screen at
+ * all.
  */
 @RunWith(RobolectricTestRunner::class)
 class HomeScreenTest {
@@ -30,56 +29,52 @@ class HomeScreenTest {
     }
 
     @Test
-    fun theHomeScreenShowsTheCameraAndTheClipsAndKeepsThePanelClosed() {
+    fun theHomeScreenIsTheClipsWithOneButtonPerRecorder() {
         val activity = home()
         val root = activity.window.decorView
-        assertTrue("the camera section leads", findButton(root, "Open the teleprompter")!!.isShown)
+        assertTrue("the camera recorder must be one tap away", findButton(root, "Camera with the script")!!.isShown)
+        assertTrue("the screen recorder must be one tap away", findButton(root, "Record the screen")!!.isShown)
         assertTrue(
             "the build must be on the title row",
             findText(root, "bidik " + BuildConfig.VERSION_NAME)!!.isShown
         )
         assertTrue("Diagnostics stays on the title row", findButton(root, "Diagnostics")!!.isShown)
-        assertTrue("the menu must be reachable", findButton(root, "Menu")!!.isShown)
-        assertEquals(
-            "the screen recording panel starts closed",
-            View.GONE,
-            activity.recordSectionView().visibility
-        )
-        assertTrue("the panel's own controls must not be in the shot", !findButton(root, "Record screen")!!.isShown)
+        // The screen recording panel is not on the home screen any more.
+        assertTrue("the record button must not be here", findButton(root, "Record screen") == null)
+        assertTrue("the recording settings must not be here", findText(root, "Start delay") == null)
+        assertTrue("the recording settings must not be here", findText(root, "Handycam shake") == null)
     }
 
     @Test
-    fun menuOpensThePanelAndCloseTakesItAwayAgain() {
-        val activity = home()
+    fun theScreenRecordingScreenCarriesTheSettingsAndItsOwnHide() {
+        val activity = Robolectric.buildActivity(ScreenRecordActivity::class.java).setup().get()
         val root = activity.window.decorView
+        assertTrue("the delay setting lives here", findText(root, "Start delay") != null)
+        assertTrue("the auto stop setting lives here", findText(root, "Auto-stop") != null)
+        assertTrue("the record button lives here", findButton(root, "Record screen") != null)
+        assertNotNull("Hide belongs to this screen", findButton(root, "Hide"))
 
-        findButton(root, "Menu")!!.performClick()
-        assertEquals("Menu must open the panel", View.VISIBLE, activity.recordSectionView().visibility)
-        assertTrue("the recording button must be usable", findButton(root, "Record screen")!!.isShown)
-        assertNotNull("the way back must be there", findButton(root, "Close"))
-
-        findButton(root, "Close")!!.performClick()
-        assertEquals("Close must take the panel away", View.GONE, activity.recordSectionView().visibility)
-        assertTrue("the menu must come back", findButton(root, "Menu")!!.isShown)
-        assertTrue(
-            "the camera section stays usable throughout",
-            findButton(root, "Open the teleprompter")!!.isShown
-        )
+        findButton(root, "Hide")!!.performClick()
+        assertEquals("Hide takes the panel out", View.GONE, activity.panelView().visibility)
+        assertNotNull("the way back stays", findButton(root, "Show"))
+        findButton(root, "Show")!!.performClick()
+        assertEquals("Show brings it back", View.VISIBLE, activity.panelView().visibility)
     }
 
     @Test
-    fun theValueOptionsSitOnOneLineEach() {
-        val activity = home()
-        activity.showControls()
+    fun eachValueOptionSitsOnOneLine() {
+        val activity = Robolectric.buildActivity(ScreenRecordActivity::class.java).setup().get()
         val root = activity.window.decorView
-        val delay = findText(root, "Start delay")!!
-        val field = findText(root, "3")!!
-        // The number and its label share a row: same parent, one line.
-        assertTrue("the value must sit in the label's own row", delay.parent === field.parent)
-        val row = delay.parent as ViewGroup
+        val label = findText(root, "Start delay")!!
+        val row = label.parent as ViewGroup
         var sliders = 0
-        for (i in 0 until row.childCount) if (row.getChildAt(i) is android.widget.SeekBar) sliders++
-        assertEquals("the slider must be on that same line", 1, sliders)
+        var fields = 0
+        for (i in 0 until row.childCount) {
+            if (row.getChildAt(i) is android.widget.SeekBar) sliders++
+            if (row.getChildAt(i) is android.widget.EditText) fields++
+        }
+        assertEquals("the slider must share the label's line", 1, sliders)
+        assertEquals("the number must share it too", 1, fields)
     }
 
     private fun findButton(v: View, label: String): Button? {
