@@ -77,6 +77,38 @@ class HomeScreenTest {
         assertEquals("the number must share it too", 1, fields)
     }
 
+    /**
+     * Every activity the home screen opens must be declared in the manifest.
+     *
+     * 0.1.35 shipped without this entry, so tapping "Record the screen"
+     * threw ActivityNotFoundException and the app closed with Android's
+     * "bidik has a bug" dialog. Launching the activity directly in a test
+     * does not catch that, because a direct launch never goes through the
+     * package manager; asking the package manager does.
+     */
+    @Test
+    fun theScreenRecordingScreenIsDeclaredInTheManifest() {
+        val app = androidx.test.core.app.ApplicationProvider
+            .getApplicationContext<android.app.Application>()
+        val declared = try {
+            app.packageManager.getActivityInfo(
+                android.content.ComponentName(app, ScreenRecordActivity::class.java), 0
+            )
+            true
+        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+            false
+        }
+        assertTrue("ScreenRecordActivity must be declared in the manifest", declared)
+        val activity = home()
+        findButton(activity.window.decorView, "Screen recording")!!.performClick()
+        val started = org.robolectric.Shadows.shadowOf(activity).nextStartedActivity
+        assertNotNull("the Screen recording button must start a screen", started)
+        assertEquals(
+            ScreenRecordActivity::class.java.name,
+            started!!.component?.className
+        )
+    }
+
     @Test
     fun everyClipActionIsOneLineAndEqualWidth() {
         val app = androidx.test.core.app.ApplicationProvider

@@ -22,6 +22,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The screen recording screen: the panel, its settings and its
+             Hide. Rotation must not restart it mid-recording, so it handles
+             the changes itself, the way the dub screen does. -->
+        <activity
+            android:name=".ScreenRecordActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
         <!-- The screen picks its own orientation: horizontal by default,
              vertical on request, so it is not fixed here. -->
         <activity
