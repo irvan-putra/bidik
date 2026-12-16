@@ -49,26 +49,6 @@ class MainActivity : AppCompatActivity() {
     internal var trimDialogViews: Pair<android.widget.ImageView, TrimTimelineView>? = null
     internal lateinit var status: TextView
 
-    // Per-session system consent for screen recording. The result token
-    // backs exactly one recording session and is handed to the service.
-    private val recordConsent =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK && result.data != null) {
-                val intent = Intent(this, ScreenRecordService::class.java).apply {
-                    action = ScreenRecordService.ACTION_START
-                    putExtra(ScreenRecordService.EXTRA_RESULT_CODE, result.resultCode)
-                    putExtra(ScreenRecordService.EXTRA_RESULT_DATA, result.data)
-                }
-                ContextCompat.startForegroundService(this, intent)
-                status.text = "recording the screen... stop from the notification or here"
-                DiagLog.log(this, "record", "consent_granted")
-            } else {
-                status.text = "screen recording not started: consent not granted"
-                DiagLog.log(this, "record", "consent_denied")
-            }
-            renderRecordSection()
-        }
-
     /**
      * The dub screen reports back with the new file's name, or with why
      * it could not save. Either way the list is redrawn, so a finished
@@ -92,59 +72,14 @@ class MainActivity : AppCompatActivity() {
             }
             error != null -> status.text = error
         }
-        renderRecordSection()
+        renderClips()
     }
 
-    private lateinit var recordBtn: Button
     private lateinit var recordingsBox: LinearLayout
-    private var updatingOptions = false
-    private lateinit var delayLabel: TextView
-    private lateinit var delaySlider: android.widget.SeekBar
-    private lateinit var delayField: EditText
-    private lateinit var autoStopLabel: TextView
-    private lateinit var autoStopSlider: android.widget.SeekBar
-    private lateinit var autoStopField: EditText
-    private lateinit var barsSwitch: android.widget.Switch
-    private var soundSwitch: android.widget.Switch? = null
-    private lateinit var micSwitch: android.widget.Switch
-    private lateinit var motionSwitch: android.widget.Switch
-    private lateinit var dotSwitch: android.widget.Switch
-    private lateinit var shakeSwitch: android.widget.Switch
 
     // The screen-recording panel as one view, so Hide can take it - and the
     // status line above it - out of a recording in one go. Everything else
     // on the screen stays usable.
-    private lateinit var recordSection: LinearLayout
-    private lateinit var hideBtn: Button
-    private var controlsHidden = false
-
-    private val recordStatusReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            when (intent.getStringExtra(ScreenRecordService.EXTRA_STATE)) {
-                ScreenRecordService.STATE_STARTING -> {
-                    val left = intent.getIntExtra(ScreenRecordService.EXTRA_REMAINING_SEC, -1)
-                    status.text = if (left > 0) {
-                        "recording starts in ${left}s - switch to the screen to share"
-                    } else {
-                        "preparing the recorder..."
-                    }
-                }
-                ScreenRecordService.STATE_RECORDING ->
-                    status.text = if (intent.getBooleanExtra(
-                            ScreenRecordService.EXTRA_SOUND_MISSING, false
-                        )
-                    ) {
-                        "recording without the sound you chose (see the notification)"
-                    } else {
-                        "recording the screen... stop from the notification or here"
-                    }
-                ScreenRecordService.STATE_SAVED -> status.text = "recording saved on this phone"
-                ScreenRecordService.STATE_FAILED -> status.text = "screen recording failed or was empty"
-                ScreenRecordService.STATE_CANCELED -> status.text = "recording canceled before it started"
-            }
-            renderRecordSection()
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -158,15 +93,6 @@ class MainActivity : AppCompatActivity() {
         val diagnosticsBtn = Button(this).apply {
             text = "Diagnostics"
             setOnClickListener { showDiagnostics() }
-        }
-        // The screen recording panel lives behind this: the home screen is
-        // the camera, the script and the saved clips, and the recording
-        // panel opens over the bottom of it on demand. Opening and closing
-        // it is also what keeps it out of a screen recording - a panel that
-        // is closed cannot be in the shot.
-        hideBtn = Button(this).apply {
-            text = "Menu"
-            setOnClickListener { if (controlsHidden) showControls() else hideControls() }
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -183,143 +109,27 @@ class MainActivity : AppCompatActivity() {
         status = TextView(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(24, 8, 24, 8) }
 
         recordingsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        // Recording options, all visible at once: sliders for start
-        // delay and auto-stop (no repeated tap-to-cycle),
-        // switches for the on/off extras with full-width labels that
-        // cannot truncate.
-        fun optionSwitch(label: String, onChange: (Boolean) -> Unit):
-                Pair<LinearLayout, android.widget.Switch> {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(TextView(this).apply {
-                text = label
-                setPadding(24, 8, 12, 8)
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-            val sw = android.widget.Switch(this)
-            sw.setOnCheckedChangeListener { _, isOn ->
-                if (!updatingOptions) {
-                    onChange(isOn)
-                    renderRecordSection()
-                }
-            }
-            row.addView(sw, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { rightMargin = 24 })
-            return row to sw
-        }
-        // Value options pair a discrete-step slider with a seconds field
-        // (numeric keyboard) so any value can be typed, not only the
-        // slider's steps. His complaint on 0.1.34: the field sat below its
-        // slider with the underline running past the panel edge, so the
-        // number read as belonging to nothing. Label, slider and number now
-        // share one line, the number is a boxed field inside the panel's
-        // right edge, and the label no longer repeats the value.
-        delayLabel = TextView(this).apply { text = "Start delay" }
-        delaySlider = android.widget.SeekBar(this).apply {
-            max = RecordOptions.DELAY_CHOICES.size - 1
-        }
-        delayField = secondsField { RecordOptions.setDelaySeconds(this, it) }
-        autoStopLabel = TextView(this).apply { text = "Auto-stop" }
-        autoStopSlider = android.widget.SeekBar(this).apply {
-            max = RecordOptions.AUTOSTOP_CHOICES.size - 1
-        }
-        autoStopField = secondsField { RecordOptions.setAutoStopSeconds(this, it) }
-        delaySlider.setOnSeekBarChangeListener(sliderListener { step ->
-            RecordOptions.setDelaySeconds(this, RecordOptions.DELAY_CHOICES[step])
-            renderRecordSection()
-        })
-        autoStopSlider.setOnSeekBarChangeListener(sliderListener { step ->
-            RecordOptions.setAutoStopSeconds(this, RecordOptions.AUTOSTOP_CHOICES[step])
-            renderRecordSection()
-        })
-        val optionsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        optionsBox.addView(valueRow("Start delay", delaySlider, delayField))
-        optionsBox.addView(valueRow("Auto-stop", autoStopSlider, autoStopField))
-        val (barsRow, barsSw) = optionSwitch("Hide system bars") {
-            RecordOptions.setBarsHidden(this@MainActivity, it)
-        }
-        barsSwitch = barsSw
-        optionsBox.addView(barsRow)
-        if (RecordOptions.soundSupported()) {
-            val (row, sw) = optionSwitch("Game sound") {
-                RecordOptions.setSoundEnabled(this@MainActivity, it)
-            }
-            soundSwitch = sw
-            optionsBox.addView(row)
-        }
-        val (micRow, micSw) = optionSwitch("Microphone") {
-            RecordOptions.setMicEnabled(this@MainActivity, it)
-        }
-        micSwitch = micSw
-        optionsBox.addView(micRow)
-        val (motionRow, motionSw) = optionSwitch("Motion log (CSV sidecar)") {
-            RecordOptions.setMotionEnabled(this@MainActivity, it)
-        }
-        motionSwitch = motionSw
-        optionsBox.addView(motionRow)
-        val (dotRow, dotSw) = optionSwitch("Motion dot in the video") {
-            RecordOptions.setDotEnabled(this@MainActivity, it)
-        }
-        dotSwitch = dotSw
-        optionsBox.addView(dotRow)
-        val (shakeRow, shakeSw) = optionSwitch("Handycam shake") {
-            RecordOptions.setShakeEnabled(this@MainActivity, it)
-        }
-        shakeSwitch = shakeSw
-        optionsBox.addView(shakeRow)
-        recordBtn = Button(this).apply {
-            // The one primary action: accent-filled, bold, and well
-            // separated from the last switch so a stray thumb tap on
-            // Handycam shake cannot start a recording.
-            val accent = android.util.TypedValue().also {
-                theme.resolveAttribute(androidx.appcompat.R.attr.colorAccent, it, true)
-            }.data
-            setBackgroundColor(accent)
-            setTextColor(android.graphics.Color.WHITE)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            textSize = 17f
-            setPadding(24, 28, 24, 28)
-            setOnClickListener { onRecordClicked() }
-        }
-
-        fun sectionHeader(label: String) = TextView(this).apply {
+        // The home screen is the clips. Each recorder is its own screen, so
+        // this one carries two buttons and the list, and nothing else.
+        fun recorderButton(label: String, open: () -> Unit) = Button(this).apply {
             text = label
-            textSize = 16f
-            setPadding(24, 24, 24, 4)
+            textSize = 15f
+            setOnClickListener { open() }
         }
-        recordSection = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-            addView(sectionHeader("Screen recording"))
-            addView(optionsBox)
-            addView(android.widget.Space(this@MainActivity).apply {
-                minimumHeight = (28 * resources.displayMetrics.density).toInt()
-            })
-            addView(recordBtn, LinearLayout.LayoutParams(-1, -2).apply {
-                leftMargin = 24
-                rightMargin = 24
-            })
+        val recorderRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(24, 8, 24, 8)
+            addView(recorderButton("Camera with the script") {
+                startActivity(TeleprompterActivity.intent(this@MainActivity))
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = 8 })
+            addView(recorderButton("Record the screen") {
+                startActivity(ScreenRecordActivity.intent(this@MainActivity))
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = 8 })
         }
-        // He prefers the saved clips on the home screen, so the camera, the
-        // script and the clips are the home screen; the screen recording
-        // panel opens from Menu.
         val mainColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(sectionHeader("Camera with the script on screen"))
-            addView(TextView(this@MainActivity).apply {
-                text = "Records one 20-second clip from the front camera " +
-                    "with your script drawn over the preview. The clip stops " +
-                    "itself and lands in the list below like any other recording."
-                setPadding(24, 0, 24, 12)
-            })
-            addView(Button(this@MainActivity).apply {
-                text = "Open the teleprompter"
-                setOnClickListener {
-                    startActivity(TeleprompterActivity.intent(this@MainActivity))
-                }
-            })
+            addView(recorderRow)
             addView(recordingsBox)
-            addView(recordSection)
         }
         val mainScroll = ScrollView(this).apply { addView(mainColumn) }
         val content = LinearLayout(this).apply {
@@ -335,78 +145,17 @@ class MainActivity : AppCompatActivity() {
         DiagLog.log(this, "store", "inventory",
             detail = "store=" + RecordingStore.inventory(this))
 
-        val filter = IntentFilter(ScreenRecordService.ACTION_STATUS)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(recordStatusReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(recordStatusReceiver, filter)
-        }
-        renderRecordSection()
+        renderClips()
     }
 
-
-    /**
-     * Android requires the RECORD_AUDIO runtime grant for app-sound
-     * capture too, so it is asked before the consent prompt whenever a
-     * sound option is on. The answer either way continues to consent:
-     * a decline means video-only, which the service says visibly.
-     */
-    private val audioPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            launchRecordConsent()
-        }
-
-    private fun onRecordClicked() {
-        if (RecordingStore.activeName(this) != null) {
-            startService(
-                Intent(this, ScreenRecordService::class.java)
-                    .setAction(ScreenRecordService.ACTION_STOP)
-            )
-            return
-        }
-        val wantsAudio =
-            RecordOptions.soundEnabled(this) || RecordOptions.micEnabled(this)
-        val audioGranted = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        if (wantsAudio && !audioGranted) {
-            audioPermission.launch(Manifest.permission.RECORD_AUDIO)
-            return
-        }
-        launchRecordConsent()
-    }
-
-    private fun launchRecordConsent() {
-        val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE)
-            as android.media.projection.MediaProjectionManager
-        recordConsent.launch(mgr.createScreenCaptureIntent())
-    }
 
     /**
      * The record button doubles as the stop control while a session runs,
      * and saved recordings get an explicit share action. Recording files
      * are local; nothing is uploaded automatically.
      */
-    internal fun renderRecordSection() {
-        val activeName = RecordingStore.activeName(this)
-        recordBtn.text = if (activeName != null) "Stop recording" else "Record screen"
-        updatingOptions = true
-        val delay = RecordOptions.delaySeconds(this)
-        delaySlider.progress = sliderStep(RecordOptions.DELAY_CHOICES, delay)
-        if (delayField.text.toString() != delay.toString()) delayField.setText(delay.toString())
-        val autoStop = RecordOptions.autoStopSeconds(this)
-        autoStopSlider.progress = sliderStep(RecordOptions.AUTOSTOP_CHOICES, autoStop)
-        if (autoStopField.text.toString() != autoStop.toString()) {
-            autoStopField.setText(autoStop.toString())
-        }
-        barsSwitch.isChecked = RecordOptions.barsHidden(this)
-        soundSwitch?.isChecked = RecordOptions.soundEnabled(this)
-        micSwitch.isChecked = RecordOptions.micEnabled(this)
-        motionSwitch.isChecked = RecordOptions.motionEnabled(this)
-        dotSwitch.isChecked = RecordOptions.dotEnabled(this)
-        shakeSwitch.isChecked = RecordOptions.shakeEnabled(this)
-        updatingOptions = false
+    /** Draws the saved clips, the home screen's main content. */
+    internal fun renderClips() {
         recordingsBox.removeAllViews()
         val recordings = RecordingStore.listSharable(this)
         if (recordings.isNotEmpty()) {
@@ -482,91 +231,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * A seconds field with a numeric keyboard. Values are plain
-     * seconds (0 = off for auto-stop) with no upper cap; incomplete
-     * or negative input is ignored until it parses. [updatingOptions]
-     * guards against feedback when renderRecordSection fills the
-     * field itself.
-     */
-    /**
-     * One line for a value option: its label, its slider, and the number it
-     * is set to. The field is a boxed 64 dp cell inside the row's right
-     * padding, so it cannot drift below the slider or run past the panel.
-     */
-    private fun valueRow(label: String, slider: android.widget.SeekBar, field: EditText) =
-        LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(24, 6, 24, 6)
-            addView(TextView(this@MainActivity).apply {
-                text = label
-                textSize = 14f
-            }, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { rightMargin = 10 })
-            addView(slider, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(field, LinearLayout.LayoutParams(dp(64), -2).apply { leftMargin = 10 })
-            addView(TextView(this@MainActivity).apply {
-                text = "s"
-                textSize = 13f
-            }, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = 4 })
-        }
 
-    private fun secondsField(onValue: (Int) -> Unit) = EditText(this).apply {
-        inputType = android.text.InputType.TYPE_CLASS_NUMBER
-        setEms(2)
-        maxLines = 1
-        gravity = Gravity.CENTER
-        textSize = 14f
-        setPadding(dp(4), dp(6), dp(4), dp(6))
-        background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(0x22FFFFFF)
-            cornerRadius = dp(8).toFloat()
-            setStroke(dp(1), 0x66FFFFFF)
-        }
-        addTextChangedListener(object : android.text.TextWatcher {
-            override fun afterTextChanged(s: android.text.Editable?) {
-                if (updatingOptions) return
-                val value = s?.toString()?.trim()?.toIntOrNull() ?: return
-                if (value < 0) return
-                onValue(value)
-                renderRecordSection()
-            }
 
-            override fun beforeTextChanged(
-                s: CharSequence?, start: Int, count: Int, after: Int
-            ) {}
 
-            override fun onTextChanged(
-                s: CharSequence?, start: Int, before: Int, count: Int
-            ) {}
-        })
-    }
-
-    /** Slider position for a value: its own step, else the step below. */
-    private fun sliderStep(choices: IntArray, value: Int): Int {
-        val exact = choices.indexOf(value)
-        return if (exact >= 0) exact else choices.indexOfLast { it < value }
-            .coerceAtLeast(0)
-    }
-
-    /** Slider callback that only fires on real user drags. */
-    private fun sliderListener(onStep: (Int) -> Unit) =
-        object : android.widget.SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(
-                seekBar: android.widget.SeekBar, progress: Int, fromUser: Boolean
-            ) {
-                if (fromUser && !updatingOptions) onStep(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: android.widget.SeekBar) {}
-            override fun onStopTrackingTouch(seekBar: android.widget.SeekBar) {}
-        }
 
     internal fun shareRecording(file: File) {
         val uri = androidx.core.content.FileProvider.getUriForFile(
@@ -707,7 +374,7 @@ class MainActivity : AppCompatActivity() {
                 launch(Dispatchers.Main) {
                     status.text = "louder copy saved: ${target.name} " +
                         "(peaks ${result.beforeDb.toInt()} dB to ${result.afterDb.toInt()} dB)"
-                    renderRecordSection()
+                    renderClips()
                 }
             } catch (e: Exception) {
                 DiagLog.log(
@@ -717,7 +384,7 @@ class MainActivity : AppCompatActivity() {
                 )
                 launch(Dispatchers.Main) {
                     status.text = "the louder copy could not be saved; the original is untouched"
-                    renderRecordSection()
+                    renderClips()
                 }
             }
         }
@@ -793,7 +460,7 @@ class MainActivity : AppCompatActivity() {
                 launch(Dispatchers.Main) {
                     status.text = "cleaned copy saved: ${target.name} " +
                         "(peak ${result.beforeDb.toInt()} dB to ${result.afterDb.toInt()} dB)"
-                    renderRecordSection()
+                    renderClips()
                 }
             } catch (e: Exception) {
                 DiagLog.log(
@@ -803,7 +470,7 @@ class MainActivity : AppCompatActivity() {
                 )
                 launch(Dispatchers.Main) {
                     status.text = "the cleaned copy could not be saved; the original is untouched"
-                    renderRecordSection()
+                    renderClips()
                 }
             }
         }
@@ -824,7 +491,7 @@ class MainActivity : AppCompatActivity() {
                     DiagLog.log(this, "store", "inventory",
                         detail = "store=" + RecordingStore.inventory(this))
                 }
-                renderRecordSection()
+                renderClips()
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -1251,7 +918,7 @@ class MainActivity : AppCompatActivity() {
                             exportBtn.isEnabled = true
                             cancelExportBtn.visibility = View.GONE
                             progressPanel.stop()
-                            renderRecordSection()
+                            renderClips()
                         }
                     } else {
                         progress.plan(listOf("copying video without re-encoding"))
@@ -1276,7 +943,7 @@ class MainActivity : AppCompatActivity() {
                             exportBtn.isEnabled = true
                             cancelExportBtn.visibility = View.GONE
                             progressPanel.stop()
-                            renderRecordSection()
+                            renderClips()
                         }
                     }
                 } catch (e: Throwable) {
@@ -1369,7 +1036,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        renderRecordSection()
+        renderClips()
     }
 
     /** GIF export body, run after the wraparound check passes. */
@@ -1421,7 +1088,7 @@ class MainActivity : AppCompatActivity() {
                     exportBtn.isEnabled = true
                     cancelExportBtn.visibility = View.GONE
                     progressPanel.stop()
-                    renderRecordSection()
+                    renderClips()
                 }
             } catch (e: Throwable) {
                 // Throwable, not Exception: an OutOfMemoryError must
@@ -1452,35 +1119,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-
-    /**
-     * Opens the screen recording panel. The home screen is the camera, the
-     * script and the saved clips; the recording panel is here when he wants
-     * it and gone when he does not, which also keeps it out of the shot
-     * while a recording runs. The recording itself is untouched either way:
-     * the service keeps running and the notification still stops it.
-     */
-    internal fun showControls() {
-        controlsHidden = false
-        recordSection.visibility = View.VISIBLE
-        hideBtn.text = "Close"
-        DiagLog.log(this, "ui", "recording_panel_open")
-    }
-
-    /** Closes the screen recording panel. */
-    internal fun hideControls() {
-        controlsHidden = true
-        recordSection.visibility = View.GONE
-        hideBtn.text = "Menu"
-        DiagLog.log(this, "ui", "recording_panel_closed")
-    }
-
-    internal fun controlsAreHidden(): Boolean = controlsHidden
-    internal fun recordSectionView(): LinearLayout = recordSection
-    internal fun hideButtonView(): Button = hideBtn
-
-    /** Pixels for a dp value, for the paddings built here. */
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun showDiagnostics() {
         val view = ScrollView(this).apply {
@@ -1520,10 +1158,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        try {
-            unregisterReceiver(recordStatusReceiver)
-        } catch (_: IllegalArgumentException) {
-        }
         scope.cancel()
         ExportService.end(applicationContext)
     }
