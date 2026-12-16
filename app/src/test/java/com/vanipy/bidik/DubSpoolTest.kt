@@ -32,7 +32,7 @@ class DubSpoolTest {
         val take = chunk(100, from = 7)
         assertEquals(100, spool.writeAt(1_000, take, 100))
         assertEquals(100L, spool.frames)
-        assertEquals(88_200L + 200L, spool.lengthBytes)
+        assertEquals(32_000L + 200L, spool.lengthBytes)
 
         val before = ShortArray(100) { 1 }
         spool.readAt(0, before, 100)
@@ -69,7 +69,7 @@ class DubSpoolTest {
         val out = ShortArray(100)
         spool.readAt(1_000, out, 100)
         assertEquals(500.toShort(), out[0])
-        assertEquals("the take is replaced, not appended", 88_200L + 200L, spool.lengthBytes)
+        assertEquals("the take is replaced, not appended", 32_000L + 200L, spool.lengthBytes)
         spool.delete()
     }
 

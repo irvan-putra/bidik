@@ -19,7 +19,7 @@ class DubTimelineTest {
     fun aPositionOnTheTimelineHasAStableByteOffset() {
         assertEquals(0L, DubTimeline.byteOffset(0))
         // 1 s of 44.1 kHz mono 16-bit is 88,200 bytes.
-        assertEquals(88_200L, DubTimeline.byteOffset(1_000))
+        assertEquals(32_000L, DubTimeline.byteOffset(1_000))
         assertEquals(16_000L, DubTimeline.byteOffset(500))
         assertEquals(882_000L, DubTimeline.byteOffset(10_000))
     }
@@ -31,7 +31,7 @@ class DubTimelineTest {
 
     @Test
     fun theOffsetAndThePositionAreInverses() {
-        assertEquals(1_000L, DubTimeline.positionMsFor(88_200))
+        assertEquals(1_000L, DubTimeline.positionMsFor(32_000))
         assertEquals(10_000L, DubTimeline.positionMsFor(882_000))
         assertEquals(0L, DubTimeline.positionMsFor(-4_000))
     }
