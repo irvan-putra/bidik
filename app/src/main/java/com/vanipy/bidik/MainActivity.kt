@@ -159,13 +159,13 @@ class MainActivity : AppCompatActivity() {
             text = "Diagnostics"
             setOnClickListener { showDiagnostics() }
         }
-        // Hide takes the screen recording's own controls out of the shot -
-        // the status line and the whole recording panel - so a recording
-        // shows the screen and not Bidik's controls. The rest of the app
-        // stays as it is, and this button turns into Show to bring them
-        // back.
+        // The screen recording panel lives behind this: the home screen is
+        // the camera, the script and the saved clips, and the recording
+        // panel opens over the bottom of it on demand. Opening and closing
+        // it is also what keeps it out of a screen recording - a panel that
+        // is closed cannot be in the shot.
         hideBtn = Button(this).apply {
-            text = "Hide"
+            text = "Menu"
             setOnClickListener { if (controlsHidden) showControls() else hideControls() }
         }
         val header = LinearLayout(this).apply {
@@ -289,6 +289,7 @@ class MainActivity : AppCompatActivity() {
         }
         recordSection = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
             addView(sectionHeader("Screen recording"))
             addView(optionsBox)
             addView(android.widget.Space(this@MainActivity).apply {
@@ -299,9 +300,11 @@ class MainActivity : AppCompatActivity() {
                 rightMargin = 24
             })
         }
+        // He prefers the saved clips on the home screen, so the camera, the
+        // script and the clips are the home screen; the screen recording
+        // panel opens from Menu.
         val mainColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(recordSection)
             addView(sectionHeader("Camera with the script on screen"))
             addView(TextView(this@MainActivity).apply {
                 text = "Records one 20-second clip from the front camera " +
@@ -316,6 +319,7 @@ class MainActivity : AppCompatActivity() {
                 }
             })
             addView(recordingsBox)
+            addView(recordSection)
         }
         val mainScroll = ScrollView(this).apply { addView(mainColumn) }
         val content = LinearLayout(this).apply {
@@ -1450,34 +1454,35 @@ class MainActivity : AppCompatActivity() {
 
 
     /**
-     * Takes the screen recording's own controls out of the shot: the status
-     * line and the whole recording panel - its header, every option and the
-     * Record/Stop button. The title row, the camera section and the list of
-     * saved clips stay where they are, and this button turns into Show. The
-     * recording itself is untouched: it keeps running, and the notification
-     * still stops it.
+     * Opens the screen recording panel. The home screen is the camera, the
+     * script and the saved clips; the recording panel is here when he wants
+     * it and gone when he does not, which also keeps it out of the shot
+     * while a recording runs. The recording itself is untouched either way:
+     * the service keeps running and the notification still stops it.
      */
-    internal fun hideControls() {
-        controlsHidden = true
-        status.visibility = View.GONE
-        recordSection.visibility = View.GONE
-        hideBtn.text = "Show"
-        DiagLog.log(this, "ui", "recording_ui_hidden")
-    }
-
-    /** Puts the recording's controls back after a hide. */
     internal fun showControls() {
         controlsHidden = false
-        status.visibility = View.VISIBLE
         recordSection.visibility = View.VISIBLE
-        hideBtn.text = "Hide"
-        DiagLog.log(this, "ui", "recording_ui_shown")
+        hideBtn.text = "Close"
+        DiagLog.log(this, "ui", "recording_panel_open")
+    }
+
+    /** Closes the screen recording panel. */
+    internal fun hideControls() {
+        controlsHidden = true
+        recordSection.visibility = View.GONE
+        hideBtn.text = "Menu"
+        DiagLog.log(this, "ui", "recording_panel_closed")
     }
 
     internal fun controlsAreHidden(): Boolean = controlsHidden
     internal fun recordSectionView(): LinearLayout = recordSection
+    internal fun hideButtonView(): Button = hideBtn
 
-    internal fun showDiagnostics() {
+    /** Pixels for a dp value, for the paddings built here. */
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun showDiagnostics() {
         val view = ScrollView(this).apply {
             addView(TextView(this@MainActivity).apply {
                 text = DiagLog.header(this@MainActivity) + "\n\n" +
