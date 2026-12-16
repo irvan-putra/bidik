@@ -1,6 +1,5 @@
 package com.vanipy.bidik
 
-import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -12,16 +11,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
-import java.time.Duration
 
 /**
- * Hide takes Bidik's own chrome out of a screen recording.
+ * Hide takes the screen recording's own controls out of the shot, not the
+ * whole app.
  *
- * He asked for a way to keep the app's own UI out of the shot. The "Hide
- * system bars" switch already crops the Android bars out of the video;
- * this is the app's own panel, which was in the shot every time he came
- * back to Bidik while recording.
+ * His words: "i meant that Hide button in home screen to hide the screen
+ * recording, not everything". So the status line and the recording panel
+ * go, and the title row, the camera section and the saved clips stay where
+ * they are and stay usable.
  */
 @RunWith(RobolectricTestRunner::class)
 class HideControlsTest {
@@ -33,49 +31,47 @@ class HideControlsTest {
     }
 
     @Test
-    fun hideTakesTheChromeOutAndATapBringsItBack() {
+    fun hideTakesTheRecordingPanelAndStatusOutAndShowBringsThemBack() {
         val activity = home()
         val root = activity.window.decorView
-        assertNotNull("the Hide button must be on the home screen", findButton(root, "Hide"))
+        assertTrue("the recording panel starts on screen", findButton(root, "Record screen")!!.isShown)
+        assertEquals(View.VISIBLE, activity.status.visibility)
 
         findButton(root, "Hide")!!.performClick()
-        assertTrue("the chrome must be hidden after Hide", activity.controlsAreHidden())
-        assertFalse(
-            "the title row must be out of the shot",
-            findText(root, "bidik " + BuildConfig.VERSION_NAME)!!.isShown
-        )
-        assertEquals(View.VISIBLE, activity.hiddenSurfaceView().visibility)
-        assertFalse(
-            "Diagnostics must be out of the shot too",
-            findButton(root, "Diagnostics")!!.isShown
-        )
 
-        // The way back clears itself, so even that line is not in the shot.
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(MainActivity.HIDDEN_HINT_MS + 1_000))
-        assertEquals("", activity.hiddenHintView().text.toString())
+        assertTrue("the screen must report the hide", activity.controlsAreHidden())
+        assertEquals("the recording panel must be out of the shot", View.GONE, activity.recordSectionView().visibility)
+        assertFalse("nothing from the panel may stay visible", findButton(root, "Record screen")!!.isShown)
+        assertEquals("the status line must be out of the shot", View.GONE, activity.status.visibility)
 
-        activity.hiddenSurfaceView().performClick()
-        assertFalse("a tap on the empty surface brings the controls back", activity.controlsAreHidden())
+        // The rest of the app is untouched and still usable.
         assertTrue(
-            "the title row must be back",
+            "the build must still be on screen",
             findText(root, "bidik " + BuildConfig.VERSION_NAME)!!.isShown
         )
-        assertEquals(View.GONE, activity.hiddenSurfaceView().visibility)
+        assertTrue("Diagnostics must still be reachable", findButton(root, "Diagnostics")!!.isShown)
+        assertTrue(
+            "the camera section must still be reachable",
+            findButton(root, "Open the teleprompter")!!.isShown
+        )
+        assertNotNull("the button must offer the way back", findButton(root, "Show"))
+
+        findButton(root, "Show")!!.performClick()
+        assertFalse("Show must bring the controls back", activity.controlsAreHidden())
+        assertEquals(View.VISIBLE, activity.recordSectionView().visibility)
+        assertEquals(View.VISIBLE, activity.status.visibility)
+        assertTrue("the recording panel is usable again", findButton(root, "Record screen")!!.isShown)
     }
 
     @Test
-    fun theHintComesBackOnASecondHide() {
+    fun theRecordingItselfKeepsRunningThroughAHide() {
         val activity = home()
+        // No recording is started here (the consent flow needs a device), so
+        // this only pins the intent: Hide touches views, never the service.
         activity.hideControls()
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(MainActivity.HIDDEN_HINT_MS + 1_000))
-        assertEquals("", activity.hiddenHintView().text.toString())
+        assertEquals(View.GONE, activity.recordSectionView().visibility)
         activity.showControls()
-        activity.hideControls()
-        assertEquals(
-            "hiding again must say how to come back",
-            MainActivity.HIDDEN_HINT,
-            activity.hiddenHintView().text.toString()
-        )
+        assertEquals(View.VISIBLE, activity.recordSectionView().visibility)
     }
 
     private fun findButton(v: View, label: String): Button? {
