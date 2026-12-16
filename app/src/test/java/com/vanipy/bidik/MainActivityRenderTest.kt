@@ -56,8 +56,12 @@ class MainActivityRenderTest {
         // Options: sliders show the chosen value in their label;
         // on/off options carry full-width labels that cannot
         // truncate ("Motion" must never render as "Motio").
-        assertTrue("Start delay label missing", findText(root, "Start delay: 3 s"))
-        assertTrue("Auto-stop label missing", findText(root, "Auto-stop: off"))
+        // The value lives in its own field on the slider's line now, so the
+        // label names the option and the field carries the number.
+        assertTrue("Start delay label missing", findText(root, "Start delay"))
+        assertTrue("Auto-stop label missing", findText(root, "Auto-stop"))
+        assertTrue("Start delay value missing", findText(root, "3"))
+        assertTrue("Auto-stop value missing", findText(root, "0"))
         assertTrue("Start delay slider missing", findSeekBar(root))
         assertTrue("no leftover segment buttons", !findButton(root, "3s") && !findButton(root, "3S"))
         assertTrue(findText(root, "Hide system bars"))
