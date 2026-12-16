@@ -132,6 +132,12 @@ class DubActivity : AppCompatActivity() {
     /** Where the clock reads from; the tests replace this. */
     internal var positionSource: () -> Long = { player?.currentPosition?.toLong() ?: 0L }
 
+    /** What the microphone measured with no player in this process. */
+    internal var micWithoutPlayer: Int = -1
+        private set
+    internal var camcorderWithoutPlayer: Int = -1
+        private set
+
     /** Last volume put on the player; the tests read it. */
     internal var appliedVolume: Float = -1f
         private set
@@ -362,6 +368,10 @@ class DubActivity : AppCompatActivity() {
             override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
         }
         readRotation(file)
+        // The reading the dub screen has never taken: the microphone with no
+        // media session in this process at all. Taken before the player is
+        // opened, because that is the only moment it is true.
+        probeWithoutPlayer()
         openPlayer(file)
         startTicker()
         refreshStatus()
@@ -758,6 +768,23 @@ class DubActivity : AppCompatActivity() {
         refreshStatus()
     }
 
+    /**
+     * Peak of both microphone sources with no player open. Cheap, silent,
+     * and the other half of the comparison in [CaptureDiagnosis].
+     */
+    private fun probeWithoutPlayer() {
+        micWithoutPlayer = MicProbe.measure(
+            android.media.MediaRecorder.AudioSource.MIC, sampleRate = DubTimeline.SAMPLE_RATE
+        )
+        camcorderWithoutPlayer = MicProbe.measure(
+            android.media.MediaRecorder.AudioSource.CAMCORDER, sampleRate = DubTimeline.SAMPLE_RATE
+        )
+        DiagLog.log(
+            this, "dub", "mic_no_player",
+            detail = "mic_peak=$micWithoutPlayer camcorder_peak=$camcorderWithoutPlayer"
+        )
+    }
+
     private fun startRecorder(): Boolean {
         val spool = this.spool ?: return false
         // The camera path has always measured both microphone sources before
@@ -771,6 +798,14 @@ class DubActivity : AppCompatActivity() {
         val camcorderPeak = MicProbe.measure(
             android.media.MediaRecorder.AudioSource.CAMCORDER, sampleRate = spool.sampleRate
         )
+        val readings = CaptureDiagnosis.Readings(
+            micWithoutPlayer = micWithoutPlayer,
+            camcorderWithoutPlayer = camcorderWithoutPlayer,
+            micWithPlayer = micPeak,
+            camcorderWithPlayer = camcorderPeak
+        )
+        DiagLog.log(this, "dub", "mic_conditions", detail = CaptureDiagnosis.detail(readings))
+        DiagLog.log(this, "dub", "mic_verdict", detail = CaptureDiagnosis.verdict(readings))
         val source = MicProbe.chooseSource(micPeak, camcorderPeak)
         val sourceName = if (source == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
         DiagLog.log(
@@ -823,7 +858,8 @@ class DubActivity : AppCompatActivity() {
         DiagLog.log(
             this, "dub", "levels",
             detail = "mic_peak=${recorder.micPeak} spool_peak=$spoolPeakLevel " +
-                "frames=${spool?.frames ?: 0L} written=$frames"
+                "frames=${spool?.frames ?: 0L} written=$frames " +
+                "loud_chunks=${recorder.loudChunks} chunks=${recorder.chunks}"
         )
         if (recorder.hasFailed) {
             DiagLog.log(this, "dub", "failed", detail = "category=operation_failed")
