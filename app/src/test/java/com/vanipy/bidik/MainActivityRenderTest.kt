@@ -60,7 +60,7 @@ class MainActivityRenderTest {
         // "Screen recording" section header on the home screen.
         assertTrue(
             "the screen recording section must not be here",
-            findText(root, "Screen recording") == null
+            !findText(root, "Screen recording")
         )
 
         // The recording name sits on its own full-width line.
