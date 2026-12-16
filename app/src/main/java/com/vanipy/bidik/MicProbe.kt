@@ -65,7 +65,7 @@ object MicProbe {
      */
     @Suppress("DEPRECATION")
     fun measure(source: Int, millis: Int = 200, sampleRate: Int = SAMPLE_RATE): Int =
-        stream(source, millis, { }, sampleRate)
+        stream(source, millis, sampleRate) { }
 
     /**
      * Reads [source] for [millis], reporting the peak of every chunk to
@@ -77,8 +77,8 @@ object MicProbe {
     fun stream(
         source: Int,
         millis: Int,
-        onLevel: (Int) -> Unit,
-        sampleRate: Int = SAMPLE_RATE
+        sampleRate: Int = SAMPLE_RATE,
+        onLevel: (Int) -> Unit
     ): Int {
         val minBytes = AudioRecord.getMinBufferSize(
             sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
