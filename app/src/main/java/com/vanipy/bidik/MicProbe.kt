@@ -64,7 +64,8 @@ object MicProbe {
      * follows is not competing for the microphone.
      */
     @Suppress("DEPRECATION")
-    fun measure(source: Int, millis: Int = 200): Int = stream(source, millis) { }
+    fun measure(source: Int, millis: Int = 200, sampleRate: Int = SAMPLE_RATE): Int =
+        stream(source, millis, { }, sampleRate)
 
     /**
      * Reads [source] for [millis], reporting the peak of every chunk to
@@ -73,15 +74,20 @@ object MicProbe {
      * disk and nothing leaves the phone.
      */
     @Suppress("DEPRECATION")
-    fun stream(source: Int, millis: Int, onLevel: (Int) -> Unit): Int {
+    fun stream(
+        source: Int,
+        millis: Int,
+        onLevel: (Int) -> Unit,
+        sampleRate: Int = SAMPLE_RATE
+    ): Int {
         val minBytes = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+            sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
         if (minBytes <= 0) return -1
-        val bytes = maxOf(minBytes, SAMPLE_RATE / 1000 * 2 * millis)
+        val bytes = maxOf(minBytes, sampleRate / 1000 * 2 * millis)
         val record = try {
             AudioRecord(
-                source, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
+                source, sampleRate, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, bytes
             )
         } catch (e: Exception) {

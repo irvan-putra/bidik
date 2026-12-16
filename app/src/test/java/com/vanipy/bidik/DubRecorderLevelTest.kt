@@ -128,6 +128,30 @@ class DubRecorderLevelTest {
     }
 
     @Test
+    fun theDubTakesTheMicrophoneSourceThatAnswers() {
+        // His 0.1.33 take: MIC at the noise floor, while the same phone's
+        // camera mic measured thousands. The dub path now measures both
+        // sources at its own rate and takes the one with signal.
+        assertEquals(
+            "a live MIC is used as it is",
+            android.media.MediaRecorder.AudioSource.MIC,
+            MicProbe.chooseSource(micPeak = 2211, camcorderPeak = 26)
+        )
+        assertEquals(
+            "a silent MIC gives way to a live CAMCORDER",
+            android.media.MediaRecorder.AudioSource.CAMCORDER,
+            MicProbe.chooseSource(micPeak = 26, camcorderPeak = 2211)
+        )
+        assertEquals(
+            "when both are silent, MIC is kept so the take still has a track",
+            android.media.MediaRecorder.AudioSource.MIC,
+            MicProbe.chooseSource(micPeak = 26, camcorderPeak = 26)
+        )
+        assertFalse("26 counts is the noise floor, not a signal", MicProbe.hasSignal(26))
+        assertTrue("2211 counts is a live microphone", MicProbe.hasSignal(2211))
+    }
+
+    @Test
     fun aQuietTakeIsRaisedToJustUnderFullScale() {
         val spool = newSpool()
         try {
