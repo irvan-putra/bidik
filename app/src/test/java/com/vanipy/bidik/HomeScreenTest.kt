@@ -32,8 +32,8 @@ class HomeScreenTest {
     fun theHomeScreenIsTheClipsWithOneButtonPerRecorder() {
         val activity = home()
         val root = activity.window.decorView
-        assertTrue("the camera recorder must be one tap away", findButton(root, "Camera with the script")!!.isShown)
-        assertTrue("the screen recorder must be one tap away", findButton(root, "Record the screen")!!.isShown)
+        assertTrue("the camera recorder must be one tap away", findButton(root, "Camera")!!.isShown)
+        assertTrue("the screen recorder must be one tap away", findButton(root, "Screen recording")!!.isShown)
         assertTrue(
             "the build must be on the title row",
             findText(root, "bidik " + BuildConfig.VERSION_NAME)!!.isShown
@@ -75,6 +75,29 @@ class HomeScreenTest {
         }
         assertEquals("the slider must share the label's line", 1, sliders)
         assertEquals("the number must share it too", 1, fields)
+    }
+
+    @Test
+    fun everyClipActionIsOneLineAndEqualWidth() {
+        val app = androidx.test.core.app.ApplicationProvider
+            .getApplicationContext<android.app.Application>()
+        val dir = RecordingStore.dir(app)
+        dir.mkdirs()
+        val mp4 = java.io.File(dir, "bidik-20261216-213000.mp4")
+        mp4.writeBytes(ByteArray(1024) { it.toByte() })
+        val activity = home()
+        val root = activity.window.decorView
+        for (label in listOf("Trim", "Dub", "Louder", "Clean up", "View", "Share", "Delete")) {
+            val button = findButton(root, label)
+            assertNotNull("$label must be on the clip row", button)
+            assertEquals("$label must stay on one line", 1, button!!.maxLines)
+            assertTrue("$label must not be all caps", !button.isAllCaps)
+        }
+        val clean = findButton(root, "Clean up")!!
+        val params = clean.layoutParams as android.widget.LinearLayout.LayoutParams
+        assertEquals("each clip action takes an equal share", 0, params.width)
+        assertEquals(1f, params.weight, 0.001f)
+        mp4.delete()
     }
 
     private fun findButton(v: View, label: String): Button? {

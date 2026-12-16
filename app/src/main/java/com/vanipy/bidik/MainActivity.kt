@@ -108,20 +108,27 @@ class MainActivity : AppCompatActivity() {
         status = TextView(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(24, 8, 24, 8) }
 
         recordingsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // Clip action buttons are all caps by default, which makes "Clean up"
+        // wider than the cell it shares and wraps it onto two lines - the
+        // button then sits taller than its neighbours and the row reads
+        // broken. Mixed case at 13 sp with one line each keeps four equal
+        // buttons level and legible without shortening any label.
         // The home screen is the clips. Each recorder is its own screen, so
         // this one carries two buttons and the list, and nothing else.
         fun recorderButton(label: String, open: () -> Unit) = Button(this).apply {
             text = label
             textSize = 15f
+            isAllCaps = false
+            maxLines = 1
             setOnClickListener { open() }
         }
         val recorderRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(24, 8, 24, 8)
-            addView(recorderButton("Camera with the script") {
+            addView(recorderButton("Camera") {
                 startActivity(TeleprompterActivity.intent(this@MainActivity))
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = 8 })
-            addView(recorderButton("Record the screen") {
+            addView(recorderButton("Screen recording") {
                 startActivity(ScreenRecordActivity.intent(this@MainActivity))
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = 8 })
         }
@@ -153,6 +160,19 @@ class MainActivity : AppCompatActivity() {
      * and saved recordings get an explicit share action. Recording files
      * are local; nothing is uploaded automatically.
      */
+    /** One clip action: mixed case, a single line, an equal share of its row. */
+    private fun clipAction(label: String, action: () -> Unit) = Button(this).apply {
+        text = label
+        isAllCaps = false
+        textSize = 13f
+        maxLines = 1
+        setPadding(4, 10, 4, 10)
+        setOnClickListener { action() }
+    }
+
+    /** An equal share of a button row. */
+    private fun cell() = LinearLayout.LayoutParams(0, -2, 1f)
+
     /** Draws the saved clips, the home screen's main content. */
     internal fun renderClips() {
         recordingsBox.removeAllViews()
@@ -190,40 +210,19 @@ class MainActivity : AppCompatActivity() {
                         orientation = LinearLayout.HORIZONTAL
                         setPadding(24, 0, 24, 0)
                     }
-                    editRow.addView(Button(this).apply {
-                        text = "Trim"
-                        setOnClickListener { showTrimExport(file) }
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
-                    editRow.addView(Button(this).apply {
-                        text = "Dub"
-                        setOnClickListener { startDub(file) }
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
-                    editRow.addView(Button(this).apply {
-                        text = "Louder"
-                        setOnClickListener { startLouder(file) }
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
-                    editRow.addView(Button(this).apply {
-                        text = "Clean up"
-                        setOnClickListener { startCleaning(file) }
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    editRow.addView(clipAction("Trim") { showTrimExport(file) }, cell())
+                    editRow.addView(clipAction("Dub") { startDub(file) }, cell())
+                    editRow.addView(clipAction("Louder") { startLouder(file) }, cell())
+                    editRow.addView(clipAction("Clean up") { startCleaning(file) }, cell())
                     entry.addView(editRow)
                 }
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                     setPadding(24, 0, 24, 0)
                 }
-                row.addView(Button(this).apply {
-                    text = "View"
-                    setOnClickListener { previewRecording(file) }
-                }, LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(Button(this).apply {
-                    text = "Share"
-                    setOnClickListener { shareRecording(file) }
-                }, LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(Button(this).apply {
-                    text = "Delete"
-                    setOnClickListener { confirmDeleteRecording(file) }
-                }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(clipAction("View") { previewRecording(file) }, cell())
+                row.addView(clipAction("Share") { shareRecording(file) }, cell())
+                row.addView(clipAction("Delete") { confirmDeleteRecording(file) }, cell())
                 entry.addView(row)
                 recordingsBox.addView(entry)
             }

@@ -51,8 +51,8 @@ class MainActivityRenderTest {
         // The home screen is the clips, with one button per recorder. The
         // screen recording settings live on their own screen now, so none of
         // them may appear here.
-        assertTrue("the camera recorder must be present", findButton(root, "Camera with the script"))
-        assertTrue("the screen recorder must be present", findButton(root, "Record the screen"))
+        assertTrue("the camera recorder must be present", findButton(root, "Camera"))
+        assertTrue("the screen recorder must be present", findButton(root, "Screen recording"))
         assertTrue("Diagnostics button must be on the main screen", findButton(root, "Diagnostics"))
         assertTrue("the page-capture Run button must be gone", !findButton(root, "Run capture"))
         assertTrue("the record button must not be on the home screen", !findButton(root, "Record screen"))
