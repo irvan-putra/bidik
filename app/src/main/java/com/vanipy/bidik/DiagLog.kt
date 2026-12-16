@@ -55,6 +55,7 @@ object DiagLog {
             Regex("seconds=\\d+ bytes=\\d+"),
             Regex("sensor=\\d+ rotation=\\d+ front=(?:true|false)"),
             Regex("(?:mic|camcorder)_peak=-?\\d+"),
+            Regex("mic_peak=\\d+ spool_peak=\\d+ frames=\\d+ written=\\d+"),
             Regex("top=-?\\d+ screen=\\d+"),
             Regex("path=(?:sequential|seek) sampled=\\d+ of \\d+ candidates=\\d+"),
             Regex("store=(?:empty|[A-Za-z0-9.\\-]+:\\d+(?: [A-Za-z0-9.\\-]+:\\d+)*)"),
@@ -127,13 +128,68 @@ object DiagLog {
         file.appendText(line + "\n")
     }
 
-    /** Newest-first tail for the on-device viewer. */
+    /**
+     * Newest-first tail for the on-device viewer, each line led by the
+     * time it was written. He asked for that: an entry with no clock on it
+     * cannot be lined up against anything that happened on the phone.
+     */
     fun tail(context: Context, maxLines: Int = 200): String {
         val cur = current(context)
         if (!cur.exists()) return "(no diagnostics yet)"
         val lines = cur.readLines()
-        return lines.takeLast(maxLines).joinToString("\n")
+        return lines.takeLast(maxLines).joinToString("\n") { timedLine(it) }
     }
+
+    /** One log line with its own time in front, for the viewer. */
+    internal fun timedLine(line: String): String {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty()) return trimmed
+        return try {
+            val at = JSONObject(trimmed).optString("ts", "")
+            if (at.isEmpty()) trimmed else clockOf(at) + "  " + trimmed
+        } catch (_: Exception) {
+            trimmed
+        }
+    }
+
+    private val clockFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+
+    /** The wall-clock time of an entry's timestamp, or the timestamp itself. */
+    private fun clockOf(iso8601: String): String =
+        try {
+            val parsed = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
+                .parse(iso8601)
+            if (parsed == null) iso8601 else clockFormat.format(parsed)
+        } catch (_: Exception) {
+            iso8601
+        }
+
+    /** The stamp a header and an export file name share. */
+    fun stamp(): String =
+        SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date())
+
+    /**
+     * What the log came from: which build, which phone, when, and how many
+     * entries follow. Without it a reader has to guess the build from the
+     * behaviour, which is exactly what happened tonight.
+     */
+    fun header(context: Context): String {
+        val count = listOf(current(context), previous(context))
+            .filter { it.exists() }
+            .sumOf { file -> file.readLines().count { it.isNotBlank() } }
+        return listOf(
+            "bidik " + BuildConfig.VERSION_NAME + " (versionCode " + BuildConfig.VERSION_CODE + ")",
+            "device: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL +
+                ", Android " + android.os.Build.VERSION.RELEASE +
+                " (API " + android.os.Build.VERSION.SDK_INT + ")",
+            "export taken: " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()),
+            "entries: " + count
+        ).joinToString("\n")
+    }
+
+    /** The export file: header first, then every entry, oldest first. */
+    fun exportText(context: Context): String =
+        header(context) + "\n\n" + fullText(context)
 
     /** Current log plus the retained previous generation, for export. */
     fun fullText(context: Context): String {

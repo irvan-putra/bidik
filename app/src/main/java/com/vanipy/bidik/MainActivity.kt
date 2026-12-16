@@ -1475,7 +1475,8 @@ class MainActivity : AppCompatActivity() {
     internal fun showDiagnostics() {
         val view = ScrollView(this).apply {
             addView(TextView(this@MainActivity).apply {
-                text = DiagLog.tail(this@MainActivity) +
+                text = DiagLog.header(this@MainActivity) + "\n\n" +
+                    DiagLog.tail(this@MainActivity) +
                     "\n\nrecordings dir: " + RecordingStore.inventory(this@MainActivity)
                 setPadding(24, 16, 24, 16)
                 typeface = android.graphics.Typeface.MONOSPACE
@@ -1491,9 +1492,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal fun shareDiagnostics() {
-        val export = File(cacheDir, "diagnostics/bidik-diagnostics.txt")
+        // The name carries the same minute the header reports, so two
+        // exports never collide in a downloads folder.
+        val export = File(cacheDir, "diagnostics/bidik-diagnostics-" + DiagLog.stamp() + ".txt")
         export.parentFile?.mkdirs()
-        export.writeText(DiagLog.fullText(this))
+        export.writeText(DiagLog.exportText(this))
         val uri = androidx.core.content.FileProvider.getUriForFile(
             this, "com.vanipy.bidik.fileprovider", export
         )

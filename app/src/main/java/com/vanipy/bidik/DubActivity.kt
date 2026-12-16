@@ -787,10 +787,19 @@ class DubActivity : AppCompatActivity() {
         this.recorder = null
         recorderStarted = false
         applyPlayerVolume()
+        val spoolPeak = spool?.let { runCatching { DubMuxer.spoolPeak(it) }.getOrNull() } ?: 0.0
+        val spoolPeakLevel = (spoolPeak * Short.MAX_VALUE).toInt()
         DiagLog.log(
             this, "dub", "stop",
             detail = "ms=${spool?.durationMs ?: 0L} frames=$frames " +
                 "resync=${recorder.resyncs} pos=${positionSource()}"
+        )
+        // Two numbers that settle a quiet take in one look: what the
+        // microphone handed over, and what the spool ended up holding.
+        DiagLog.log(
+            this, "dub", "levels",
+            detail = "mic_peak=${recorder.micPeak} spool_peak=$spoolPeakLevel " +
+                "frames=${spool?.frames ?: 0L} written=$frames"
         )
         if (recorder.hasFailed) {
             DiagLog.log(this, "dub", "failed", detail = "category=operation_failed")

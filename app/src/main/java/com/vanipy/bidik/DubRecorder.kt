@@ -94,6 +94,14 @@ internal class DubRecorder(
     @Volatile var framesWritten: Long = 0L
         private set
 
+    /**
+     * The loudest sample the microphone handed over, as raw 16-bit
+     * amplitude. Logged at the stop so a quiet take can be told apart from
+     * a quiet microphone without another round trip.
+     */
+    @Volatile var micPeak: Int = 0
+        private set
+
     /** Times the player's clock overruled the cursor. */
     @Volatile var resyncs: Int = 0
         private set
@@ -158,6 +166,14 @@ internal class DubRecorder(
                     read += got
                 }
                 if (read <= 0) continue
+                // What the microphone actually handed over, before any of
+                // the timeline rules below can throw a chunk away.
+                var loudest = micPeak
+                for (i in 0 until read) {
+                    val value = kotlin.math.abs(buffer[i].toInt())
+                    if (value > loudest) loudest = value
+                }
+                micPeak = loudest
                 if (!isPlaying()) continue
                 if (cursor.resync(playerPositionMs())) resyncs++
                 val frames = DubTimeline.framesFitting(
