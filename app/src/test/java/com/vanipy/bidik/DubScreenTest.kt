@@ -221,6 +221,17 @@ class DubScreenTest {
             return null
         }
 
+        fun findButtonView(v: View, label: String): Button? {
+            if (v is Button && v.text.toString() == label) return v
+            if (v is ViewGroup) {
+                for (i in 0 until v.childCount) {
+                    val found = findButtonView(v.getChildAt(i), label)
+                    if (found != null) return found
+                }
+            }
+            return null
+        }
+
         fun findButton(v: View, label: String): Boolean {
             if (v is Button && v.text.toString() == label) return true
             if (v is ViewGroup) {
