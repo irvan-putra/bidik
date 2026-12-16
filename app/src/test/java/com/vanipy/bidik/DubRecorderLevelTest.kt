@@ -127,6 +127,52 @@ class DubRecorderLevelTest {
         }
     }
 
+    /**
+     * The same tone, but starting as bytes rather than shorts.
+     *
+     * His dub file carries his voice about 40 dB down, which is the size of a
+     * conversion bug - one byte of a 16-bit sample kept instead of both, or a
+     * stride off by one. The tone test feeds shorts straight in, so it walks
+     * past every byte conversion in the chain. This one starts from the bytes
+     * a 16-bit microphone stream really is, unpacks them exactly as the spool
+     * and the encoder do, and measures what comes back out.
+     */
+    @Test
+    fun aToneThatStartsAsBytesKeepsItsLevelThroughTheSpool() {
+        val spool = newSpool()
+        try {
+            val amplitude = 0.5
+            val input = tone(0.5, amplitude)
+            // The microphone's bytes: little-endian pairs, exactly what
+            // AudioRecord delivers for ENCODING_PCM_16BIT.
+            val asBytes = ByteArray(input.size * 2)
+            for (i in input.indices) {
+                val value = input[i].toInt()
+                asBytes[i * 2] = (value and 0xFF).toByte()
+                asBytes[i * 2 + 1] = (value shr 8 and 0xFF).toByte()
+            }
+            // Unpack the way a 16-bit stream is unpacked, then write it.
+            val unpacked = ShortArray(input.size) { i ->
+                val lo = asBytes[i * 2].toInt() and 0xFF
+                val hi = asBytes[i * 2 + 1].toInt()
+                ((hi shl 8) or lo).toShort()
+            }
+            spool.writeAtBytes(0L, unpacked, unpacked.size)
+            val out = ShortArray(input.size)
+            spool.read(0, out, out.size)
+            assertEquals(
+                "a tone that starts as bytes must keep its peak",
+                PcmLevels.peak(input), PcmLevels.peak(out), 0.01
+            )
+            assertEquals(
+                "and its loudness",
+                PcmLevels.rms(input), PcmLevels.rms(out), 0.01
+            )
+        } finally {
+            spool.delete()
+        }
+    }
+
     @Test
     fun theDubTakesTheMicrophoneSourceThatAnswers() {
         // His 0.1.33 take: MIC at the noise floor, while the same phone's
