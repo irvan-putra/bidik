@@ -170,11 +170,21 @@ class DubActivity : AppCompatActivity() {
             setBackgroundColor(Color.BLACK)
             setPadding(dp(12f), dp(12f), dp(12f), dp(12f))
         }
-        root.addView(TextView(this).apply {
-            text = "Dub ${file.name}"
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            setPadding(0, 0, 0, dp(8f))
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(this@DubActivity).apply {
+                text = "Dub ${file.name}"
+                setTextColor(Color.WHITE)
+                textSize = 16f
+                setPadding(0, 0, 0, dp(8f))
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(TextView(this@DubActivity).apply {
+                text = "bidik " + BuildConfig.VERSION_NAME
+                setTextColor(Color.LTGRAY)
+                textSize = 12f
+                setPadding(dp(8f), 0, 0, dp(8f))
+            })
         })
 
         pictureBox = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
