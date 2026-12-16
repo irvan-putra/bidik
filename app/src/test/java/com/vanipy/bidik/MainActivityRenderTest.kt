@@ -3,7 +3,9 @@ package com.vanipy.bidik
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import android.widget.Button
 import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,10 +59,17 @@ class MainActivityRenderTest {
         assertTrue("the page-capture Run button must be gone", !findButton(root, "Run capture"))
         assertTrue("the record button must not be on the home screen", !findButton(root, "Record screen"))
         // The panel itself is the thing to check: no Record button and no
-        // "Screen recording" section header on the home screen.
+        // "Screen recording" section header on the home screen. The recorder
+        // button carries that name now, so the phrase may appear once, and
+        // only as a button.
+        val screenRecording = findAllText(root, "Screen recording")
+        assertEquals(
+            "'Screen recording' may only be the recorder button, found ${screenRecording.size}",
+            1, screenRecording.size
+        )
         assertTrue(
-            "the screen recording section must not be here",
-            !findText(root, "Screen recording")
+            "and that one must be a button",
+            screenRecording.single() is Button
         )
 
         // The recording name sits on its own full-width line.
@@ -136,6 +145,18 @@ class MainActivityRenderTest {
                 }
             }
             return false
+        }
+
+        fun findAllText(v: View, label: String): MutableList<View> {
+            val found = mutableListOf<View>()
+            fun walk(view: View) {
+                if (view is android.widget.TextView && view.text.toString() == label) found.add(view)
+                if (view is android.view.ViewGroup) {
+                    for (i in 0 until view.childCount) walk(view.getChildAt(i))
+                }
+            }
+            walk(v)
+            return found
         }
 
         fun findSeekBar(v: View): Boolean {
