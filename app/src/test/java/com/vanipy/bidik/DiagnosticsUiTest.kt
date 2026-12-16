@@ -81,9 +81,15 @@ class DiagnosticsUiTest {
         )
         // The exported bytes are a snapshot in the app cache, the only
         // path the FileProvider exposes (see res/xml/file_paths.xml).
-        val exported = File(activity.cacheDir, "diagnostics/bidik-diagnostics.txt")
-        assertTrue(exported.exists())
+        val exported = File(
+            activity.cacheDir, "diagnostics/bidik-diagnostics-" + DiagLog.stamp() + ".txt"
+        )
+        assertTrue("the export must be named with its own time: " + exported.name, exported.exists())
         val exportText = exported.readText()
+        assertTrue(
+            "the export must open with the build it came from",
+            exportText.startsWith("bidik " + BuildConfig.VERSION_NAME)
+        )
         assertTrue(exportText.contains("\"event\":\"end\""))
         assertTrue(exportText.contains("[details omitted]"))
         assertTrue(!exportText.contains("internal.example.test"))
