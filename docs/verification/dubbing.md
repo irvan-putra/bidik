@@ -245,3 +245,35 @@ this hit him immediately.
 
 The same as the rest of dubbing: the host has no microphone, so the take in
 the test is written into the spool directly rather than recorded.
+
+# Dubbed audio came out as noise (0.1.32)
+
+His 0.1.29 dub file, 16.36 s, 1280x720 h264 + AAC LC 44100 Hz mono 128 kbps:
+a valid audio track, right length, mean -18.1 dB, max -1.1 dB, crest 7.05.
+Levels were fine. The waveform showed the audio switching between loud and
+quiet every ~100 ms, and the loud stretches had exact-zero samples inside
+them, which is what a broken sample stream looks like, not a quiet room.
+
+## What the code did
+
+The spool wrote each chunk at a byte offset worked out from the clip's
+millisecond position: offset = ms * bytesPerMs. A 16-bit sample is two bytes
+and a millisecond at 44.1 kHz is 44.1 samples, so the offsets came out as
+0, 2028, 4057, 6085, 8114 - every other one odd. Each chunk after the first
+started half a sample late, so the take decoded as a stream of fragments.
+
+## What 0.1.32 does
+
+- `DubTimeline.byteOffset` is gone; positions are frames.
+- `DubCursor` counts frames and derives the byte offset as frames * 2.
+- `DubSpool.writeAtBytes` writes at a frame-derived offset only.
+- The recorder writes at `cursor.byteOffset`, which is always even.
+- `everySpoolOffsetLandsOnTheFrameGrid` walks the offsets the spool produces
+  and asserts each is even; `consecutiveChunksAreContiguousAndNeverOverlap`
+  asserts the chunks tile the take exactly. Both fail against 0.1.31.
+
+## Not verified
+
+The host has no microphone. The tests write into the spool directly rather
+than recording, so they prove the offsets are on the frame grid, not that a
+recorded take sounds right. That needs his A24.
