@@ -146,20 +146,24 @@ class MainActivity : AppCompatActivity() {
         // Main content: title, status, then one scrolling column with the
         // everyday sections. Section headers make the screen readable at a
         // glance.
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(TextView(this@MainActivity).apply {
-                text = "bidik"
-                textSize = 20f
-                setPadding(24, 8, 8, 8)
-                gravity = Gravity.CENTER_VERTICAL
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-        status = TextView(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(24, 8, 24, 8) }
+        // The title line carries the build he is running and the
+        // diagnostics, so both are one glance away on every screen.
         val diagnosticsBtn = Button(this).apply {
             text = "Diagnostics"
             setOnClickListener { showDiagnostics() }
         }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(TextView(this@MainActivity).apply {
+                text = "bidik " + BuildConfig.VERSION_NAME
+                textSize = 20f
+                setPadding(24, 8, 8, 8)
+                gravity = Gravity.CENTER_VERTICAL
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(diagnosticsBtn)
+        }
+        status = TextView(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(24, 8, 24, 8) }
 
         recordingsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         // Recording options, all visible at once: sliders for start
@@ -307,7 +311,6 @@ class MainActivity : AppCompatActivity() {
             addView(header)
             addView(status)
             addView(mainScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-            addView(diagnosticsBtn)
         }
 
         setContentView(content)

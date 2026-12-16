@@ -394,11 +394,24 @@ class TeleprompterActivity : AppCompatActivity() {
             addView(clipBtn, cell())
             addView(hideBtn, cell())
         }
+        // The status line and the build he is running share one row, the
+        // same way the home screen's title does.
+        val statusRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(statusLine, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(TextView(this@TeleprompterActivity).apply {
+                text = "bidik " + BuildConfig.VERSION_NAME
+                textSize = 12f
+                setTextColor(0xCCFFFFFF.toInt())
+                setPadding(dp(8), 0, 0, 0)
+            })
+        }
         panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(10))
             background = GradientDrawable().apply { setColor(0xCC000000.toInt()) }
-            addView(statusLine)
+            addView(statusRow)
             addView(progress)
             addView(scriptField)
             addView(micMeter)
