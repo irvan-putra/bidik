@@ -87,8 +87,8 @@ class DubSpoolTest {
     fun theLengthIsTheTimelineTheDubCovers() {
         val spool = spool()
         spool.writeAt(19_000, chunk(441, from = 1), 441)
-        // 19 s + 10 ms of audio written: the dub covers that much picture.
-        assertEquals(19_010L, spool.durationMs)
+        // 19 s of picture, plus 441 frames of 16 kHz audio: 27 ms more.
+        assertEquals(19_027L, spool.durationMs)
         spool.delete()
     }
 

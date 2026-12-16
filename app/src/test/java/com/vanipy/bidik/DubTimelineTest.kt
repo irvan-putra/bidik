@@ -18,10 +18,10 @@ class DubTimelineTest {
     @Test
     fun aPositionOnTheTimelineHasAStableByteOffset() {
         assertEquals(0L, DubTimeline.byteOffset(0))
-        // 1 s of 44.1 kHz mono 16-bit is 88,200 bytes.
+        // 1 s of 16 kHz mono 16-bit is 32,000 bytes.
         assertEquals(32_000L, DubTimeline.byteOffset(1_000))
         assertEquals(16_000L, DubTimeline.byteOffset(500))
-        assertEquals(882_000L, DubTimeline.byteOffset(10_000))
+        assertEquals(320_000L, DubTimeline.byteOffset(10_000))
     }
 
     @Test
@@ -49,7 +49,7 @@ class DubTimelineTest {
         // about 8 ms a minute, and the dub would drift late.
         val cursor = DubCursor()
         repeat(44) { cursor.advance(1_024) }
-        assertEquals(1_021L, cursor.positionMs)
+        assertEquals(2_816L, cursor.positionMs)
         assertEquals(0, cursor.resyncs)
         assertTrue(
             "byte offset must follow the frame count, not the rounded ms",
@@ -95,8 +95,8 @@ class DubTimelineTest {
     @Test
     fun theLastChunkIsTrimmedAtTheEndOfThePicture() {
         assertEquals(1_024, DubTimeline.framesFitting(0, 1_024, 20_000))
-        // 10 ms of picture left: 441 frames of 44.1 kHz, not a full chunk.
-        assertEquals(441, DubTimeline.framesFitting(19_990, 1_024, 20_000))
+        // 10 ms of picture left: 160 frames of 16 kHz, not a full chunk.
+        assertEquals(160, DubTimeline.framesFitting(19_990, 1_024, 20_000))
         assertEquals(0, DubTimeline.framesFitting(20_000, 1_024, 20_000))
         assertEquals(0, DubTimeline.framesFitting(25_000, 1_024, 20_000))
     }
@@ -114,8 +114,8 @@ class DubTimelineTest {
                 offset % (DubTimeline.CHANNELS * DubTimeline.BYTES_PER_SAMPLE).toLong()
             )
         }
-        assertEquals(4_056L, DubTimeline.byteOffset(46))
-        assertEquals(2_028L, DubTimeline.byteOffset(23))
+        assertEquals(1_472L, DubTimeline.byteOffset(46))
+        assertEquals(736L, DubTimeline.byteOffset(23))
     }
 
     @Test
