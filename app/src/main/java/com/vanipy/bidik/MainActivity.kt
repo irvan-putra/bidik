@@ -201,19 +201,25 @@ class MainActivity : AppCompatActivity() {
                     renderRecordSection()
                 }
             }
-            row.addView(sw)
+            row.addView(sw, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { rightMargin = 24 })
             return row to sw
         }
-        // Value options pair a discrete-step slider with a seconds
-        // field (numeric keyboard) so any value can be typed, not
-        // only the slider's steps. The chosen value also stays in
-        // the label: nothing can look greyed-out or truncated.
-        delayLabel = TextView(this).apply { setPadding(24, 8, 12, 0) }
+        // Value options pair a discrete-step slider with a seconds field
+        // (numeric keyboard) so any value can be typed, not only the
+        // slider's steps. His complaint on 0.1.34: the field sat below its
+        // slider with the underline running past the panel edge, so the
+        // number read as belonging to nothing. Label, slider and number now
+        // share one line, the number is a boxed field inside the panel's
+        // right edge, and the label no longer repeats the value.
+        delayLabel = TextView(this).apply { text = "Start delay" }
         delaySlider = android.widget.SeekBar(this).apply {
             max = RecordOptions.DELAY_CHOICES.size - 1
         }
         delayField = secondsField { RecordOptions.setDelaySeconds(this, it) }
-        autoStopLabel = TextView(this).apply { setPadding(24, 8, 12, 0) }
+        autoStopLabel = TextView(this).apply { text = "Auto-stop" }
         autoStopSlider = android.widget.SeekBar(this).apply {
             max = RecordOptions.AUTOSTOP_CHOICES.size - 1
         }
@@ -227,26 +233,8 @@ class MainActivity : AppCompatActivity() {
             renderRecordSection()
         })
         val optionsBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        optionsBox.addView(delayLabel)
-        optionsBox.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(delaySlider, LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(delayField, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { rightMargin = 24 })
-        })
-        optionsBox.addView(autoStopLabel)
-        optionsBox.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(autoStopSlider, LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(autoStopField, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { rightMargin = 24 })
-        })
+        optionsBox.addView(valueRow("Start delay", delaySlider, delayField))
+        optionsBox.addView(valueRow("Auto-stop", autoStopSlider, autoStopField))
         val (barsRow, barsSw) = optionSwitch("Hide system bars") {
             RecordOptions.setBarsHidden(this@MainActivity, it)
         }
@@ -306,7 +294,10 @@ class MainActivity : AppCompatActivity() {
             addView(android.widget.Space(this@MainActivity).apply {
                 minimumHeight = (28 * resources.displayMetrics.density).toInt()
             })
-            addView(recordBtn)
+            addView(recordBtn, LinearLayout.LayoutParams(-1, -2).apply {
+                leftMargin = 24
+                rightMargin = 24
+            })
         }
         val mainColumn = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -398,16 +389,13 @@ class MainActivity : AppCompatActivity() {
         recordBtn.text = if (activeName != null) "Stop recording" else "Record screen"
         updatingOptions = true
         val delay = RecordOptions.delaySeconds(this)
-        delayLabel.text = "Start delay: " +
-            (if (delay == 0) "off" else "$delay s")
         delaySlider.progress = sliderStep(RecordOptions.DELAY_CHOICES, delay)
-        delayField.setText(delay.toString())
+        if (delayField.text.toString() != delay.toString()) delayField.setText(delay.toString())
         val autoStop = RecordOptions.autoStopSeconds(this)
-        autoStopLabel.text = "Auto-stop: " +
-            (if (autoStop == 0) "off" else if (autoStop < 60) "$autoStop s"
-             else "${autoStop / 60} m")
         autoStopSlider.progress = sliderStep(RecordOptions.AUTOSTOP_CHOICES, autoStop)
-        autoStopField.setText(autoStop.toString())
+        if (autoStopField.text.toString() != autoStop.toString()) {
+            autoStopField.setText(autoStop.toString())
+        }
         barsSwitch.isChecked = RecordOptions.barsHidden(this)
         soundSwitch?.isChecked = RecordOptions.soundEnabled(this)
         micSwitch.isChecked = RecordOptions.micEnabled(this)
@@ -443,40 +431,47 @@ class MainActivity : AppCompatActivity() {
                 // squeezed every label, the way four once squeezed the
                 // file name itself.
                 if (file.extension == "mp4") {
+                    // Four buttons share the width inside the panel's side
+                    // padding: before this the last one ran off the edge and
+                    // read as "CLEAN U".
                     val editRow = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
+                        setPadding(24, 0, 24, 0)
                     }
                     editRow.addView(Button(this).apply {
                         text = "Trim"
                         setOnClickListener { showTrimExport(file) }
-                    })
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
                     editRow.addView(Button(this).apply {
                         text = "Dub"
                         setOnClickListener { startDub(file) }
-                    })
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
                     editRow.addView(Button(this).apply {
                         text = "Louder"
                         setOnClickListener { startLouder(file) }
-                    })
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
                     editRow.addView(Button(this).apply {
                         text = "Clean up"
                         setOnClickListener { startCleaning(file) }
-                    })
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
                     entry.addView(editRow)
                 }
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    setPadding(24, 0, 24, 0)
+                }
                 row.addView(Button(this).apply {
                     text = "View"
                     setOnClickListener { previewRecording(file) }
-                })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
                 row.addView(Button(this).apply {
                     text = "Share"
                     setOnClickListener { shareRecording(file) }
-                })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
                 row.addView(Button(this).apply {
                     text = "Delete"
                     setOnClickListener { confirmDeleteRecording(file) }
-                })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
                 entry.addView(row)
                 recordingsBox.addView(entry)
             }
@@ -490,9 +485,46 @@ class MainActivity : AppCompatActivity() {
      * guards against feedback when renderRecordSection fills the
      * field itself.
      */
+    /**
+     * One line for a value option: its label, its slider, and the number it
+     * is set to. The field is a boxed 64 dp cell inside the row's right
+     * padding, so it cannot drift below the slider or run past the panel.
+     */
+    private fun valueRow(label: String, slider: android.widget.SeekBar, field: EditText) =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(24, 6, 24, 6)
+            addView(TextView(this@MainActivity).apply {
+                text = label
+                textSize = 14f
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { rightMargin = 10 })
+            addView(slider, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(field, LinearLayout.LayoutParams(dp(64), -2).apply { leftMargin = 10 })
+            addView(TextView(this@MainActivity).apply {
+                text = "s"
+                textSize = 13f
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { leftMargin = 4 })
+        }
+
     private fun secondsField(onValue: (Int) -> Unit) = EditText(this).apply {
         inputType = android.text.InputType.TYPE_CLASS_NUMBER
-        setEms(3)
+        setEms(2)
+        maxLines = 1
+        gravity = Gravity.CENTER
+        textSize = 14f
+        setPadding(dp(4), dp(6), dp(4), dp(6))
+        background = android.graphics.drawable.GradientDrawable().apply {
+            setColor(0x22FFFFFF)
+            cornerRadius = dp(8).toFloat()
+            setStroke(dp(1), 0x66FFFFFF)
+        }
         addTextChangedListener(object : android.text.TextWatcher {
             override fun afterTextChanged(s: android.text.Editable?) {
                 if (updatingOptions) return
