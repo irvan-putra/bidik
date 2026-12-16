@@ -123,7 +123,11 @@ internal class DubRecorder(
                     cursor.positionMs, read, limitMs(), spool.sampleRate
                 )
                 if (frames > 0) {
-                    framesWritten += spool.writeAt(cursor.positionMs, buffer, frames)
+                    // Write where the cursor actually is, in bytes, not at
+                    // a position rounded back to a whole millisecond: the
+                    // rounding made consecutive chunks overlap by a few
+                    // samples and put half of them on odd byte offsets.
+                    framesWritten += spool.writeAtBytes(cursor.byteOffset, buffer, frames)
                     cursor.advance(frames)
                 }
             }

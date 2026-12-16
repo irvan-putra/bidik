@@ -31,14 +31,23 @@ object DubTimeline {
     fun bytesPerMs(sampleRate: Int = SAMPLE_RATE, channels: Int = CHANNELS): Double =
         sampleRate.toDouble() * channels * BYTES_PER_SAMPLE / 1000.0
 
-    /** Byte position in the spool for a point on the video's timeline. */
+    /**
+     * Byte position in the spool for a point on the video's timeline.
+     *
+     * Counted in whole frames and multiplied out afterwards. 0.1.25 to
+     * 0.1.31 multiplied milliseconds by bytes-per-millisecond first, so
+     * offsets like 4,057 came out odd - and a 16-bit sample cannot start
+     * on an odd byte. Every other chunk was written half a sample out of
+     * step with its neighbours and decoded as noise.
+     */
     fun byteOffset(
         positionMs: Long,
         sampleRate: Int = SAMPLE_RATE,
         channels: Int = CHANNELS
     ): Long {
         val clamped = positionMs.coerceAtLeast(0L)
-        return clamped * sampleRate * channels * BYTES_PER_SAMPLE / 1000L
+        val frames = clamped * sampleRate / 1000L
+        return frames * channels * BYTES_PER_SAMPLE
     }
 
     /** The video timeline position a spool byte offset sits at. */
@@ -115,34 +124,41 @@ internal class DubCursor(
     private val channels: Int = DubTimeline.CHANNELS,
     private val toleranceMs: Long = DubTimeline.DRIFT_TOLERANCE_MS
 ) {
-    private var cursorUs: Long = 0L
+    /**
+     * Where the next chunk goes, counted in frames. Frames, not
+     * milliseconds or microseconds: 0.1.25 to 0.1.31 rounded the position
+     * back to whole milliseconds before writing, so consecutive chunks
+     * overlapped by a few samples and half the writes landed on an odd
+     * byte - which turns 16-bit audio into noise.
+     */
+    private var frames: Long = 0L
 
     /** Times the player's position overruled the cursor. */
     var resyncs: Int = 0
         private set
 
-    val positionMs: Long get() = cursorUs / 1000L
+    val positionMs: Long get() = frames * 1000L / sampleRate
 
     /** Byte offset in the spool the next chunk goes to. */
-    val byteOffset: Long
-        get() = cursorUs * sampleRate / 1_000_000L * channels * DubTimeline.BYTES_PER_SAMPLE
+    val byteOffset: Long get() = frames * channels * DubTimeline.BYTES_PER_SAMPLE
 
     /** Start again from the player's position (a fresh dub). */
     fun anchor(playerMs: Long) {
-        cursorUs = playerMs.coerceAtLeast(0L) * 1000L
+        frames = playerMs.coerceAtLeast(0L) * sampleRate / 1000L
     }
 
     /** Move on by the frames just written. */
-    fun advance(frames: Int) {
-        if (frames <= 0) return
-        cursorUs += frames.toLong() * 1_000_000L / sampleRate
+    fun advance(count: Int) {
+        if (count <= 0) return
+        frames += count
     }
 
     /** Snap to the player when they disagree; true when it snapped. */
     fun resync(playerMs: Long): Boolean {
-        val playerUs = playerMs.coerceAtLeast(0L) * 1000L
-        if (kotlin.math.abs(playerUs - cursorUs) <= toleranceMs * 1000L) return false
-        cursorUs = playerUs
+        val target = playerMs.coerceAtLeast(0L) * sampleRate / 1000L
+        val driftMs = kotlin.math.abs(target - frames) * 1000L / sampleRate
+        if (driftMs <= toleranceMs) return false
+        frames = target
         resyncs++
         return true
     }
