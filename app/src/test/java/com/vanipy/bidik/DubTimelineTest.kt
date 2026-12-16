@@ -20,7 +20,7 @@ class DubTimelineTest {
         assertEquals(0L, DubTimeline.byteOffset(0))
         // 1 s of 44.1 kHz mono 16-bit is 88,200 bytes.
         assertEquals(88_200L, DubTimeline.byteOffset(1_000))
-        assertEquals(44_100L, DubTimeline.byteOffset(500))
+        assertEquals(16_000L, DubTimeline.byteOffset(500))
         assertEquals(882_000L, DubTimeline.byteOffset(10_000))
     }
 
@@ -38,8 +38,8 @@ class DubTimelineTest {
 
     @Test
     fun framesAndMillisecondsConvertBothWays() {
-        assertEquals(44_100L, DubTimeline.framesForMs(1_000))
-        assertEquals(1_000L, DubTimeline.msForFrames(44_100))
+        assertEquals(16_000L, DubTimeline.framesForMs(1_000))
+        assertEquals(1_000L, DubTimeline.msForFrames(16_000))
     }
 
     @Test

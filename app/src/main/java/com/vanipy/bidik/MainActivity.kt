@@ -104,7 +104,6 @@ class MainActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(diagnosticsBtn)
-            addView(hideBtn)
         }
         status = TextView(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(24, 8, 24, 8) }
 
