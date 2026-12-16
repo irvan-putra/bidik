@@ -277,3 +277,93 @@ started half a sample late, so the take decoded as a stream of fragments.
 The host has no microphone. The tests write into the spool directly rather
 than recording, so they prove the offsets are on the frame grid, not that a
 recorded take sounds right. That needs his A24.
+
+# The dub came out silent (0.1.33, and what 0.1.34 does about it)
+
+His 0.1.32 dub: AAC LC 44100 Hz mono, 16.42 s, a valid stream, peak -38.7
+dBFS, mean -53.1 dB, 6992 exact zeros out of 723968 samples. No structure
+at all - a uniform near-silence rather than a quiet recording of a voice.
+
+The boost could not have caused it: `AudioGain.gainFor` only ever raises,
+and stops at +24 dB. -62.7 + 24 = -38.7, so the boost was already at its
+ceiling on a take that arrived at about -63 dBFS.
+
+## What the code was checked for
+
+- Cursor and offsets: `DubCursor` counts frames, `advance` moves it after
+  each write, `byteOffset` is frames x channels x 2, so a write cannot
+  land off the frame grid, and the cursor sits at zero only while the
+  player does.
+- Take length: nothing downstream uses a millisecond length any more -
+  `DubMuxer` requires `spool.frames > 0` and walks `spool.lengthBytes`.
+- Boost: cannot produce zero, negative or NaN gain.
+- Last chunk: `framesFitting` trims a chunk at the picture's end and
+  returns 0 only once the cursor is already past it.
+
+## What his phone then showed (0.1.33, the diagnostics build)
+
+    {"stage":"dub","event":"levels",
+     "detail":"mic_peak=26 spool_peak=26 frames=728813 written=728813"}
+
+The microphone handed over a peak of 26 out of 32767 - the noise floor,
+about -62 dB - and the spool preserved exactly that. The write path is
+innocent, as `DubRecorderLevelTest` says independently. The same export
+has the camera path measuring 2211 at 17:08, so the phone's microphone
+works.
+
+## Why the app is still the place to fix it
+
+The dub's AudioRecord is 44100 Hz mono PCM 16-bit `AudioSource.MIC`, the
+same as the camera path's `buildMicRecord`. The same code recorded a loud
+take at 20:40 on 0.1.29; 0.1.30 to 0.1.32 changed the save path, the clip
+length and the spool write, none of them the microphone. The difference
+between the paths was never the configuration: the camera measures its
+microphone sources before recording (MicProbe, written for the silent-clip
+bug in 0.1.19) and the dub path never did.
+
+## What 0.1.34 does
+
+- Measures MIC and CAMCORDER at 44100 for 200 ms each before the take,
+  records with whichever answers (`MicProbe.chooseSource`), and logs
+  `dub mic_probe mic_peak=<mic> camcorder_peak=<camcorder> source=<...>`.
+- If both are silent it says so on the screen instead of saving a quiet
+  take.
+- `DubRecorder` takes the source as a parameter, so the choice is a
+  parameter of the recorder and not a constant inside it.
+
+## Not verified
+
+The source choice itself is device behaviour; only his phone can settle
+which source answers there. The tests cover the rule (live MIC kept,
+silent MIC gives way to a live CAMCORDER, both silent keeps MIC) and the
+record-to-spool path with a known tone and a silence gap. The AAC encode
+and the mux stay a phone check, because the build machine has no codec.
+
+# The mocked microphone (0.1.34)
+
+The recorder now takes its sound source as an argument, so a test can feed
+it a known signal. `DubRecorderLevelTest` sends 1 s of 440 Hz tone at half
+scale, half a second of digital silence and 1 s of tone through the real
+recorder, cursor and spool, and checks that the peak and the RMS come out
+within 0.01 of full scale and that the gap is still exactly zero. A second
+test runs the boost: a take at 10% of full scale lands just under full
+scale with nothing clamped. That single test covers both of tonight's
+defects - the byte-misaligned chunks and a take that arrives quiet.
+
+# Hide on the home screen (0.1.33, corrected in 0.1.34)
+
+0.1.33 hid the whole app. His words: "i meant that Hide button in home
+screen to hide the screen recording, not everything". 0.1.34 keeps the
+title row, the camera section and the saved clips, and hides only the
+status line and the "Screen recording" panel - its header, every option and
+the Record/Stop button - with the button reading Show until it is pressed
+again. `HideControlsTest` checks both directions and that the rest of the
+screen stays usable.
+
+# Diagnostics export (0.1.33)
+
+The export opens with a header - build, versionCode, device, Android
+version, time taken, entry count - the file name carries that same minute,
+the on-screen list leads every entry with its own clock time, and the dub
+recorder writes its `levels` and `mic_probe` lines. `DiagExportHeaderTest`
+covers the header, the timed viewer lines and the file name.
