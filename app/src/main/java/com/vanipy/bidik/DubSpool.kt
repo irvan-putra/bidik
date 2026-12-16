@@ -48,13 +48,21 @@ internal class DubSpool(
      * video's timeline. Returns how many frames went in (0 once the spool
      * is closed or there is nothing to write).
      */
-    fun writeAt(positionMs: Long, pcm: ShortArray, frames: Int): Int {
+    fun writeAt(positionMs: Long, pcm: ShortArray, frames: Int): Int =
+        writeAtBytes(DubTimeline.byteOffset(positionMs, sampleRate, channels), pcm, frames)
+
+    /**
+     * Writes [frames] frames at an exact byte position. The caller keeps
+     * that position on the frame grid; a write that starts mid-sample
+     * would tear the audio it lands beside.
+     */
+    fun writeAtBytes(byteOffset: Long, pcm: ShortArray, frames: Int): Int {
         require(frames >= 0 && frames * channels <= pcm.size) {
             "chunk does not fit the buffer"
         }
         if (frames == 0) return 0
         val raf = out ?: return 0
-        val start = DubTimeline.byteOffset(positionMs, sampleRate, channels)
+        val start = byteOffset.coerceAtLeast(0L)
         val bytes = ByteArray(frames * channels * DubTimeline.BYTES_PER_SAMPLE)
         var i = 0
         for (s in 0 until frames * channels) {

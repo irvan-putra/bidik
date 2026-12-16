@@ -102,6 +102,41 @@ class DubTimelineTest {
     }
 
     @Test
+    fun everySpoolOffsetLandsOnTheFrameGrid() {
+        // 16-bit samples cannot start on an odd byte. 46 ms used to come
+        // out as 4,057 bytes, which put that chunk half a sample out of
+        // step with its neighbours and turned it into noise.
+        for (ms in 0L..2_000L) {
+            val offset = DubTimeline.byteOffset(ms)
+            assertEquals(
+                "offset for $ms ms must be a whole number of frames",
+                0L,
+                offset % (DubTimeline.CHANNELS * DubTimeline.BYTES_PER_SAMPLE).toLong()
+            )
+        }
+        assertEquals(4_056L, DubTimeline.byteOffset(46))
+        assertEquals(2_028L, DubTimeline.byteOffset(23))
+    }
+
+    @Test
+    fun consecutiveChunksAreContiguousAndNeverOverlap() {
+        val cursor = DubCursor()
+        cursor.anchor(0)
+        var previous = cursor.byteOffset
+        assertEquals(0L, previous)
+        repeat(60) {
+            cursor.advance(1_024)
+            val now = cursor.byteOffset
+            assertEquals(
+                "a 1,024-frame chunk must advance the spool by exactly its own size",
+                1_024L * DubTimeline.CHANNELS * DubTimeline.BYTES_PER_SAMPLE,
+                now - previous
+            )
+            previous = now
+        }
+    }
+
+    @Test
     fun theClockShowsMinutesAndSeconds() {
         assertEquals("0:00", DubTimeline.clock(0))
         assertEquals("0:07", DubTimeline.clock(7_400))
