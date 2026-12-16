@@ -150,6 +150,32 @@ class DubScreenTest {
         )
     }
 
+    @Test
+    fun aTakeThatReachedTheEndOfThePictureCanStillBeSaved() {
+        // The exact state of his screenshot: 0:16 / 0:16, PLAY live, and
+        // SAVE DUB grey after the clip had played to its end.
+        val activity = open("bidik-20261216-202222-trim.mp4")
+        val spool = activity.spoolForTest()
+        assertTrue("the take needs somewhere to live", spool != null)
+        spool!!.writeAt(0, ShortArray(480) { 1_000 }, 480)
+
+        activity.pictureEndedForTest()
+
+        val root = activity.window.decorView
+        assertTrue(
+            "a finished take must be savable: ${activity.statusTextForTest()}",
+            findButtonView(root, "Save dub")?.isEnabled == true
+        )
+        assertTrue(
+            "the status must say the take is there: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().startsWith("recorded")
+        )
+        assertTrue(
+            "the status must not ask him to start again",
+            !activity.statusTextForTest().startsWith("press Play")
+        )
+    }
+
     companion object {
         fun findTextureView(v: View): TextureView? {
             if (v is TextureView) return v

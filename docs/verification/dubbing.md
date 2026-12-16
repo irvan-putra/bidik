@@ -209,3 +209,39 @@ The picture itself: no decoder on the host, so whether the TextureView shows
 the frames on his A24 is still a phone question, narrowed by the new
 diagnostics. The script's on-screen position and the drag are checked as
 geometry, not on a phone.
+
+# Save dub stayed grey after the clip reached its end (0.1.30)
+
+His screenshot on 0.1.29: a 16 s trimmed clip at 0:16 / 0:16, PLAY and CLOSE
+live, SAVE DUB grey, and the status line asking him to press Play.
+
+## What the code did
+
+`refreshStatus` decided the save button from `recorder?.framesWritten`, the
+frame count of the live `DubRecorder` object. When the picture reaches its
+end, the completion handler calls `stopRecorder`, which deliberately drops
+that object (`this.recorder = null`). From then on the frame count read as
+zero, so the button disabled itself and the status fell through to "press
+Play to start" - while the audio was sitting in the spool the whole time.
+
+So: SAVE DUB required a take that was still being recorded, not a take that
+existed. Playing the clip to its end is the normal way to dub, which is why
+this hit him immediately.
+
+## What 0.1.30 does
+
+- The save button and the status read `spool.frames`, which is where the take
+  actually lives. A finished take stays savable.
+- The end of the picture is now a named `onPictureEnded()` with its own
+  `dub ended` log line carrying the spool's frame count and the player
+  position, so a second report of this shape shows the take's size.
+- A recorder that failed mid-take is logged as `dub failed` at the stop
+  instead of being silent.
+- `DubScreenTest.aTakeThatReachedTheEndOfThePictureCanStillBeSaved` puts a
+  chunk of take in the spool, runs the completion path, and asserts Save dub
+  is enabled and the status says "recorded...". It fails against 0.1.29.
+
+## Not verified
+
+The same as the rest of dubbing: the host has no microphone, so the take in
+the test is written into the spool directly rather than recorded.
