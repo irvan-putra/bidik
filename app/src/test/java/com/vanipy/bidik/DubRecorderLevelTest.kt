@@ -71,22 +71,31 @@ class DubRecorderLevelTest {
         try {
             val amplitude = 0.5
             val input = tone(1.0, amplitude) + silence(0.5) + tone(1.0, amplitude)
-            val mic = FakeMic(input)
+            // Two seconds of tone past the end of the clip: the source never
+            // runs dry during the take, so the recorder is stopped by the
+            // test rather than by the microphone going quiet.
+            val mic = FakeMic(input + tone(2.0, amplitude))
             val recorder = DubRecorder(
                 spool = spool,
                 isPlaying = { true },
                 playerPositionMs = { DubTimeline.msForFrames(mic.served.toLong()) },
-                // Half a second of room past the end: the recorder trims a
-                // chunk at the picture's end, and whole-millisecond
-                // rounding would otherwise shave the last frames off.
-                limitMs = { DubTimeline.msForFrames(input.size.toLong()) + 500 },
+                // The clip ends where the signal ends: the recorder trims a
+                // chunk at the picture's end, so the last frames can be a
+                // few short of the input.
+                limitMs = { DubTimeline.msForFrames(input.size.toLong()) },
                 mic = mic
             )
             recorder.prepare()
             recorder.start()
             val deadline = System.currentTimeMillis() + 15_000
-            while (spool.frames < input.size && System.currentTimeMillis() < deadline) {
-                Thread.sleep(5)
+            var last = -1L
+            while (System.currentTimeMillis() < deadline) {
+                Thread.sleep(20)
+                val now = spool.frames
+                // Done when the writes stop growing: the cursor has reached
+                // the end of the clip.
+                if (now == last && now > 0) break
+                last = now
             }
             recorder.stop()
             assertFalse("the recorder must not report a failure", recorder.hasFailed)
