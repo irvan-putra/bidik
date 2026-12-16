@@ -343,6 +343,9 @@ class MainActivity : AppCompatActivity() {
         confirmLouder(file, plan)
 
     private fun confirmLouder(file: File, plan: AudioLoudness.Plan) {
+        // The measurement is over. Nothing about it may stay on screen while
+        // he reads the confirmation, or after he leaves it by any route.
+        status.text = ""
         val peak = plan.levels.peakDb.toInt()
         val mean = plan.levels.meanDb.toInt()
         val gain = plan.gainDb.toInt()
@@ -433,6 +436,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmCleaning(file: File, plan: SoundCleaner.Plan) {
+        // Same rule as the louder confirmation: the measurement is over, so
+        // no part of it may stay on screen through the dialog or after it.
+        status.text = ""
         val peak = plan.levels.peakDb.toInt()
         val mean = plan.levels.meanDb.toInt()
         AlertDialog.Builder(this)
