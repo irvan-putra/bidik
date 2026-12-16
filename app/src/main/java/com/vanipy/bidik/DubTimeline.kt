@@ -15,8 +15,18 @@ package com.vanipy.bidik
  * microphone or a file.
  */
 object DubTimeline {
-    /** 44.1 kHz mono, the rate the recorder and the encoder both use. */
-    const val SAMPLE_RATE = 44_100
+    /**
+     * 16 kHz mono, the rate the recorder and the encoder both use.
+     *
+     * It used to be 44.1 kHz. His phone, and its diagnostics, settled the
+     * question: the same probe function measures thousands of counts at
+     * 16 kHz (the camera path has always used that rate) and the noise
+     * floor at 44.1 kHz mono, on both the MIC and the CAMCORDER source. So
+     * the dub recorder was asking for a capture configuration the device
+     * does not feed, and it got silence rather than an error. 16 kHz is the
+     * rate a phone call uses, which is plenty for a spoken dub.
+     */
+    const val SAMPLE_RATE = 16_000
     const val CHANNELS = 1
     const val BYTES_PER_SAMPLE = 2
 
