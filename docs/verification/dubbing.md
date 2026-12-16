@@ -367,3 +367,50 @@ version, time taken, entry count - the file name carries that same minute,
 the on-screen list leads every entry with its own clock time, and the dub
 recorder writes its `levels` and `mic_probe` lines. `DiagExportHeaderTest`
 covers the header, the timed viewer lines and the file name.
+
+# The dub came out silent because of the capture rate (0.1.35)
+
+His 0.1.34 diagnostics settled it, and the evidence was inside one export:
+the same probe function, on the same phone, measuring the same two sources.
+
+- camera path, MicProbe at its own 16 kHz: mic_peak 1376, 2211, 1303, mic_test 9559.
+- dub path, MicProbe called at the dub's 44.1 kHz: mic_peak 15 and 13, camcorder 24 and 19.
+
+So the microphone works, both sources work, and the write path preserves
+whatever it is given. What was broken was the capture configuration: this
+phone does not feed a 44.1 kHz mono AudioRecord. It does not fail to
+initialise either, which is why the recorder's state check passed and the
+take was accepted - it delivers the noise floor.
+
+`DubTimeline.SAMPLE_RATE` is now 16 kHz. The spool, the frame maths, the
+cursor and the AAC encoder all take the rate from that one constant, so the
+whole chain follows, and 16 kHz mono is the rate a phone call uses.
+
+## What to look for next time
+
+The `dub mic_probe` line in his diagnostics. At 16 kHz it should read in the
+thousands. If it reads tens, the rate was not the whole story and the next
+thing to check is the phone's capture route while the player runs.
+
+# The home screen is the clips (0.1.35)
+
+He settled the shape after a night of moving sections around: "the home
+screen is mostly about the clips we have".
+
+- `MainActivity` is the clip list with two buttons, "Camera with the script"
+  and "Record the screen". It renders through `renderClips()` and refreshes
+  on resume, so a clip made on either recorder is in the list on the way
+  back.
+- `ScreenRecordActivity` is new and owns the whole screen recording panel:
+  start delay, auto stop, the six switches, the Record/Stop button, the
+  status line, the consent and permission flow, and Hide - which takes the
+  panel and the status line out of the shot, leaving the title row with Show.
+- Each slider's value sits on its own line with its label and slider, in a
+  boxed field inside the panel's right edge; switches clear of the edge; the
+  Record button is inset; the clip action buttons share the width so none is
+  clipped. That was his complaint on 0.1.34: "these are not in same line are
+  confusing".
+
+Tests: `HomeScreenTest` covers the home screen, the screen recording screen,
+Hide and the one-line value rows; `MainActivityRenderTest` follows the new
+home.
