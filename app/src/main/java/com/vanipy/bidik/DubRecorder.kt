@@ -26,9 +26,65 @@ internal class DubRecorder(
     private val spool: DubSpool,
     private val isPlaying: () -> Boolean,
     private val playerPositionMs: () -> Long,
-    private val limitMs: () -> Long
+    private val limitMs: () -> Long,
+    /** The sound source. Null means the phone's microphone. A test passes a
+     *  generated signal here, so the record-and-spool path can be measured
+     *  on a machine with no microphone. */
+    private val mic: Mic? = null
 ) {
-    private var record: AudioRecord? = null
+    /**
+     * The one thing the recorder needs from the sound source: interleaved
+     * 16-bit frames. [AudioRecord] is the phone's implementation; a test
+     *  supplies its own, which is what makes a known tone measurable at the
+     *  end of the spool.
+     */
+    internal interface Mic {
+        fun start()
+        /** Fills [count] shorts from [offset]; 0 when nothing is ready yet. */
+        fun read(buffer: ShortArray, offset: Int, count: Int): Int
+        fun release()
+    }
+
+    /** The phone's microphone as a [Mic]. */
+    private class AudioRecordMic(
+        private val sampleRate: Int,
+        private val channels: Int
+    ) : Mic {
+        private var record: AudioRecord? = null
+
+        override fun start() {
+            val min = AudioRecord.getMinBufferSize(
+                sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+            )
+            val source = AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                maxOf(min * 2, FRAMES * DubTimeline.BYTES_PER_SAMPLE * 8)
+            )
+            check(source.state == AudioRecord.STATE_INITIALIZED) { "the microphone was refused" }
+            record = source
+            source.startRecording()
+        }
+
+        override fun read(buffer: ShortArray, offset: Int, count: Int): Int =
+            record?.read(buffer, offset, count) ?: 0
+
+        override fun release() {
+            try {
+                record?.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                record?.release()
+            } catch (_: Exception) {
+            }
+            record = null
+        }
+    }
+
+    private var record: Mic? = null
     private var thread: Thread? = null
 
     @Volatile private var running = false
@@ -48,24 +104,13 @@ internal class DubRecorder(
     @SuppressLint("MissingPermission") // The caller checked the runtime grant.
     fun prepare() {
         if (record != null) return
-        val min = AudioRecord.getMinBufferSize(
-            spool.sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-        )
-        val source = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            spool.sampleRate,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-            maxOf(min * 2, FRAMES * DubTimeline.BYTES_PER_SAMPLE * 8)
-        )
-        check(source.state == AudioRecord.STATE_INITIALIZED) { "the microphone was refused" }
-        record = source
+        record = mic ?: AudioRecordMic(spool.sampleRate, spool.channels)
     }
 
     /** Starts capturing; throws if the phone refuses to start the source. */
     fun start() {
         val source = record ?: throw IllegalStateException("prepare() first")
-        source.startRecording()
+        source.start()
         cursor.anchor(playerPositionMs())
         running = true
         thread = Thread({ loop() }, "bidik-dub").apply { start() }
@@ -88,10 +133,6 @@ internal class DubRecorder(
 
     fun releaseQuietly() {
         running = false
-        try {
-            record?.stop()
-        } catch (_: Exception) {
-        }
         try {
             record?.release()
         } catch (_: Exception) {
