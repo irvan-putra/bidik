@@ -760,17 +760,41 @@ class DubActivity : AppCompatActivity() {
 
     private fun startRecorder(): Boolean {
         val spool = this.spool ?: return false
+        // The camera path has always measured both microphone sources before
+        // recording, which is why it never ships a silent clip. The dub path
+        // opened MIC and hoped: his take on 0.1.33 came back at the noise
+        // floor (mic_peak=26 of 32767) with a phone whose camera mic measured
+        // 2211 the same day. Measuring first, at the rate the dub records at,
+        // and taking the source that answers, is the fix and the evidence in
+        // one step.
+        val micPeak = MicProbe.measure(android.media.MediaRecorder.AudioSource.MIC, sampleRate = spool.sampleRate)
+        val camcorderPeak = MicProbe.measure(
+            android.media.MediaRecorder.AudioSource.CAMCORDER, sampleRate = spool.sampleRate
+        )
+        val source = MicProbe.chooseSource(micPeak, camcorderPeak)
+        val sourceName = if (source == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
+        DiagLog.log(
+            this, "dub", "mic_probe",
+            detail = "mic_peak=$micPeak camcorder_peak=$camcorderPeak source=$sourceName"
+        )
         val recorder = DubRecorder(
             spool,
             isPlaying = { playing },
             playerPositionMs = { player?.currentPosition?.toLong() ?: 0L },
-            limitMs = { durationMs }
+            limitMs = { durationMs },
+            source = source
         )
         return try {
             recorder.prepare()
             recorder.start()
             this.recorder = recorder
             recorderStarted = true
+            if (!MicProbe.hasSignal(maxOf(micPeak, camcorderPeak))) {
+                // Both sources delivered nothing: say so now rather than
+                // letting him dub into a quiet file and find out afterwards.
+                statusText.text = "the microphone is delivering silence - check the phone's mic " +
+                    "and that no other app is using it"
+            }
             applyPlayerVolume()
             DiagLog.log(this, "dub", "start", detail = "ms=$durationMs")
             true

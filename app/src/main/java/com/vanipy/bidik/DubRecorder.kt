@@ -30,7 +30,11 @@ internal class DubRecorder(
     /** The sound source. Null means the phone's microphone. A test passes a
      *  generated signal here, so the record-and-spool path can be measured
      *  on a machine with no microphone. */
-    private val mic: Mic? = null
+    private val mic: Mic? = null,
+    /** Which microphone source to open. The camera path already picks the
+     *  source that actually delivers a signal (see [MicProbe]); the dub path
+     *  did not, and shipped a take at the noise floor. */
+    private val source: Int = MediaRecorder.AudioSource.MIC
 ) {
     /**
      * The one thing the recorder needs from the sound source: interleaved
@@ -48,7 +52,8 @@ internal class DubRecorder(
     /** The phone's microphone as a [Mic]. */
     private class AudioRecordMic(
         private val sampleRate: Int,
-        private val channels: Int
+        private val channels: Int,
+        private val source: Int
     ) : Mic {
         private var record: AudioRecord? = null
 
@@ -56,16 +61,16 @@ internal class DubRecorder(
             val min = AudioRecord.getMinBufferSize(
                 sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
             )
-            val source = AudioRecord(
-                MediaRecorder.AudioSource.MIC,
+            val record = AudioRecord(
+                source,
                 sampleRate,
                 AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT,
                 maxOf(min * 2, FRAMES * DubTimeline.BYTES_PER_SAMPLE * 8)
             )
-            check(source.state == AudioRecord.STATE_INITIALIZED) { "the microphone was refused" }
-            record = source
-            source.startRecording()
+            check(record.state == AudioRecord.STATE_INITIALIZED) { "the microphone was refused" }
+            this.record = record
+            record.startRecording()
         }
 
         override fun read(buffer: ShortArray, offset: Int, count: Int): Int =
@@ -112,7 +117,7 @@ internal class DubRecorder(
     @SuppressLint("MissingPermission") // The caller checked the runtime grant.
     fun prepare() {
         if (record != null) return
-        record = mic ?: AudioRecordMic(spool.sampleRate, spool.channels)
+        record = mic ?: AudioRecordMic(spool.sampleRate, spool.channels, source)
     }
 
     /** Starts capturing; throws if the phone refuses to start the source. */

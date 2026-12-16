@@ -56,6 +56,7 @@ object DiagLog {
             Regex("sensor=\\d+ rotation=\\d+ front=(?:true|false)"),
             Regex("(?:mic|camcorder)_peak=-?\\d+"),
             Regex("mic_peak=\\d+ spool_peak=\\d+ frames=\\d+ written=\\d+"),
+            Regex("mic_peak=-?\\d+ camcorder_peak=-?\\d+ source=(?:mic|camcorder)"),
             Regex("top=-?\\d+ screen=\\d+"),
             Regex("path=(?:sequential|seek) sampled=\\d+ of \\d+ candidates=\\d+"),
             Regex("store=(?:empty|[A-Za-z0-9.\\-]+:\\d+(?: [A-Za-z0-9.\\-]+:\\d+)*)"),
