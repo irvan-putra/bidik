@@ -48,27 +48,16 @@ class MainActivityRenderTest {
         FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("render missing: $out", out.exists() && out.length() > 5_000)
 
-        assertTrue("Record screen button must be present", findButton(root, "Record screen"))
+        // The home screen is the clips, with one button per recorder. The
+        // screen recording settings live on their own screen now, so none of
+        // them may appear here.
+        assertTrue("the camera recorder must be present", findButton(root, "Camera with the script"))
+        assertTrue("the screen recorder must be present", findButton(root, "Record the screen"))
         assertTrue("Diagnostics button must be on the main screen", findButton(root, "Diagnostics"))
         assertTrue("the page-capture Run button must be gone", !findButton(root, "Run capture"))
-        assertTrue("the old Menu button must be gone", !findButton(root, "Menu"))
-
-        // Options: sliders show the chosen value in their label;
-        // on/off options carry full-width labels that cannot
-        // truncate ("Motion" must never render as "Motio").
-        // The value lives in its own field on the slider's line now, so the
-        // label names the option and the field carries the number.
-        assertTrue("Start delay label missing", findText(root, "Start delay"))
-        assertTrue("Auto-stop label missing", findText(root, "Auto-stop"))
-        assertTrue("Start delay value missing", findText(root, "3"))
-        assertTrue("Auto-stop value missing", findText(root, "0"))
-        assertTrue("Start delay slider missing", findSeekBar(root))
-        assertTrue("no leftover segment buttons", !findButton(root, "3s") && !findButton(root, "3S"))
-        assertTrue(findText(root, "Hide system bars"))
-        assertTrue(findText(root, "Microphone"))
-        assertTrue(findText(root, "Motion log (CSV sidecar)"))
-        assertTrue(findText(root, "Motion dot in the video"))
-        assertTrue(findText(root, "Handycam shake"))
+        assertTrue("the record button must not be on the home screen", !findButton(root, "Record screen"))
+        assertTrue("the delay setting must not be here", findText(root, "Start delay") == null)
+        assertTrue("the shake setting must not be here", findText(root, "Handycam shake") == null)
 
         // The recording name sits on its own full-width line.
         assertTrue(

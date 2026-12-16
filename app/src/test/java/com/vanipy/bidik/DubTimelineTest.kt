@@ -32,7 +32,7 @@ class DubTimelineTest {
     @Test
     fun theOffsetAndThePositionAreInverses() {
         assertEquals(1_000L, DubTimeline.positionMsFor(32_000))
-        assertEquals(10_000L, DubTimeline.positionMsFor(882_000))
+        assertEquals(10_000L, DubTimeline.positionMsFor(320_000))
         assertEquals(0L, DubTimeline.positionMsFor(-4_000))
     }
 
