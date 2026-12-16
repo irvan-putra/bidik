@@ -50,43 +50,32 @@ internal class DubRecorder(
     }
 
     /** The phone's microphone as a [Mic]. */
+    /**
+     * The microphone, through the same capture the camera screen uses.
+     *
+     * This class used to build its own AudioRecord. On his phone that copy
+     * returned tens of counts while the camera screen's returned thousands
+     * from the same source at the same rate, and one evening of patching
+     * produced noise, silence and a take 40 dB down. There is no second
+     * capture any more: [MicCapture] is the only place a microphone is
+     * opened, and both screens go through it.
+     */
     private class AudioRecordMic(
         private val sampleRate: Int,
         private val channels: Int,
         private val source: Int
     ) : Mic {
-        private var record: AudioRecord? = null
+        private val capture = MicCapture(source, sampleRate)
 
         override fun start() {
-            val min = AudioRecord.getMinBufferSize(
-                sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-            )
-            val record = AudioRecord(
-                source,
-                sampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(min * 2, FRAMES * DubTimeline.BYTES_PER_SAMPLE * 8)
-            )
-            check(record.state == AudioRecord.STATE_INITIALIZED) { "the microphone was refused" }
-            this.record = record
-            record.startRecording()
+            check(capture.open()) { "the microphone was refused" }
+            check(capture.start()) { "the microphone was refused" }
         }
 
         override fun read(buffer: ShortArray, offset: Int, count: Int): Int =
-            record?.read(buffer, offset, count) ?: 0
+            capture.read(buffer, offset, count)
 
-        override fun release() {
-            try {
-                record?.stop()
-            } catch (_: Exception) {
-            }
-            try {
-                record?.release()
-            } catch (_: Exception) {
-            }
-            record = null
-        }
+        override fun release() = capture.release()
     }
 
     private var record: Mic? = null
