@@ -662,15 +662,15 @@ class TeleprompterActivity : AppCompatActivity() {
      * Asks for the clip length and takes any number of seconds he types,
      * between [TeleprompterScript.MIN_CLIP_SECONDS] and
      * [TeleprompterScript.MAX_CLIP_SECONDS]. The quick lengths are there for
-     * one tap; the field is the point, so a clip can be 7 s or 45 s or 90 s
-     * without stepping through presets.
+     * one tap; the field is the point, so a clip can be 7 s or 90 s without
+     * stepping through presets. 20 s is where a fresh install starts.
      */
     internal fun showClipLengthDialog() {
+        if (recording) return
         val field = android.widget.EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             setText((clipMs / 1000).toString())
             setSelection(text.length)
-            setPadding(dp(20), dp(8), dp(20), dp(8))
         }
         val quick = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -681,7 +681,7 @@ class TeleprompterActivity : AppCompatActivity() {
                         field.setText((choice / 1000).toString())
                         field.setSelection(field.text.length)
                     }
-                }, LinearLayout.LayoutParams(0, -2, 1f))
+                }, cell())
             }
         }
         val column = LinearLayout(this).apply {
@@ -711,15 +711,13 @@ class TeleprompterActivity : AppCompatActivity() {
      * button, the countdown and the status line agree with it.
      */
     internal fun setClipSeconds(seconds: Int) {
+        if (recording) return
         clipMs = TeleprompterScript.clipMsForSeconds(seconds)
         TeleprompterScript.setClipMs(this, clipMs)
         if (::clipBtn.isInitialized) clipBtn.text = "Clip " + TeleprompterScript.clipLabel(clipMs)
         progress.max = clipMs.toInt()
-        if (::statusLine.isInitialized && !recording) {
-            statusLine.text = "ready - the clip stops itself at ${clipMs / 1000} seconds"
-        }
+        refreshSoundState()
         DiagLog.log(this, "camera", "clip-length", detail = "seconds=${clipMs / 1000}")
-    }
     }
 
     /** Left preset: against the left edge, where the lens is in landscape. */
