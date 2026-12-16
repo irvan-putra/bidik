@@ -20,15 +20,23 @@ object TeleprompterScript {
     const val CLIP_MS = 20_000L
 
     /**
-     * The lengths the Clip button offers, in milliseconds. Five seconds is
-     * short enough to rehearse a line; a minute is long enough for a
-     * paragraph; 20 s stays the default so a fresh install behaves as it
-     * always has.
+     * The quick lengths offered beside the typed field, in milliseconds.
+     * Five seconds is short enough to rehearse a line; a minute is long
+     * enough for a paragraph. They are shortcuts only - the field takes any
+     * number between [MIN_CLIP_SECONDS] and [MAX_CLIP_SECONDS].
      */
     val CLIP_CHOICES_MS = longArrayOf(5_000L, 10_000L, 15_000L, 20_000L, 30_000L, 45_000L, 60_000L)
 
-    const val MIN_CLIP_MS = 5_000L
-    const val MAX_CLIP_MS = 60_000L
+    /**
+     * The typed range: 2 s is the shortest clip the camera still fills with
+     * usable frames (its first frame lands late), and 5 minutes is the
+     * longest a self-stopping clip should run before the file gets big
+     * enough to be a mistake rather than a clip.
+     */
+    const val MIN_CLIP_SECONDS = 2
+    const val MAX_CLIP_SECONDS = 300
+    const val MIN_CLIP_MS = MIN_CLIP_SECONDS * 1_000L
+    const val MAX_CLIP_MS = MAX_CLIP_SECONDS * 1_000L
 
     /** The countdown before recording starts, in seconds. */
     const val COUNTDOWN_SECONDS = 3
@@ -59,12 +67,15 @@ object TeleprompterScript {
             .edit().putLong(KEY_CLIP_MS, ms.coerceIn(MIN_CLIP_MS, MAX_CLIP_MS)).apply()
     }
 
-    /** The next length in the button's cycle, wrapping back to the shortest. */
-    fun nextClipMs(current: Long): Long {
-        val at = CLIP_CHOICES_MS.indexOfFirst { it == current }
-        if (at < 0) return CLIP_MS
-        return CLIP_CHOICES_MS[(at + 1) % CLIP_CHOICES_MS.size]
+    /** A typed length in seconds, held inside the range; null if not a number. */
+    fun parseClipSeconds(text: String): Int? {
+        val typed = text.trim().toIntOrNull() ?: return null
+        return typed.coerceIn(MIN_CLIP_SECONDS, MAX_CLIP_SECONDS)
     }
+
+    /** Milliseconds for a typed length, held inside the same range. */
+    fun clipMsForSeconds(seconds: Int): Long =
+        seconds.coerceIn(MIN_CLIP_SECONDS, MAX_CLIP_SECONDS) * 1_000L
 
     /** The length in whole seconds, for a button or a status line. */
     fun clipLabel(ms: Long): String = "${ms / 1000}s"

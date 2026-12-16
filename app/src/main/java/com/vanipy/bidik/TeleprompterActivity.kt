@@ -384,7 +384,7 @@ class TeleprompterActivity : AppCompatActivity() {
         }
         clipBtn = Button(this).apply {
             text = "Clip " + TeleprompterScript.clipLabel(clipMs)
-            setOnClickListener { cycleClipLength() }
+            setOnClickListener { showClipLengthDialog() }
         }
         val buttonRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -659,18 +659,67 @@ class TeleprompterActivity : AppCompatActivity() {
     }
 
     /**
-     * Steps the clip length on: 5, 10, 15, 20, 30, 45, 60 seconds and round
-     * again. 20 s is where a fresh install starts, so nothing changes for
-     * him unless he presses it.
+     * Asks for the clip length and takes any number of seconds he types,
+     * between [TeleprompterScript.MIN_CLIP_SECONDS] and
+     * [TeleprompterScript.MAX_CLIP_SECONDS]. The quick lengths are there for
+     * one tap; the field is the point, so a clip can be 7 s or 45 s or 90 s
+     * without stepping through presets.
      */
-    internal fun cycleClipLength() {
-        if (recording) return
-        clipMs = TeleprompterScript.nextClipMs(clipMs)
+    internal fun showClipLengthDialog() {
+        val field = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText((clipMs / 1000).toString())
+            setSelection(text.length)
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        val quick = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            for (choice in TeleprompterScript.CLIP_CHOICES_MS) {
+                addView(Button(this@TeleprompterActivity).apply {
+                    text = TeleprompterScript.clipLabel(choice)
+                    setOnClickListener {
+                        field.setText((choice / 1000).toString())
+                        field.setSelection(field.text.length)
+                    }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+        }
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+            addView(TextView(this@TeleprompterActivity).apply {
+                text = "Clip length in seconds (" +
+                    TeleprompterScript.MIN_CLIP_SECONDS + " to " +
+                    TeleprompterScript.MAX_CLIP_SECONDS + ")"
+            })
+            addView(field)
+            addView(quick)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Clip length")
+            .setView(column)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Set") { _, _ ->
+                val typed = TeleprompterScript.parseClipSeconds(field.text.toString())
+                if (typed != null) setClipSeconds(typed)
+            }
+            .show()
+    }
+
+    /**
+     * Sets the clip length in seconds, held inside the range, and makes the
+     * button, the countdown and the status line agree with it.
+     */
+    internal fun setClipSeconds(seconds: Int) {
+        clipMs = TeleprompterScript.clipMsForSeconds(seconds)
         TeleprompterScript.setClipMs(this, clipMs)
         if (::clipBtn.isInitialized) clipBtn.text = "Clip " + TeleprompterScript.clipLabel(clipMs)
         progress.max = clipMs.toInt()
-        refreshSoundState()
+        if (::statusLine.isInitialized && !recording) {
+            statusLine.text = "ready - the clip stops itself at ${clipMs / 1000} seconds"
+        }
         DiagLog.log(this, "camera", "clip-length", detail = "seconds=${clipMs / 1000}")
+    }
     }
 
     /** Left preset: against the left edge, where the lens is in landscape. */
