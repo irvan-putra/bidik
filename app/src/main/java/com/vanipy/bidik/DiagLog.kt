@@ -41,7 +41,15 @@ object DiagLog {
         "the microphone answers only while a player is open",
         "the microphone answers with a player open and with none",
         "the microphone is quiet both ways while the camcorder source answers",
-        "the microphone is quiet with a player open and with none"
+        "the microphone is quiet with a player open and with none",
+        // AudioRoute verdicts.
+        "the system says the microphone is muted",
+        "the phone is recording through a bluetooth headset",
+        "the phone is recording through a wired headset",
+        "the phone is recording through a usb microphone",
+        "the recorder is not on the built-in microphone",
+        "the system offers no input device",
+        "the recorder is on the built-in microphone"
     )
 
     /** Keep only small, known-safe detail shapes. Never pass free-form text. */
@@ -74,6 +82,10 @@ object DiagLog {
             Regex("mic_peak=-?\\d+ camcorder_peak=-?\\d+"),
             Regex("mic_no_player=-?\\d+ camcorder_no_player=-?\\d+ " +
                 "mic_with_player=-?\\d+ camcorder_with_player=-?\\d+"),
+            Regex("inputs=\\d+ selected=(?:none|builtin_mic|bt_sco|wired_headset|usb_device|" +
+                "usb_headset|telephony|fm_tuner|other)\\(-?\\d+\\) bt=(?:true|false) " +
+                "wired=(?:true|false) usb=(?:true|false) sco=(?:true|false) mode=-?\\d+ " +
+                "mute=(?:true|false) vol=-?\\d+/-?\\d+ recs=\\d+ recsrc=\\d+"),
             Regex("mic_peak=-?\\d+ camcorder_peak=-?\\d+ source=(?:mic|camcorder)"),
             Regex("top=-?\\d+ screen=\\d+"),
             Regex("path=(?:sequential|seek) sampled=\\d+ of \\d+ candidates=\\d+"),
