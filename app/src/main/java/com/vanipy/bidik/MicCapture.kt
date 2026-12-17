@@ -66,6 +66,18 @@ internal class MicCapture(
     fun read(buffer: ShortArray, offset: Int, count: Int): Int =
         record?.read(buffer, offset, count) ?: 0
 
+    /**
+     * The input device the recorder actually routed from, as an
+     * AudioDeviceInfo type, or 0 when it cannot say. A dead reading from the
+     * wrong device and a dead reading from the right one look identical in
+     * the level alone.
+     */
+    fun routedType(): Int = try {
+        record?.routedDevice?.type ?: 0
+    } catch (_: Exception) {
+        0
+    }
+
     fun release() {
         val opened = record
         record = null

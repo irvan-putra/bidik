@@ -60,6 +60,46 @@ class DiagLogExportTest {
     }
 
     @Test
+    fun theInputRouteSurvivesTheExport() {
+        val route = AudioRoute.Snapshot(
+            inputs = 2,
+            selected = 15,
+            bluetooth = false,
+            wired = false,
+            usb = false,
+            sco = false,
+            mode = 0,
+            micMute = false,
+            volume = 0,
+            volumeMax = 15,
+            otherRecorders = 1,
+            otherSources = 1
+        )
+        val detail = AudioRoute.detail(route)
+        assertEquals("the export must keep the route line: $detail", detail, DiagLog.sanitize(detail))
+        val verdict = AudioRoute.verdict(route)
+        assertEquals("the export must keep the route verdict: $verdict", verdict, DiagLog.sanitize(verdict))
+    }
+
+    @Test
+    fun everyRouteVerdictSurvivesTheExport() {
+        val base = AudioRoute.Snapshot(1, 15, false, false, false, false, 0, false, 5, 15, 0, 0)
+        val cases = listOf(
+            base.copy(micMute = true),
+            base.copy(sco = true, bluetooth = true),
+            base.copy(wired = true),
+            base.copy(usb = true),
+            base.copy(selected = 3),
+            base.copy(inputs = 0),
+            base
+        )
+        for (case in cases) {
+            val verdict = AudioRoute.verdict(case)
+            assertEquals("the export must keep: $verdict", verdict, DiagLog.sanitize(verdict))
+        }
+    }
+
+    @Test
     fun freeFormTextIsStillOmitted() {
         val leak = "the file is /storage/emulated/0/Movies/his-clip.mp4 and the words were hello"
         assertEquals("[details omitted]", DiagLog.sanitize(leak))

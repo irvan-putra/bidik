@@ -773,6 +773,7 @@ class DubActivity : AppCompatActivity() {
      * and the other half of the comparison in [CaptureDiagnosis].
      */
     private fun probeWithoutPlayer() {
+        logRoute("mic_route_closed", 0)
         micWithoutPlayer = MicProbe.measure(
             android.media.MediaRecorder.AudioSource.MIC, sampleRate = DubTimeline.SAMPLE_RATE
         )
@@ -783,6 +784,17 @@ class DubActivity : AppCompatActivity() {
             this, "dub", "mic_no_player",
             detail = CaptureDiagnosis.probeDetail(micWithoutPlayer, camcorderWithoutPlayer)
         )
+    }
+
+    /**
+     * One reading of the input path: which device, what else is connected,
+     * whether the system has the microphone muted, and the media volume. The
+     * line is numbers and fixed names so the export keeps it.
+     */
+    private fun logRoute(event: String, selectedType: Int) {
+        val snapshot = AudioRoute.snapshot(this, selectedType)
+        DiagLog.log(this, "dub", event, detail = AudioRoute.detail(snapshot))
+        DiagLog.log(this, "dub", event + "_verdict", detail = AudioRoute.verdict(snapshot))
     }
 
     private fun startRecorder(): Boolean {
@@ -830,6 +842,7 @@ class DubActivity : AppCompatActivity() {
                 statusText.text = "the microphone is delivering silence - check the phone's mic " +
                     "and that no other app is using it"
             }
+            logRoute("mic_route_recording", recorder.routedType())
             applyPlayerVolume()
             DiagLog.log(this, "dub", "start", detail = "ms=$durationMs")
             true
