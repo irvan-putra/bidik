@@ -74,13 +74,14 @@ class ScreenRecordRenderTest {
             val lp = v.layoutParams
             val weight = (lp as? android.widget.LinearLayout.LayoutParams)?.weight ?: 0f
             val textSize = (v as? TextView)?.textSize?.let { it / density } ?: 0f
-            println(
-                "%s%s: %.0f x %.0f dp, padding top/bottom %.0f/%.0f dp, " +
-                    "minimumHeight %.0f dp, text %.1f sp, weight %.1f, shown %s".format(
-                        "  ".repeat(depth), label, wDp, hDp, padT, padB, minH, textSize, weight,
-                        if (v.isShown) "yes" else "no"
-                    )
+            // The format string has to be whole before .format sees it: on the
+            // second literal alone it read a String as a number and threw.
+            val line = ("%s%s: %.0f x %.0f dp, padding top/bottom %.0f/%.0f dp, " +
+                "minimumHeight %.0f dp, text %.1f sp, weight %.1f, shown %s").format(
+                "  ".repeat(depth), label, wDp, hDp, padT, padB, minH, textSize, weight,
+                if (v.isShown) "yes" else "no"
             )
+            println(line)
         }
         if (v is ViewGroup) {
             for (i in 0 until v.childCount) report(v.getChildAt(i), density, depth + 1)

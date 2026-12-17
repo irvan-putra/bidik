@@ -10,7 +10,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: unit-check
+  # One group per ref: a shared group let a push on one branch cancel the run
+  # on another, which is how a change reached main with its own test never green.
+  group: unit-check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
