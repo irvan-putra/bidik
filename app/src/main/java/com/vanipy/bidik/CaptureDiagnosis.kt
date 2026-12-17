@@ -35,6 +35,24 @@ internal object CaptureDiagnosis {
             "mic_with_player=${readings.micWithPlayer} " +
             "camcorder_with_player=${readings.camcorderWithPlayer}"
 
+    /** The probe line taken with no player in the process. */
+    fun probeDetail(micPeak: Int, camcorderPeak: Int): String =
+        "mic_peak=$micPeak camcorder_peak=$camcorderPeak"
+
+    /**
+     * The take's own line: what the microphone handed over, what the spool
+     * ended up holding, and how many chunks carried signal.
+     */
+    fun levelsDetail(
+        micPeak: Int,
+        spoolPeak: Int,
+        frames: Long,
+        written: Long,
+        loudChunks: Int,
+        chunks: Int
+    ): String = "mic_peak=$micPeak spool_peak=$spoolPeak frames=$frames written=$written " +
+        "loud_chunks=$loudChunks chunks=$chunks"
+
     /** The plain sentence that says which of the two it is. */
     fun verdict(readings: Readings): String {
         val quietWithout = readings.micWithoutPlayer < THRESHOLD
