@@ -49,7 +49,17 @@ object DiagLog {
         "the phone is recording through a usb microphone",
         "the recorder is not on the built-in microphone",
         "the system offers no input device",
-        "the recorder is on the built-in microphone"
+        "the recorder is on the built-in microphone",
+        // MicDeviceProbe verdicts.
+        "no microphone source could be opened",
+        "every microphone source refused to open",
+        "no microphone source carried a signal",
+        "the default source carried a signal",
+        "the mic source carried a signal",
+        "the camcorder source carried a signal",
+        "the voice_recognition source carried a signal",
+        "the voice_communication source carried a signal",
+        "the unprocessed source carried a signal"
     )
 
     /** Keep only small, known-safe detail shapes. Never pass free-form text. */
@@ -82,6 +92,11 @@ object DiagLog {
             Regex("mic_peak=-?\\d+ camcorder_peak=-?\\d+"),
             Regex("mic_no_player=-?\\d+ camcorder_no_player=-?\\d+ " +
                 "mic_with_player=-?\\d+ camcorder_with_player=-?\\d+"),
+            Regex("source=(?:default|mic|camcorder|voice_recognition|voice_communication|" +
+                "unprocessed|other)\\(-?\\d+\\) peak=-?\\d+ routed=(?:none|builtin_mic|bt_sco|" +
+                "wired_headset|usb_device|usb_headset|telephony|fm_tuner|other)\\(-?\\d+\\)"),
+            Regex("input=(?:none|builtin_mic|bt_sco|wired_headset|usb_device|usb_headset|" +
+                "telephony|fm_tuner|other)\\(-?\\d+\\) id=\\d+ name=[A-Za-z0-9 _-]{1,32}"),
             Regex("inputs=\\d+ selected=(?:none|builtin_mic|bt_sco|wired_headset|usb_device|" +
                 "usb_headset|telephony|fm_tuner|other)\\(-?\\d+\\) bt=(?:true|false) " +
                 "wired=(?:true|false) usb=(?:true|false) sco=(?:true|false) mode=-?\\d+ " +

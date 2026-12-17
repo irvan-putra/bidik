@@ -774,6 +774,7 @@ class DubActivity : AppCompatActivity() {
      */
     private fun probeWithoutPlayer() {
         logRoute("mic_route_closed", 0)
+        probeEverySource()
         micWithoutPlayer = MicProbe.measure(
             android.media.MediaRecorder.AudioSource.MIC, sampleRate = DubTimeline.SAMPLE_RATE
         )
@@ -784,6 +785,24 @@ class DubActivity : AppCompatActivity() {
             this, "dub", "mic_no_player",
             detail = CaptureDiagnosis.probeDetail(micWithoutPlayer, camcorderWithoutPlayer)
         )
+    }
+
+    /**
+     * Every source the phone will open, measured one at a time, and every
+     * input device it offers. This is the measurement that decides whether
+     * the dub can record from a source that answers, or whether the phone's
+     * AudioRecord path has to be given up for the camera's client.
+     */
+    private fun probeEverySource() {
+        val rate = DubTimeline.SAMPLE_RATE
+        val readings = MicDeviceProbe.SOURCES.map { MicDeviceProbe.probe(it, 300, rate) }
+        for (reading in readings) {
+            DiagLog.log(this, "dub", "mic_source", detail = MicDeviceProbe.detail(reading))
+        }
+        DiagLog.log(this, "dub", "mic_source_verdict", detail = MicDeviceProbe.verdict(readings))
+        for (device in MicDeviceProbe.devices(this)) {
+            DiagLog.log(this, "dub", "mic_input", detail = MicDeviceProbe.deviceDetail(device))
+        }
     }
 
     /**
