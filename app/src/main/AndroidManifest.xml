@@ -22,9 +22,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- The screen recording screen: the panel, its settings and its
-             Hide. Rotation must not restart it mid-recording, so it handles
-             the changes itself, the way the dub screen does. -->
+        <!-- The screen recording screen: the panel and its settings, with a
+             back arrow to the clips. Rotation must not restart it
+             mid-recording, so it handles the changes itself, the way the dub
+             screen does. -->
         <activity
             android:name=".ScreenRecordActivity"
             android:exported="false"
