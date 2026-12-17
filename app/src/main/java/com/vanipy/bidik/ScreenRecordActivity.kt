@@ -104,9 +104,15 @@ class ScreenRecordActivity : AppCompatActivity() {
             text = "Diagnostics"
             setOnClickListener { showDiagnostics() }
         }
+        val backBtn = Button(this).apply {
+            text = "\u2190"
+            contentDescription = "Back to the clips"
+            setOnClickListener { finish() }
+        }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            addView(backBtn)
             addView(TextView(this@ScreenRecordActivity).apply {
                 text = "bidik " + BuildConfig.VERSION_NAME
                 textSize = 20f
