@@ -100,6 +100,45 @@ class DiagLogExportTest {
     }
 
     @Test
+    fun everyMicrophoneSourceLineSurvivesTheExport() {
+        val readings = listOf(
+            MicDeviceProbe.Reading(MicDeviceProbe.SOURCES[1], 84, 15),
+            MicDeviceProbe.Reading(MicDeviceProbe.SOURCES[2], -1, 0),
+            MicDeviceProbe.Reading(MicDeviceProbe.SOURCES[5], 1_313, 7)
+        )
+        for (reading in readings) {
+            val detail = MicDeviceProbe.detail(reading)
+            assertEquals("the export must keep: $detail", detail, DiagLog.sanitize(detail))
+        }
+        val verdict = MicDeviceProbe.verdict(readings)
+        assertEquals("the export must keep: $verdict", verdict, DiagLog.sanitize(verdict))
+        val silent = MicDeviceProbe.verdict(readings.map { it.copy(peak = 20) })
+        assertEquals("the export must keep: $silent", silent, DiagLog.sanitize(silent))
+    }
+
+    @Test
+    fun everyInputDeviceLineSurvivesTheExport() {
+        val devices = listOf(
+            MicDeviceProbe.Device(15, 3, "built-in mic"),
+            MicDeviceProbe.Device(9, 1, "unnamed"),
+            MicDeviceProbe.Device(7, 12, "buds-pro")
+        )
+        for (device in devices) {
+            val detail = MicDeviceProbe.deviceDetail(device)
+            assertEquals("the export must keep: $detail", detail, DiagLog.sanitize(detail))
+        }
+    }
+
+    @Test
+    fun aDeviceNameCannotSmuggleFreeTextIntoTheExport() {
+        val nasty = MicDeviceProbe.Device(15, 3, "mic; /storage/emulated/0/secret.txt")
+        val detail = MicDeviceProbe.deviceDetail(nasty)
+        assertTrue("the name must be reduced to letters and digits: $detail",
+            !detail.contains("/") && !detail.contains(";") && !detail.contains("."))
+        assertEquals("and the line must still export", detail, DiagLog.sanitize(detail))
+    }
+
+    @Test
     fun freeFormTextIsStillOmitted() {
         val leak = "the file is /storage/emulated/0/Movies/his-clip.mp4 and the words were hello"
         assertEquals("[details omitted]", DiagLog.sanitize(leak))
