@@ -45,20 +45,56 @@ class HomeScreenTest {
         assertTrue("the recording settings must not be here", findText(root, "Handycam shake") == null)
     }
 
+    /**
+     * The screen recording screen carries its own settings and no Hide.
+     *
+     * He asked for a Hide button here, then told us what he meant: "hiding
+     * the controls is useless feature in screen recording screen". It hid
+     * the panel that holds the Record button and left the header strip in
+     * the shot, so it is gone rather than improved. The camera screen keeps
+     * its own, where hiding is about a shot being taken.
+     */
     @Test
-    fun theScreenRecordingScreenCarriesTheSettingsAndItsOwnHide() {
+    fun theScreenRecordingScreenCarriesTheSettingsAndNoHideButton() {
         val activity = Robolectric.buildActivity(ScreenRecordActivity::class.java).setup().get()
         val root = activity.window.decorView
         assertTrue("the delay setting lives here", findText(root, "Start delay") != null)
         assertTrue("the auto stop setting lives here", findText(root, "Auto-stop") != null)
         assertTrue("the record button lives here", findButton(root, "Record screen") != null)
-        assertNotNull("Hide belongs to this screen", findButton(root, "Hide"))
+        assertTrue("Hide must be gone from this screen", findButton(root, "Hide") == null)
+        assertTrue("and so must its way back", findButton(root, "Show") == null)
+        assertEquals("the panel opens visible", View.VISIBLE, activity.panelView().visibility)
+        // A different control with a different job, and it stays.
+        assertTrue("the system bar switch stays", findText(root, "Hide system bars") != null)
+    }
 
-        findButton(root, "Hide")!!.performClick()
-        assertEquals("Hide takes the panel out", View.GONE, activity.panelView().visibility)
-        assertNotNull("the way back stays", findButton(root, "Show"))
-        findButton(root, "Show")!!.performClick()
-        assertEquals("Show brings it back", View.VISIBLE, activity.panelView().visibility)
+    /**
+     * Nothing can leave this screen in a state only the old Hide produced:
+     * from first open, through the service reporting a running session, the
+     * panel and the status line stay visible and the record button stays
+     * there.
+     */
+    @Test
+    fun theScreenRecordingScreenStaysWholeThroughARecording() {
+        val activity = Robolectric.buildActivity(ScreenRecordActivity::class.java).setup().get()
+        val root = activity.window.decorView
+        assertEquals("nothing hides the panel on open", View.VISIBLE, activity.panelView().visibility)
+        assertEquals("nor the status line", View.VISIBLE, activity.statusView().visibility)
+
+        val intent = android.content.Intent(ScreenRecordService.ACTION_STATUS)
+            .setPackage(activity.packageName)
+            .putExtra(ScreenRecordService.EXTRA_STATE, ScreenRecordService.STATE_RECORDING)
+        activity.sendBroadcast(intent)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertTrue(
+            "the status line reports the recording, was: " + activity.statusView().text,
+            activity.statusView().text.toString().contains("recording the screen")
+        )
+        assertEquals("the panel stays visible", View.VISIBLE, activity.panelView().visibility)
+        assertEquals("the status line stays visible", View.VISIBLE, activity.statusView().visibility)
+        assertTrue("the record button stays", findButton(root, "Record screen") != null)
+        assertTrue("Diagnostics stays", findButton(root, "Diagnostics") != null)
     }
 
     @Test
