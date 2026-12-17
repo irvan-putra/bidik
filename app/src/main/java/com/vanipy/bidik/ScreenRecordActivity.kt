@@ -29,15 +29,16 @@ import androidx.core.content.ContextCompat
  * delay, the auto stop, the sound and motion switches and the Record button
  * all live here, so the home screen never carries them.
  *
- * Hide belongs here too, because this is the screen whose controls would
- * otherwise end up in the recording.
+ * There is no Hide button here: he asked for it and then told us it is a
+ * feature he does not want - "hiding the controls is useless feature in
+ * screen recording screen". The camera screen keeps its own, where hiding
+ * is about a shot being taken; this screen records other apps, so it is not.
  */
 class ScreenRecordActivity : AppCompatActivity() {
 
     private lateinit var status: TextView
     private lateinit var recordBtn: Button
     private lateinit var panel: LinearLayout
-    private lateinit var hideBtn: Button
     private lateinit var delaySlider: android.widget.SeekBar
     private lateinit var delayField: EditText
     private lateinit var autoStopSlider: android.widget.SeekBar
@@ -49,7 +50,6 @@ class ScreenRecordActivity : AppCompatActivity() {
     private lateinit var dotSwitch: android.widget.Switch
     private lateinit var shakeSwitch: android.widget.Switch
     private var updatingOptions = false
-    private var controlsHidden = false
 
     private val recordConsent =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -104,13 +104,15 @@ class ScreenRecordActivity : AppCompatActivity() {
             text = "Diagnostics"
             setOnClickListener { showDiagnostics() }
         }
-        hideBtn = Button(this).apply {
-            text = "Hide"
-            setOnClickListener { if (controlsHidden) showControls() else hideControls() }
+        val backBtn = Button(this).apply {
+            text = "\u2190"
+            contentDescription = "Back to the clips"
+            setOnClickListener { finish() }
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            addView(backBtn)
             addView(TextView(this@ScreenRecordActivity).apply {
                 text = "bidik " + BuildConfig.VERSION_NAME
                 textSize = 20f
@@ -118,7 +120,6 @@ class ScreenRecordActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }, LinearLayout.LayoutParams(0, -2, 1f))
             addView(diagnosticsBtn)
-            addView(hideBtn)
         }
         status = TextView(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(24, 8, 24, 8) }
 
@@ -305,31 +306,9 @@ class ScreenRecordActivity : AppCompatActivity() {
         updatingOptions = false
     }
 
-    /**
-     * Takes this screen's controls out of the shot: the status line and the
-     * whole panel. The title row stays, with Hide reading Show, so there is
-     * always a way back. The recording itself keeps running.
-     */
-    internal fun hideControls() {
-        controlsHidden = true
-        status.visibility = View.GONE
-        panel.visibility = View.GONE
-        hideBtn.text = "Show"
-        DiagLog.log(this, "ui", "recording_ui_hidden")
-    }
-
-    /** Puts this screen's controls back after a hide. */
-    internal fun showControls() {
-        controlsHidden = false
-        status.visibility = View.VISIBLE
-        panel.visibility = View.VISIBLE
-        hideBtn.text = "Hide"
-        DiagLog.log(this, "ui", "recording_ui_shown")
-    }
-
-    internal fun controlsAreHidden(): Boolean = controlsHidden
+    /** The panel, so a test can see that nothing leaves it hidden. */
     internal fun panelView(): LinearLayout = panel
-    internal fun hideButtonView(): Button = hideBtn
+    internal fun statusView(): TextView = status
 
     private fun showDiagnostics() {
         val view = ScrollView(this).apply {
