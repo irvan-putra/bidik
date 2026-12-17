@@ -96,6 +96,12 @@ internal class DubRecorder(
     @Volatile var micPeak: Int = 0
         private set
 
+    /** Chunks read from the microphone, and how many of them carried signal. */
+    @Volatile var chunks: Int = 0
+        private set
+    @Volatile var loudChunks: Int = 0
+        private set
+
     /** Times the player's clock overruled the cursor. */
     @Volatile var resyncs: Int = 0
         private set
@@ -168,6 +174,8 @@ internal class DubRecorder(
                     if (value > loudest) loudest = value
                 }
                 micPeak = loudest
+                chunks++
+                if (loudest >= MicProbe.SILENT_PEAK) loudChunks++
                 if (!isPlaying()) continue
                 if (cursor.resync(playerPositionMs())) resyncs++
                 val frames = DubTimeline.framesFitting(
