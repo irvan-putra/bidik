@@ -781,7 +781,7 @@ class DubActivity : AppCompatActivity() {
         )
         DiagLog.log(
             this, "dub", "mic_no_player",
-            detail = "mic_peak=$micWithoutPlayer camcorder_peak=$camcorderWithoutPlayer"
+            detail = CaptureDiagnosis.probeDetail(micWithoutPlayer, camcorderWithoutPlayer)
         )
     }
 
@@ -857,9 +857,10 @@ class DubActivity : AppCompatActivity() {
         // microphone handed over, and what the spool ended up holding.
         DiagLog.log(
             this, "dub", "levels",
-            detail = "mic_peak=${recorder.micPeak} spool_peak=$spoolPeakLevel " +
-                "frames=${spool?.frames ?: 0L} written=$frames " +
-                "loud_chunks=${recorder.loudChunks} chunks=${recorder.chunks}"
+            detail = CaptureDiagnosis.levelsDetail(
+                recorder.micPeak, spoolPeakLevel, spool?.frames ?: 0L, frames,
+                recorder.loudChunks, recorder.chunks
+            )
         )
         if (recorder.hasFailed) {
             DiagLog.log(this, "dub", "failed", detail = "category=operation_failed")

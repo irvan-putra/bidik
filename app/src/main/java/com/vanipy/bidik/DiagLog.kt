@@ -30,6 +30,20 @@ object DiagLog {
     private fun current(context: Context) = File(dir(context), "events.log")
     private fun previous(context: Context) = File(dir(context), "events-prev.log")
 
+    /**
+     * The sentences [CaptureDiagnosis] can write. Fixed text, so they are
+     * allowed by value rather than by pattern - and a new sentence has to
+     * be added here or the export drops it, which is the failure that lost
+     * the 0.1.37 measurements.
+     */
+    private val VERDICTS = setOf(
+        "the microphone answers with no player and goes quiet with one open",
+        "the microphone answers only while a player is open",
+        "the microphone answers with a player open and with none",
+        "the microphone is quiet both ways while the camcorder source answers",
+        "the microphone is quiet with a player open and with none"
+    )
+
     /** Keep only small, known-safe detail shapes. Never pass free-form text. */
     internal fun sanitize(detail: String): String {
         val category = "(?:dns_resolution_failed|private_address_blocked|cgnat_address_blocked|ula_address_blocked|page_load_failed_or_timed_out|invalid_url_host|network_timeout|io_error|out_of_memory|operation_failed)"
@@ -55,7 +69,11 @@ object DiagLog {
             Regex("seconds=\\d+ bytes=\\d+"),
             Regex("sensor=\\d+ rotation=\\d+ front=(?:true|false)"),
             Regex("(?:mic|camcorder)_peak=-?\\d+"),
-            Regex("mic_peak=\\d+ spool_peak=\\d+ frames=\\d+ written=\\d+"),
+            Regex("mic_peak=\\d+ spool_peak=\\d+ frames=\\d+ written=\\d+" +
+                "(?: loud_chunks=\\d+ chunks=\\d+)?"),
+            Regex("mic_peak=-?\\d+ camcorder_peak=-?\\d+"),
+            Regex("mic_no_player=-?\\d+ camcorder_no_player=-?\\d+ " +
+                "mic_with_player=-?\\d+ camcorder_with_player=-?\\d+"),
             Regex("mic_peak=-?\\d+ camcorder_peak=-?\\d+ source=(?:mic|camcorder)"),
             Regex("top=-?\\d+ screen=\\d+"),
             Regex("path=(?:sequential|seek) sampled=\\d+ of \\d+ candidates=\\d+"),
@@ -70,7 +88,10 @@ object DiagLog {
             Regex("surface=(?:ok|none) video=\\d+x\\d+"),
             Regex("ms=\\d+ frames=\\d+ resync=\\d+ pos=\\d+"),
         )
-        return if (allowed.any { it.matches(detail) } || detail == "already in progress") {
+        return if (allowed.any { it.matches(detail) } ||
+            detail in VERDICTS ||
+            detail == "already in progress"
+        ) {
             detail
         } else {
             "[details omitted]"
