@@ -76,6 +76,8 @@ internal class DubRecorder(
             capture.read(buffer, offset, count)
 
         override fun release() = capture.release()
+
+        fun routedType(): Int = capture.routedType()
     }
 
     private var record: Mic? = null
@@ -95,6 +97,9 @@ internal class DubRecorder(
      */
     @Volatile var micPeak: Int = 0
         private set
+
+    /** The input device the take is actually recording from, 0 when unknown. */
+    fun routedType(): Int = (record as? AudioRecordMic)?.routedType() ?: 0
 
     /** Chunks read from the microphone, and how many of them carried signal. */
     @Volatile var chunks: Int = 0
