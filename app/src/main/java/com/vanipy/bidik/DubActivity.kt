@@ -1096,7 +1096,7 @@ class DubActivity : AppCompatActivity() {
         )
         DiagLog.log(
             this, "dub", "mic_source_choice",
-            detail = "source=$sourceName($source) reason=$reason(${if (reason == "spoken") spokenPeak else micPeak})"
+            detail = "source=$sourceName($source) reason=$reason($camcorderPeak)"
         )
         val recorder = DubRecorder(
             spool,
