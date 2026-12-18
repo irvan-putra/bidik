@@ -53,13 +53,19 @@ object DiagLog {
         // MicDeviceProbe verdicts.
         "no microphone source could be opened",
         "every microphone source refused to open",
-        "no microphone source carried a signal",
-        "the default source carried a signal",
-        "the mic source carried a signal",
-        "the camcorder source carried a signal",
-        "the voice_recognition source carried a signal",
-        "the voice_communication source carried a signal",
-        "the unprocessed source carried a signal"
+        "every microphone source read digital silence",
+        "the sources carried room tone, not a voice",
+        "the default source carried a voice",
+        "the mic source carried a voice",
+        "the camcorder source carried a voice",
+        "the voice_recognition source carried a voice",
+        "the voice_communication source carried a voice",
+        "the unprocessed source carried a voice",
+        // MicDeviceProbe spoken-measurement verdicts.
+        "the microphone is digitally silent",
+        "the microphone hears the room but not a voice",
+        "the microphone hears a voice, only barely above the room",
+        "the microphone hears a voice"
     )
 
     /** Keep only small, known-safe detail shapes. Never pass free-form text. */
@@ -95,6 +101,9 @@ object DiagLog {
             Regex("source=(?:default|mic|camcorder|voice_recognition|voice_communication|" +
                 "unprocessed|other)\\(-?\\d+\\) peak=-?\\d+ routed=(?:none|builtin_mic|bt_sco|" +
                 "wired_headset|usb_device|usb_headset|telephony|fm_tuner|other)\\(-?\\d+\\)"),
+            Regex("source=(?:default|mic|camcorder|voice_recognition|voice_communication|" +
+                "unprocessed|other)\\(-?\\d+\\) room=-?\\d+ speech=-?\\d+ " +
+                "chunks=\\d+ loud=\\d+"),
             Regex("input=(?:none|builtin_mic|bt_sco|wired_headset|usb_device|usb_headset|" +
                 "telephony|fm_tuner|other)\\(-?\\d+\\) id=\\d+ name=[A-Za-z0-9 _-]{1,32}"),
             Regex("inputs=\\d+ selected=(?:none|builtin_mic|bt_sco|wired_headset|usb_device|" +
