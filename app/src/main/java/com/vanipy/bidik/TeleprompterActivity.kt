@@ -1178,21 +1178,28 @@ class TeleprompterActivity : AppCompatActivity() {
         micMeter.visibility = View.VISIBLE
         statusLine.text = "listening - say something for three seconds"
         micTestThread = Thread {
-            val micPeak = MicProbe.stream(MediaRecorder.AudioSource.MIC, 2000) { level ->
+            // Both sources, every time, and the louder one wins. This used to
+            // try MIC and only fall back to CAMCORDER when MIC measured
+            // silence, which made CAMCORDER a consolation prize: his camera
+            // app records through CAMCORDER, and the audio recorders that use
+            // MIC are the ones coming back as room tone.
+            val micPeak = MicProbe.stream(MediaRecorder.AudioSource.MIC, 1500) { level ->
                 main.post { micMeter.progress = MicProbe.meterPercent(level) }
             }
+            val camcorderPeak = MicProbe.stream(
+                MediaRecorder.AudioSource.CAMCORDER, 1500
+            ) { level ->
+                main.post { micMeter.progress = MicProbe.meterPercent(level) }
+            }
+            DiagLog.log(
+                this, "camera", "mic_test_sources",
+                detail = "mic_peak=$micPeak camcorder_peak=$camcorderPeak"
+            )
             var best = micPeak
             var bestSource = MediaRecorder.AudioSource.MIC
-            if (!MicProbe.hasSignal(micPeak)) {
-                val camcorder = MicProbe.stream(
-                    MediaRecorder.AudioSource.CAMCORDER, 1000
-                ) { level ->
-                    main.post { micMeter.progress = MicProbe.meterPercent(level) }
-                }
-                if (MicProbe.hasSignal(camcorder)) {
-                    best = camcorder
-                    bestSource = MediaRecorder.AudioSource.CAMCORDER
-                }
+            if (camcorderPeak > micPeak) {
+                best = camcorderPeak
+                bestSource = MediaRecorder.AudioSource.CAMCORDER
             }
             // Remembered for the next take: a reading taken while he spoke is
             // worth more than any comparison taken in a quiet room.
