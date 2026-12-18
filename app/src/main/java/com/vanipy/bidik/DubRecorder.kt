@@ -98,6 +98,13 @@ internal class DubRecorder(
     @Volatile var micPeak: Int = 0
         private set
 
+    /**
+     * Called from the capture thread with the peak of every chunk, so a
+     * meter can show the take's own level rather than a second reading of
+     * the microphone.
+     */
+    @Volatile var onLevel: ((Int) -> Unit)? = null
+
     /** The input device the take is actually recording from, 0 when unknown. */
     fun routedType(): Int = (record as? AudioRecordMic)?.routedType() ?: 0
 
@@ -181,6 +188,7 @@ internal class DubRecorder(
                 micPeak = loudest
                 chunks++
                 if (loudest >= MicProbe.SILENT_PEAK) loudChunks++
+                onLevel?.invoke(loudest)
                 if (!isPlaying()) continue
                 if (cursor.resync(playerPositionMs())) resyncs++
                 val frames = DubTimeline.framesFitting(
