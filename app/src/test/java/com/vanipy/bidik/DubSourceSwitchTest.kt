@@ -1,6 +1,7 @@
 package com.vanipy.bidik
 
 import android.media.MediaRecorder
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -79,6 +80,60 @@ class DubSourceSwitchTest {
         )
         assertTrue("the spool must hold the take", recorder.framesWritten > 0)
         assertTrue("the answering source must have been started", loud.started)
+    }
+
+    /**
+     * His A24 delivers room tone on MIC and his voice on CAMCORDER, so a take
+     * starts on CAMCORDER. Room tone is not "nothing": it is above the noise
+     * floor, which is how the earlier "start on whatever the meter heard"
+     * rule kept choosing the source that could not hear him. A take on
+     * CAMCORDER whose MIC reads nothing must stay where it is.
+     */
+    @Test
+    fun aTakeOnTheCamcorderSourceDoesNotMoveToAMicThatReadsNothing() {
+        val roomTone = FakeMic(60)
+        val nothing = FakeMic(20)
+        val recorder = DubRecorder(
+            spool(),
+            isPlaying = { true },
+            playerPositionMs = { 0L },
+            limitMs = { 20_000L },
+            source = MediaRecorder.AudioSource.CAMCORDER,
+            mic = roomTone,
+            openMic = { source ->
+                if (source == MediaRecorder.AudioSource.MIC) nothing else roomTone
+            },
+            chooseSwitch = { from -> MicProbe.switchTarget(from, 20) }
+        )
+        recorder.prepare()
+        recorder.start()
+        Thread.sleep(700)
+        recorder.stop()
+
+        assertEquals(
+            "the take must stay on the camcorder source",
+            MediaRecorder.AudioSource.CAMCORDER,
+            recorder.currentSource
+        )
+        assertFalse("it must not move to a source that read nothing", recorder.switchedSource)
+    }
+
+    @Test
+    fun aTakeOnlyMovesToASourceThatAnswered() {
+        assertEquals(null, MicProbe.switchTarget(MediaRecorder.AudioSource.CAMCORDER, 20))
+        assertEquals(null, MicProbe.switchTarget(MediaRecorder.AudioSource.CAMCORDER, 60))
+        assertEquals(
+            MediaRecorder.AudioSource.MIC,
+            MicProbe.switchTarget(MediaRecorder.AudioSource.CAMCORDER, 9_000)
+        )
+        assertEquals(
+            MediaRecorder.AudioSource.CAMCORDER,
+            MicProbe.switchTarget(MediaRecorder.AudioSource.MIC, 9_000)
+        )
+        assertEquals(
+            MediaRecorder.AudioSource.MIC,
+            MicProbe.otherSource(MediaRecorder.AudioSource.CAMCORDER)
+        )
     }
 
     @Test
