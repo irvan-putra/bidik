@@ -203,6 +203,12 @@ class DubActivity : AppCompatActivity() {
     /** Whether the sweep is still running behind the screen; the tests read it. */
     internal val isProbeRunning: Boolean get() = probeRunning
 
+    /** Whether the sweep thread has started at all. */
+    internal val hasProbeStarted: Boolean get() = probeStarted
+
+    /** Whether the sweep has already answered. */
+    internal val isProbeDone: Boolean get() = probeFinished.count == 0L
+
     internal fun meterNoteForTest(): String =
         if (::meterNote.isInitialized) meterNote.text.toString() else ""
 
