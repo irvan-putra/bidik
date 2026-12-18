@@ -552,14 +552,22 @@ audio, on the same build family that recorded 5248 that morning.
 
 What the app keeps from the day, because it is right either way:
 
-- A take starts on the source the last spoken check rated best, when there is
-  one. The camera screen's Test mic now stores which source answered and what
-  it measured, and a take prefers it to any comparison taken in a quiet room.
-- A take watches its own first second. When that is silent it closes the
-  microphone, measures the other source, and reopens on it if that one
-  answers, writing into the same spool, so the loss is a fraction of a second
-  rather than the take. Both readings go in the log, and a refused switch is
-  logged too.
+- A take starts on the source the live meter last heard something from, since
+  the meter is already reading while he gets ready: no wait and nothing lost
+  at the head of the recording. The camera screen's Test mic measures both
+  sources every time and remembers the louder one, and that is the second
+  choice when the meter had nothing alive. With no meter reading at all, the
+  take waits up to 400 ms for one rather than guessing from a comparison taken
+  in a quiet room.
+- A take checks itself after about four tenths of a second. When that is
+  silent it closes the microphone, measures the other source for 250 ms, and
+  reopens on it if that one answers, writing into the same spool, so the loss
+  is a fraction of a second rather than the take. Both readings go in the log,
+  and a refused switch is logged too.
+- The meter releases the microphone when its screen is left, on pause for the
+  dub screen and on stop for the camera screen. It used to be released only on
+  destroy, so leaving a screen with Home or recents left it opening the
+  microphone every 380 ms behind whatever he used next.
 - A take that captured almost nothing says so on the status line before he
   saves or exports it, with the reading behind it.
 
