@@ -124,6 +124,9 @@ internal class DubRecorder(
     @Volatile var switchedSource: Boolean = false
         private set
 
+    /** Whether the take has already asked about moving source. */
+    private var switchTried = false
+
     /** The source the take is reading now, as an AudioSource constant. */
     val currentSource: Int get() = source
     @Volatile var loudChunks: Int = 0
@@ -180,6 +183,11 @@ internal class DubRecorder(
 
     fun releaseQuietly() {
         running = false
+        closeRecord()
+    }
+
+    /** Closes the microphone without ending the take. */
+    private fun closeRecord() {
         try {
             record?.release()
         } catch (_: Exception) {
@@ -221,20 +229,26 @@ internal class DubRecorder(
                 // taken before he spoke. The take's own first second is the
                 // spoken measurement: when it is silent, ask for the other
                 // source and carry on writing into the same spool.
-                if (!switchedSource && !MicProbe.hasSignal(micPeak) &&
+                if (!switchTried && !MicProbe.hasSignal(micPeak) &&
                     chunks >= switchAfterChunks
                 ) {
-                    switchedSource = true
+                    switchTried = true
                     val previous = source
                     val next = try {
-                        releaseQuietly()
+                        // Close the microphone but keep the take running: the
+                        // measurement the activity makes needs the microphone
+                        // to itself, and the spool is written by the player's
+                        // clock, so the take carries on where it left off.
+                        closeRecord()
                         chooseSwitch?.invoke(previous)
                     } catch (_: Exception) {
                         null
                     }
                     if (next != null && next != previous) {
                         source = next
-                        if (!reopen()) {
+                        if (reopen()) {
+                            switchedSource = true
+                        } else {
                             // The other source would not open: go back to the
                             // one that was at least running.
                             source = previous

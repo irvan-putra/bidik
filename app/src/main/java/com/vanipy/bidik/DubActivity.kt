@@ -194,6 +194,9 @@ class DubActivity : AppCompatActivity() {
     @Volatile
     private var probeAbort = false
 
+    /** The peak the last take captured, for the warning at its end. */
+    private var lastTakePeak = 0
+
     /** Set once the sweep thread is actually running. */
     @Volatile
     private var probeStarted = false
@@ -1160,11 +1163,23 @@ class DubActivity : AppCompatActivity() {
         return other
     }
 
+    /**
+     * Says a take captured almost nothing, with the reading behind it. Called
+     * after the status line has been refreshed, so the refresh cannot wipe it.
+     */
+    private fun announceSilentTake(peak: Int) {
+        val message = silentTakeMessage(peak) ?: return
+        statusText.text = message
+        meterNote.text = "the take was silent"
+        DiagLog.log(this, "dub", "take_silent", detail = "mic_peak=$peak")
+    }
+
     private fun stopRecorder() {
         val recorder = this.recorder ?: return
         recorder.onLevel = null
         startIdleMeter()
         val frames = recorder.stop()
+        lastTakePeak = recorder.micPeak
         this.recorder = null
         recorderStarted = false
         applyPlayerVolume()
@@ -1189,11 +1204,7 @@ class DubActivity : AppCompatActivity() {
         }
         // A silent take he knows about costs a retry. A silent file he finds
         // out about afterwards costs his morning.
-        silentTakeMessage(recorder.micPeak)?.let { message ->
-            statusText.text = message
-            meterNote.text = "the take was silent"
-            DiagLog.log(this, "dub", "take_silent", detail = "mic_peak=${recorder.micPeak}")
-        }
+        announceSilentTake(recorder.micPeak)
     }
 
     /**
@@ -1206,6 +1217,9 @@ class DubActivity : AppCompatActivity() {
         playBtn.text = "Play"
         if (recorderStarted) stopRecorder()
         refreshStatus()
+        // After the refresh: a silent take has to say so on the line he reads
+        // before he saves or exports it.
+        announceSilentTake(lastTakePeak)
         DiagLog.log(
             this, "dub", "ended",
             detail = "frames=${spool?.frames ?: 0L} pos=${positionSource()}"
