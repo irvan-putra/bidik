@@ -188,6 +188,29 @@ class MeterScreensRenderTest {
         val presets = findRowHolding(dialogRoot, "10S") ?: findRowHolding(dialogRoot, "10s")
         assertTrue("the preset row must be in the dialog", presets != null)
         checkRow(presets!!, dm.density, "clip presets")
+
+        // The whole-dialog capture came out with the preset tiles blank, so the
+        // row is also drawn by itself and each preset says what it holds: the
+        // words have to be in the evidence, not assumed from a measurement.
+        val presetRow = presets
+        for (i in 0 until presetRow.childCount) {
+            val b = presetRow.getChildAt(i) as? TextView ?: continue
+            println(
+                "== dialog preset '${b.text}': colour=0x" +
+                    java.lang.Integer.toHexString(b.currentTextColor) +
+                    " textSize=${b.textSize} layout=${b.layout != null}" +
+                    " lines=${b.lineCount} w=${b.width} h=${b.height}"
+            )
+        }
+        if (presetRow.width > 0 && presetRow.height > 0) {
+            val rowBmp = Bitmap.createBitmap(presetRow.width, presetRow.height, Bitmap.Config.ARGB_8888)
+            val rowCanvas = Canvas(rowBmp)
+            rowCanvas.drawColor(android.graphics.Color.WHITE)
+            presetRow.draw(rowCanvas)
+            val rowOut = File("build/reports/bidik-clip-dialog-presets.png").apply { parentFile?.mkdirs() }
+            FileOutputStream(rowOut).use { rowBmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            assertTrue("render missing: $rowOut", rowOut.exists() && rowOut.length() > 2_000)
+        }
     }
 
     private fun findRowHolding(v: View, label: String): ViewGroup? {
