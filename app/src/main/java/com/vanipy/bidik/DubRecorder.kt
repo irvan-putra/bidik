@@ -281,9 +281,13 @@ internal class DubRecorder(
 
     val hasFailed: Boolean get() = failed
 
-    /** Chunks that make up the first second of a take, at the spool's rate. */
+    /**
+     * Chunks to read before asking about the other source: about four tenths
+     * of a second. Long enough to know the take is really silent, short enough
+     * that the head of the recording is worth keeping.
+     */
     private val switchAfterChunks: Int
-        get() = maxOf(1, (spool.sampleRate / maxOf(1, FRAMES)) )
+        get() = maxOf(1, (spool.sampleRate * 2 / maxOf(1, FRAMES)) / 5)
 
     private companion object {
         /** Frames per read (~23 ms at 44.1 kHz). */

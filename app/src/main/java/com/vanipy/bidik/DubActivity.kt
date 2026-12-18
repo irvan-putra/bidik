@@ -197,6 +197,19 @@ class DubActivity : AppCompatActivity() {
     /** The peak the last take captured, for the warning at its end. */
     private var lastTakePeak = 0
 
+    /** What the meter last read, and when. The meter reads MIC. */
+    @Volatile
+    private var meterLastPeak = -1
+    @Volatile
+    private var meterLastAt = 0L
+
+    /** The source the idle meter reads. */
+    private val meterSource = android.media.MediaRecorder.AudioSource.MIC
+
+    /** Whether the meter has a reading worth trusting, from the last second. */
+    private fun meterReadingIsFresh(): Boolean =
+        meterLastPeak >= 0 && System.currentTimeMillis() - meterLastAt < 1_000L
+
     /** Set once the sweep thread is actually running. */
     @Volatile
     private var probeStarted = false
@@ -994,6 +1007,11 @@ class DubActivity : AppCompatActivity() {
 
     /** Shows a reading on the meter, holding the loudest moment. */
     private fun pushMeter(peak: Int) {
+        // The meter is already reading while he gets ready. A take starts on
+        // whichever source it last heard something from, so there is no wait
+        // and no silent head on the recording.
+        meterLastPeak = peak
+        meterLastAt = System.currentTimeMillis()
         val now = System.currentTimeMillis()
         if (peak >= meterHeld || now - meterHeldAt > LevelMeter.PEAK_HOLD_MS) {
             meterHeld = peak
@@ -1086,14 +1104,36 @@ class DubActivity : AppCompatActivity() {
         // is reading, and the take's own first second decides whether to move.
         val spokenSource = TeleprompterScript.spokenSource(this)
         val spokenPeak = TeleprompterScript.spokenPeak(this)
-        val meterSource = android.media.MediaRecorder.AudioSource.MIC
-        val source = if (spokenSource != 0 && MicProbe.hasSignal(spokenPeak)) {
-            spokenSource
-        } else {
-            meterSource
+        // The meter is already reading the microphone while he gets ready, so
+        // a take starts on what it last heard and loses nothing. If it has no
+        // reading yet, wait for one rather than guessing from a comparison
+        // taken in a quiet room.
+        if (!meterReadingIsFresh()) {
+            val deadline = System.currentTimeMillis() + 400
+            while (!meterReadingIsFresh() && System.currentTimeMillis() < deadline) {
+                try {
+                    Thread.sleep(20)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
+        }
+        val meterAlive = meterLastPeak >= MicProbe.SILENT_PEAK
+        val spokenAlive = spokenSource != 0 && MicProbe.hasSignal(spokenPeak)
+        val source = when {
+            meterAlive -> meterSource
+            spokenAlive -> spokenSource
+            // Neither answered: start on the source the meter is reading and
+            // let the take's own early check move it.
+            else -> meterSource
         }
         val sourceName = if (source == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
-        val reason = if (spokenSource != 0 && MicProbe.hasSignal(spokenPeak)) "spoken" else "meter"
+        val reason = when {
+            meterAlive -> "meter"
+            spokenAlive -> "spoken"
+            else -> "meter"
+        }
         DiagLog.log(
             this, "dub", "mic_probe",
             detail = "mic_peak=$micPeak camcorder_peak=$camcorderPeak source=$sourceName"
@@ -1148,7 +1188,7 @@ class DubActivity : AppCompatActivity() {
             android.media.MediaRecorder.AudioSource.CAMCORDER
         }
         val rate = spool?.sampleRate ?: DubTimeline.SAMPLE_RATE
-        val answered = MicProbe.measure(other, 400, rate)
+        val answered = MicProbe.measure(other, 250, rate)
         val fromName = if (from == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
         val toName = if (other == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
         val silent = this.recorder?.micPeak ?: 0
