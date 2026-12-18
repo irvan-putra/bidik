@@ -55,6 +55,8 @@ object TeleprompterScript {
     private const val KEY_OFFSET_Y = "offset_y"
     private const val KEY_WIDTH_PERCENT = "width_percent"
     private const val KEY_CLIP_MS = "clip_ms"
+    private const val KEY_SPOKEN_SOURCE = "spoken_source"
+    private const val KEY_SPOKEN_PEAK = "spoken_peak"
 
     /** How long a clip runs; [CLIP_MS] until he changes it. */
     fun clipMs(context: Context): Long =
@@ -102,6 +104,27 @@ object TeleprompterScript {
     }
 
     /** Text size of the overlay, in sp; the size he last chose. */
+    /**
+     * The microphone source the last spoken check rated best, and what it
+     * measured. A take prefers it: his phone's two sources disagree, and
+     * which one is down moves between sessions, so a reading taken while he
+     * spoke is worth more than any comparison taken while the room was quiet.
+     */
+    fun spokenSource(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_SPOKEN_SOURCE, 0)
+
+    fun spokenPeak(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_SPOKEN_PEAK, 0)
+
+    fun setSpokenCheck(context: Context, source: Int, peak: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_SPOKEN_SOURCE, source)
+            .putInt(KEY_SPOKEN_PEAK, peak)
+            .apply()
+    }
+
     fun textSize(context: Context): Float =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getFloat(KEY_TEXT_SIZE, 26f)

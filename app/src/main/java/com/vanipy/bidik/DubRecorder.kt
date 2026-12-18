@@ -31,10 +31,18 @@ internal class DubRecorder(
      *  generated signal here, so the record-and-spool path can be measured
      *  on a machine with no microphone. */
     private val mic: Mic? = null,
-    /** Which microphone source to open. The camera path already picks the
-     *  source that actually delivers a signal (see [MicProbe]); the dub path
-     *  did not, and shipped a take at the noise floor. */
-    private val source: Int = MediaRecorder.AudioSource.MIC
+    /** Builds the microphone for a source. A test supplies its own, which is
+     *  what makes a mid-take source switch measurable without a phone. */
+    private val openMic: ((Int) -> Mic)? = null,
+    /** Which microphone source to open first. */
+    private var source: Int = MediaRecorder.AudioSource.MIC,
+    /**
+     * Asked once, from the capture thread, when the take's own first second
+     * carries no signal: given the source in use, return the source to
+     * switch to, or null to stay. The recorder has already released the
+     * microphone when this is called, so a measurement inside it is honest.
+     */
+    private val chooseSwitch: ((Int) -> Int?)? = null
 ) {
     /**
      * The one thing the recorder needs from the sound source: interleaved
@@ -111,6 +119,13 @@ internal class DubRecorder(
     /** Chunks read from the microphone, and how many of them carried signal. */
     @Volatile var chunks: Int = 0
         private set
+
+    /** Whether the take changed source after its own first second was silent. */
+    @Volatile var switchedSource: Boolean = false
+        private set
+
+    /** The source the take is reading now, as an AudioSource constant. */
+    val currentSource: Int get() = source
     @Volatile var loudChunks: Int = 0
         private set
 
@@ -124,7 +139,8 @@ internal class DubRecorder(
     @SuppressLint("MissingPermission") // The caller checked the runtime grant.
     fun prepare() {
         if (record != null) return
-        record = mic ?: AudioRecordMic(spool.sampleRate, spool.channels, source)
+        record = mic ?: openMic?.invoke(source)
+            ?: AudioRecordMic(spool.sampleRate, spool.channels, source)
     }
 
     /** Starts capturing; throws if the phone refuses to start the source. */
@@ -149,6 +165,17 @@ internal class DubRecorder(
         thread = null
         releaseQuietly()
         return framesWritten
+    }
+
+    /** Opens the current [source] again after a release. */
+    private fun reopen(): Boolean = try {
+        val fresh = openMic?.invoke(source)
+            ?: AudioRecordMic(spool.sampleRate, spool.channels, source)
+        fresh.start()
+        record = fresh
+        true
+    } catch (_: Exception) {
+        false
     }
 
     fun releaseQuietly() {
@@ -189,6 +216,34 @@ internal class DubRecorder(
                 chunks++
                 if (loudest >= MicProbe.SILENT_PEAK) loudChunks++
                 onLevel?.invoke(loudest)
+                // His take at 09:07 was recorded from a source the phone was
+                // not feeding, because the source was chosen from a reading
+                // taken before he spoke. The take's own first second is the
+                // spoken measurement: when it is silent, ask for the other
+                // source and carry on writing into the same spool.
+                if (!switchedSource && !MicProbe.hasSignal(micPeak) &&
+                    chunks >= switchAfterChunks
+                ) {
+                    switchedSource = true
+                    val previous = source
+                    val next = try {
+                        releaseQuietly()
+                        chooseSwitch?.invoke(previous)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (next != null && next != previous) {
+                        source = next
+                        if (!reopen()) {
+                            // The other source would not open: go back to the
+                            // one that was at least running.
+                            source = previous
+                            reopen()
+                        }
+                    } else {
+                        reopen()
+                    }
+                }
                 if (!isPlaying()) continue
                 if (cursor.resync(playerPositionMs())) resyncs++
                 val frames = DubTimeline.framesFitting(
@@ -211,6 +266,10 @@ internal class DubRecorder(
     }
 
     val hasFailed: Boolean get() = failed
+
+    /** Chunks that make up the first second of a take, at the spool's rate. */
+    private val switchAfterChunks: Int
+        get() = maxOf(1, (spool.sampleRate / maxOf(1, FRAMES)) )
 
     private companion object {
         /** Frames per read (~23 ms at 44.1 kHz). */
