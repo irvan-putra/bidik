@@ -197,19 +197,6 @@ class DubActivity : AppCompatActivity() {
     /** The peak the last take captured, for the warning at its end. */
     private var lastTakePeak = 0
 
-    /** What the meter last read, and when. The meter reads MIC. */
-    @Volatile
-    private var meterLastPeak = -1
-    @Volatile
-    private var meterLastAt = 0L
-
-    /** The source the idle meter reads. */
-    private val meterSource = android.media.MediaRecorder.AudioSource.MIC
-
-    /** Whether the meter has a reading worth trusting, from the last second. */
-    private fun meterReadingIsFresh(): Boolean =
-        meterLastPeak >= 0 && System.currentTimeMillis() - meterLastAt < 1_000L
-
     /** Set once the sweep thread is actually running. */
     @Volatile
     private var probeStarted = false
@@ -1007,11 +994,6 @@ class DubActivity : AppCompatActivity() {
 
     /** Shows a reading on the meter, holding the loudest moment. */
     private fun pushMeter(peak: Int) {
-        // The meter is already reading while he gets ready. A take starts on
-        // whichever source it last heard something from, so there is no wait
-        // and no silent head on the recording.
-        meterLastPeak = peak
-        meterLastAt = System.currentTimeMillis()
         val now = System.currentTimeMillis()
         if (peak >= meterHeld || now - meterHeldAt > LevelMeter.PEAK_HOLD_MS) {
             meterHeld = peak
@@ -1097,43 +1079,17 @@ class DubActivity : AppCompatActivity() {
         )
         DiagLog.log(this, "dub", "mic_conditions", detail = CaptureDiagnosis.detail(readings))
         DiagLog.log(this, "dub", "mic_verdict", detail = CaptureDiagnosis.verdict(readings))
-        // The source is not chosen by comparing two readings taken while the
-        // room was quiet: on his phone the two sources disagree, and which one
-        // is down moves between sessions. The last spoken check wins when
-        // there is one; otherwise the take starts on the source the live meter
-        // is reading, and the take's own first second decides whether to move.
-        val spokenSource = TeleprompterScript.spokenSource(this)
-        val spokenPeak = TeleprompterScript.spokenPeak(this)
-        // The meter is already reading the microphone while he gets ready, so
-        // a take starts on what it last heard and loses nothing. If it has no
-        // reading yet, wait for one rather than guessing from a comparison
-        // taken in a quiet room.
-        if (!meterReadingIsFresh()) {
-            val deadline = System.currentTimeMillis() + 400
-            while (!meterReadingIsFresh() && System.currentTimeMillis() < deadline) {
-                try {
-                    Thread.sleep(20)
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    break
-                }
-            }
-        }
-        val meterAlive = meterLastPeak >= MicProbe.SILENT_PEAK
-        val spokenAlive = spokenSource != 0 && MicProbe.hasSignal(spokenPeak)
-        val source = when {
-            meterAlive -> meterSource
-            spokenAlive -> spokenSource
-            // Neither answered: start on the source the meter is reading and
-            // let the take's own early check move it.
-            else -> meterSource
-        }
-        val sourceName = if (source == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
-        val reason = when {
-            meterAlive -> "meter"
-            spokenAlive -> "spoken"
-            else -> "meter"
-        }
+        // CAMCORDER first, on every phone, until something says otherwise. On
+        // his A24 the two sources are not interchangeable: his camera app
+        // records his voice through CAMCORDER while Voice Recorder and this
+        // app, both on MIC, come back as room tone, and his own export read
+        // MIC 21 against CAMCORDER 766 in the same instant. A bar for "alive"
+        // cannot fix that, because room tone is alive; only the source can.
+        // The take moves to MIC on its own if CAMCORDER turns out to be the
+        // silent one, and only if MIC answers.
+        val source = android.media.MediaRecorder.AudioSource.CAMCORDER
+        val sourceName = "camcorder"
+        val reason = "camcorder"
         DiagLog.log(
             this, "dub", "mic_probe",
             detail = "mic_peak=$micPeak camcorder_peak=$camcorderPeak source=$sourceName"
@@ -1182,17 +1138,13 @@ class DubActivity : AppCompatActivity() {
      * trust.
      */
     private fun otherSourceIfItAnswers(from: Int): Int? {
-        val other = if (from == android.media.MediaRecorder.AudioSource.CAMCORDER) {
-            android.media.MediaRecorder.AudioSource.MIC
-        } else {
-            android.media.MediaRecorder.AudioSource.CAMCORDER
-        }
+        val other = MicProbe.otherSource(from)
         val rate = spool?.sampleRate ?: DubTimeline.SAMPLE_RATE
         val answered = MicProbe.measure(other, 250, rate)
         val fromName = if (from == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
         val toName = if (other == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
         val silent = this.recorder?.micPeak ?: 0
-        if (!MicProbe.hasSignal(answered)) {
+        if (MicProbe.switchTarget(from, answered) == null) {
             DiagLog.log(
                 this, "dub", "mic_switch_refused",
                 detail = "from=$fromName($from) to=$toName($other) silent_peak=$silent answered=$answered"

@@ -552,13 +552,15 @@ audio, on the same build family that recorded 5248 that morning.
 
 What the app keeps from the day, because it is right either way:
 
-- A take starts on the source the live meter last heard something from, since
-  the meter is already reading while he gets ready: no wait and nothing lost
-  at the head of the recording. The camera screen's Test mic measures both
-  sources every time and remembers the louder one, and that is the second
-  choice when the meter had nothing alive. With no meter reading at all, the
-  take waits up to 400 ms for one rather than guessing from a comparison taken
-  in a quiet room.
+- A dub take starts on CAMCORDER, on every phone, until something says
+  otherwise, and moves to MIC only when CAMCORDER is silent and MIC answers.
+  The three-way test on his A24 is what settled it: Bidik's dub and Samsung's
+  Voice Recorder, both on MIC, came back as room tone, while the phone's
+  camera, which records through CAMCORDER, recorded his voice. Starting on
+  "whichever source the meter last heard something from" failed for the reason
+  a bar cannot fix: room tone counts as something, so it kept choosing MIC.
+  The camera screen's Test mic measures both sources every time and remembers
+  the louder one, which is what a take used to prefer and no longer needs to.
 - A take checks itself after about four tenths of a second. When that is
   silent it closes the microphone, measures the other source for 250 ms, and
   reopens on it if that one answers, writing into the same spool, so the loss

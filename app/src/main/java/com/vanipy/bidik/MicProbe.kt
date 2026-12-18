@@ -44,6 +44,22 @@ object MicProbe {
     /** Whether a measured peak counts as real signal. */
     fun hasSignal(peak: Int): Boolean = peak >= SILENT_PEAK
 
+    /** The other of the two sources a dub can record from. */
+    fun otherSource(source: Int): Int =
+        if (source == MediaRecorder.AudioSource.CAMCORDER) {
+            MediaRecorder.AudioSource.MIC
+        } else {
+            MediaRecorder.AudioSource.CAMCORDER
+        }
+
+    /**
+     * The source a take should move to, given what the other one measured, or
+     * null to stay. A take only moves to a source that actually answered:
+     * moving from one silent source to another only costs the take more time.
+     */
+    fun switchTarget(from: Int, measured: Int): Int? =
+        if (hasSignal(measured)) otherSource(from) else null
+
     /** The plain verdict the microphone test shows. */
     fun verdictFor(peak: Int): String =
         if (hasSignal(peak)) "hearing you" else "hearing nothing"
