@@ -10,11 +10,13 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import org.junit.After
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -44,6 +46,14 @@ import java.io.FileOutputStream
 @Config(qualifiers = "w411dp-h891dp-420dpi")
 class TeleprompterOptionsRowRenderTest {
 
+    /** His phone's text is larger than the default this host uses. */
+    private val hisFontScale = 1.3f
+
+    @After
+    fun resetFontScale() {
+        RuntimeEnvironment.setFontScale(1f)
+    }
+
     private fun launch(): TeleprompterActivity {
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app).grantPermissions(
@@ -56,6 +66,9 @@ class TeleprompterOptionsRowRenderTest {
 
     @Test
     fun theButtonGroupsAtHisPhoneWidth() {
+        // The same size and text scale as his phone, so a row that wraps on
+        // the A24 wraps here.
+        RuntimeEnvironment.setFontScale(hisFontScale)
         val activity = launch()
         val root = activity.window.decorView
         val dm = activity.resources.displayMetrics
@@ -79,9 +92,33 @@ class TeleprompterOptionsRowRenderTest {
         measureChildren(toggleRow, dm.density)
         saveRow(toggleRow, "build/reports/bidik-camera-toggle-row.png")
 
-        val back = findButton(root, "Back")
-        assertNotNull("the bottom row must be on this screen", back)
-        val bottomRow = back!!.parent as ViewGroup
+        // The back control in this row is a left arrow, not the word, so the
+        // row is found by Record and the arrow is checked where it belongs.
+        val record = findButton(root, "Record")
+        assertNotNull("the bottom row must be on this screen", record)
+        val bottomRow = record!!.parent as ViewGroup
+        val labels = (0 until bottomRow.childCount).mapNotNull { i ->
+            val child = bottomRow.getChildAt(i)
+            if (child is TextView && child.visibility == View.VISIBLE) {
+                child.text.toString()
+            } else {
+                null
+            }
+        }
+        println("== bottom row order: ${labels.joinToString(" | ")}")
+        assertTrue(
+            "the back control must be the far-left button, was ${labels.firstOrNull()}",
+            labels.firstOrNull() == "\u2190"
+        )
+        assertTrue(
+            "the row must read arrow, Record, Clip, Hide, was ${labels.joinToString(" | ")}",
+            labels.size == 4 && labels[1] == "Record" &&
+                labels[2].startsWith("Clip ") && labels[3] == "Hide"
+        )
+        assertTrue(
+            "the arrow must still say where it goes, for a screen reader",
+            bottomRow.getChildAt(0).contentDescription?.toString() == "Back to the clips"
+        )
         println("== bottom row: ${bottomRow.width / dm.density} dp wide, " +
             "${bottomRow.height / dm.density} dp tall")
         measureChildren(bottomRow, dm.density)
