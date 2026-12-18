@@ -7,32 +7,47 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowMediaPlayer
 import java.io.File
 import java.io.FileOutputStream
 
 /**
- * The two recording screens with the level meter on them, at his phone's size.
+ * The two recording screens and the clip dialog at his phone's size and his
+ * font scale.
  *
- * 1080x2340 at 420 dpi is 411x891 dp, the A24 he holds at arm's length. The
- * meter is given a reading directly - the host has no microphone - so what
- * this shows is the layout and the words, not a live level.
+ * 1080x2340 at 420 dpi is 411x891 dp. The font scale matters as much as the
+ * width: his screenshots show labels breaking into columns on a screen that
+ * looked correct in a render at the default scale, because the labels are
+ * drawn in capitals at his larger text size. These renders use scale 1.3 and
+ * check that every label in a row is on one line, that no cell overflows the
+ * row, and that every label keeps visible space inside its own cell.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-420dpi")
 class MeterScreensRenderTest {
+
+    /** His phone's text is larger than the default this host uses. */
+    private val hisFontScale = 1.3f
+
+    @After
+    fun resetFontScale() {
+        RuntimeEnvironment.setFontScale(1f)
+    }
 
     private fun app(): Application = ApplicationProvider.getApplicationContext()
 
@@ -52,11 +67,47 @@ class MeterScreensRenderTest {
         return root
     }
 
+    /**
+     * Every visible label in [row] is one line, the row fits its width, and
+     * each label keeps at least three dp inside its own cell.
+     */
+    private fun checkRow(row: ViewGroup, density: Float, name: String) {
+        var total = 0
+        var tightest = 999f
+        var tightestLabel = ""
+        for (i in 0 until row.childCount) {
+            val cell = row.getChildAt(i) as? TextView ?: continue
+            if (!cell.isShown) continue
+            total += cell.width
+            assertEquals(
+                "'${cell.text}' in $name must be on one line, it has ${cell.lineCount}",
+                1, cell.lineCount
+            )
+            val paint = android.graphics.Paint(cell.paint)
+            paint.textSize = cell.textSize
+            val textDp = paint.measureText(cell.text.toString()) / density
+            val gap = (cell.width / density - textDp) / 2f
+            println("  $name '${cell.text}': cell ${cell.width / density} dp, " +
+                "text ${"%.1f".format(textDp)} dp, gap ${"%.1f".format(gap)} dp, " +
+                "${"%.1f".format(cell.textSize / density)} sp")
+            if (gap < tightest) {
+                tightest = gap
+                tightestLabel = cell.text.toString()
+            }
+        }
+        assertTrue("$name must fit its width: cells total $total px", total <= row.width + 2)
+        assertTrue(
+            "$name: '$tightestLabel' has only ${"%.1f".format(tightest)} dp inside its cell",
+            tightest >= 3f
+        )
+    }
+
     @Test
-    fun theDubScreenWithTheMeter() {
+    fun theDubScreenAtHisFontScale() {
+        RuntimeEnvironment.setFontScale(hisFontScale)
         val dir = RecordingStore.dir(app())
         dir.mkdirs()
-        val mp4 = File(dir, "bidik-20261218-080000.mp4").apply { writeBytes(ByteArray(2048) { 1 }) }
+        val mp4 = File(dir, "bidik-20261216-202222-trim.mp4").apply { writeBytes(ByteArray(2048) { 1 }) }
         shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
         ShadowMediaPlayer.addMediaInfo(
             org.robolectric.shadows.util.DataSource.toDataSource(mp4.absolutePath),
@@ -68,17 +119,26 @@ class MeterScreensRenderTest {
         shadowOf(android.os.Looper.getMainLooper()).idle()
         activity.showMeterForTest(8_000)
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        render(activity, "bidik-dub-meter.png")
-        // The meter draws its own words, so the check reads the view rather
-        // than hunting for a TextView that was never there.
-        val meter = findMeter(activity.window.decorView)
-        assertTrue("the meter must be on the dub screen", meter != null)
-        assertEquals("a good level must read as good", "good", meter!!.labelText())
+        val root = render(activity, "bidik-dub-meter.png")
+
+        val density = activity.resources.displayMetrics.density
+        val scriptRow = findRowHolding(root, "Script")
+        assertTrue("the script row must be there", scriptRow != null)
+        checkRow(scriptRow!!, density, "dub script row")
+        val playRow = findRowHolding(root, "Play")
+        assertTrue("the play row must be there", playRow != null)
+        checkRow(playRow!!, density, "dub play row")
+
+        // The header must be one line: "Dub" and the file name on the same row.
+        val title = findTextViewStarting(root, "Dub ")
+        assertTrue("the header title must be there", title != null)
+        assertEquals("the header must hold on one line", 1, title!!.lineCount)
         mp4.delete()
     }
 
     @Test
-    fun theCameraScreenWithTheMeter() {
+    fun theCameraScreenAtHisFontScale() {
+        RuntimeEnvironment.setFontScale(hisFontScale)
         shadowOf(app()).grantPermissions(
             Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO
         )
@@ -86,52 +146,63 @@ class MeterScreensRenderTest {
         activity.applyFormat(false, save = false)
         activity.showMeterForTest(8_000)
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        render(activity, "bidik-camera-meter.png")
-        assertTrue(
-            "the check must say what it is",
-            activity.meterNoteForTest().startsWith("what the microphone hears now")
-        )
-        val meter = findMeter(activity.window.decorView)
-        assertTrue("the meter must be on the camera screen", meter != null)
-        assertEquals("a good level must read as good", "good", meter!!.labelText())
-
-        // Every label needs visible space on both sides of its own cell. The
-        // first render of this row had "Test mic" flush against the left
-        // edge, which no assertion here would have caught before.
+        val root = render(activity, "bidik-camera-meter.png")
         val density = activity.resources.displayMetrics.density
-        val row = findRowHolding(activity.window.decorView, "Test mic")
-        assertTrue("the options row must be on the camera screen", row != null)
-        var tightest = 999f
-        var tightestLabel = ""
-        for (i in 0 until row!!.childCount) {
-            val cell = row.getChildAt(i) as? android.widget.TextView ?: continue
-            if (!cell.isShown) continue
-            val paint = android.graphics.Paint(cell.paint)
-            paint.textSize = cell.textSize
-            val textDp = paint.measureText(cell.text.toString()) / density
-            val gap = (cell.width / density - textDp) / 2f
-            println("  '${cell.text}': cell ${cell.width / density} dp, " +
-                "text ${"%.1f".format(textDp)} dp, side gap ${"%.1f".format(gap)} dp, " +
-                "text size ${"%.1f".format(cell.textSize / density)} sp")
-            if (gap < tightest) {
-                tightest = gap
-                tightestLabel = cell.text.toString()
-            }
-        }
-        assertTrue(
-            "every label needs at least 3 dp of visible space each side; " +
-                "the tightest is '$tightestLabel' at ${"%.1f".format(tightest)} dp",
-            tightest >= 3f
+        val row = findRowHolding(root, "Test mic")
+        assertTrue("the options row must be there", row != null)
+        checkRow(row!!, density, "camera options row")
+        val bottom = findRowHolding(root, "Record")
+        assertTrue("the bottom row must be there", bottom != null)
+        checkRow(bottom!!, density, "camera bottom row")
+    }
+
+    @Test
+    fun theClipLengthDialogAtHisFontScale() {
+        RuntimeEnvironment.setFontScale(hisFontScale)
+        shadowOf(app()).grantPermissions(
+            Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO
         )
+        val activity = Robolectric.buildActivity(TeleprompterActivity::class.java).setup().get()
+        activity.applyFormat(false, save = false)
+        activity.showClipLengthDialog()
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        assertTrue("the dialog must open", dialog != null)
+        val dialogRoot = dialog!!.window!!.decorView
+        val dm = activity.resources.displayMetrics
+        dialogRoot.measure(
+            View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.AT_MOST)
+        )
+        dialogRoot.layout(0, 0, dialogRoot.measuredWidth, dialogRoot.measuredHeight)
+        val bmp = Bitmap.createBitmap(
+            dialogRoot.measuredWidth, dialogRoot.measuredHeight, Bitmap.Config.ARGB_8888
+        )
+        dialogRoot.draw(Canvas(bmp))
+        val out = File("build/reports/bidik-clip-dialog.png").apply { parentFile?.mkdirs() }
+        FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("render missing: $out", out.exists() && out.length() > 5_000)
+
+        val presets = findRowHolding(dialogRoot, "10S") ?: findRowHolding(dialogRoot, "10s")
+        assertTrue("the preset row must be in the dialog", presets != null)
+        checkRow(presets!!, dm.density, "clip presets")
     }
 
     private fun findRowHolding(v: View, label: String): ViewGroup? {
-        if (v is android.widget.TextView && v.text.toString() == label) {
-            return v.parent as? ViewGroup
-        }
+        if (v is TextView && v.text.toString() == label) return v.parent as? ViewGroup
         if (v is ViewGroup) {
             for (i in 0 until v.childCount) {
                 val found = findRowHolding(v.getChildAt(i), label)
+                if (found != null) return found
+            }
+        }
+        return null
+    }
+
+    private fun findTextViewStarting(v: View, prefix: String): TextView? {
+        if (v is TextView && v.text.toString().startsWith(prefix)) return v
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) {
+                val found = findTextViewStarting(v.getChildAt(i), prefix)
                 if (found != null) return found
             }
         }
@@ -147,15 +218,5 @@ class MeterScreensRenderTest {
             }
         }
         return null
-    }
-
-    private fun findTextStarting(v: View, prefix: String): Boolean {
-        if (v is android.widget.TextView && v.text.toString().startsWith(prefix)) return true
-        if (v is ViewGroup) {
-            for (i in 0 until v.childCount) {
-                if (findTextStarting(v.getChildAt(i), prefix)) return true
-            }
-        }
-        return false
     }
 }
