@@ -368,8 +368,11 @@ class TeleprompterFormatTest {
     }
 
     private fun findButton(view: View, text: String): Button? {
+        // The back control is a left arrow whose description says where it
+        // goes, so a label match also reads the description.
         if (view is Button && view.visibility == View.VISIBLE &&
-            view.text.toString() == text
+            (view.text.toString() == text || view.contentDescription?.toString() == text ||
+                view.contentDescription?.toString()?.startsWith("$text ") == true)
         ) {
             return view
         }

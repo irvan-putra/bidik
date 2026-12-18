@@ -170,6 +170,10 @@ class TeleprompterActivity : AppCompatActivity() {
      * the text the room to scale into instead of wrapping.
      */
     private fun button(): Button = Button(this).apply {
+        // His phone draws these labels in capitals, whatever this host's theme
+        // says, so the caps are set here rather than left to the theme: a
+        // render that disagrees with his screen is worse than no render.
+        isAllCaps = true
         maxLines = 1
         isSingleLine = true
         // Two dp of side padding, not four: this row carries seven cells at
@@ -356,7 +360,10 @@ class TeleprompterActivity : AppCompatActivity() {
             setOnClickListener { stopRecording() }
         }
         val backBtn = button().apply {
-            text = "Back"
+            // The same arrow the screen recording screen uses, so the two
+            // screens match: a left arrow, not the word.
+            text = "\u2190"
+            contentDescription = "Back to the clips"
             setOnClickListener { finish() }
         }
         soundBtn = button().apply {
@@ -410,9 +417,12 @@ class TeleprompterActivity : AppCompatActivity() {
             // 411 dp an equal share left "Test mic" flush against its own
             // left edge, which is what he saw.
             addView(soundBtn, cell(1.6f))
-            addView(micTestBtn, cell(1.6f))
+            // Test mic was 3.4 dp inside its cell next to Done at his text
+            // scale, which reads as cramped. It takes the share from A-,
+            // which had the most room to spare.
+            addView(micTestBtn, cell(1.7f))
             addView(editBtn, cell(1.1f))
-            addView(sizeDownBtn, cell(0.9f))
+            addView(sizeDownBtn, cell(0.8f))
             addView(sizeUpBtn, cell(0.9f))
             addView(widthBtn, cell(1.3f))
             addView(leftBtn, cell(1.1f))
@@ -424,11 +434,14 @@ class TeleprompterActivity : AppCompatActivity() {
         }
         val buttonRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(startBtn, cell())
-            addView(stopBtn, cell())
-            addView(backBtn, cell())
-            addView(clipBtn, cell())
-            addView(hideBtn, cell())
+            // Back first, then the record control, then the clip length and
+            // Hide - the order he asked for. Record keeps the accent colour
+            // and the widest cell, so it still reads as the primary.
+            addView(backBtn, cell(0.8f))
+            addView(startBtn, cell(1.5f))
+            addView(stopBtn, cell(1.5f))
+            addView(clipBtn, cell(1.5f))
+            addView(hideBtn, cell(1.0f))
         }
         // The status line and the build he is running share one row, the
         // same way the home screen's title does.
@@ -549,7 +562,8 @@ class TeleprompterActivity : AppCompatActivity() {
      * so every label keeps visible space on both sides instead of one of them
      * running edge to edge.
      */
-    private fun cell(weight: Float = 1f) = LinearLayout.LayoutParams(0, -2, weight)
+    private fun cell(weight: Float = 1f) =
+        LinearLayout.LayoutParams(0, dp(CELL_HEIGHT_DP), weight)
 
     /**
      * One mode at a time: while the script is edited the field shows and the
@@ -1358,6 +1372,9 @@ class TeleprompterActivity : AppCompatActivity() {
 
         /** Numerals big enough to read from arm's length in one glance. */
         private const val COUNTDOWN_TEXT_SP = 96f
+
+        /** Every button in a row is this tall, so the row has one baseline. */
+        private const val CELL_HEIGHT_DP = 46
 
         /** The word that says the clip stopped, smaller than a numeral. */
         private const val SAVED_TEXT_SP = 48f
