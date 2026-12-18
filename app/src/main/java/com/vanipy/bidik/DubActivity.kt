@@ -80,6 +80,9 @@ class DubActivity : AppCompatActivity() {
 
         /** How long a playing picture may sit at zero before we say so. */
         private const val STALL_MS = 2_000L
+
+        /** What the meter says while the microphone has not answered yet. */
+        internal const val CHECKING_NOTE = "checking the microphone..."
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -163,6 +166,15 @@ class DubActivity : AppCompatActivity() {
     /** Where the clock reads from; the tests replace this. */
     internal var positionSource: () -> Long = { player?.currentPosition?.toLong() ?: 0L }
 
+    /** When this screen started opening, so the ready line can carry the cost. */
+    private var openedAt = 0L
+
+    /** Set while the microphone sweep runs behind the screen. */
+    private var probeRunning = false
+
+    /** Opened when the sweep has answered, so a take never measures on top of it. */
+    private val probeFinished = java.util.concurrent.CountDownLatch(1)
+
     /** What the microphone measured with no player in this process. */
     internal var micWithoutPlayer: Int = -1
         private set
@@ -174,6 +186,12 @@ class DubActivity : AppCompatActivity() {
         private set
 
     internal val isTicking: Boolean get() = tickerRunning
+
+    /** Whether the sweep is still running behind the screen; the tests read it. */
+    internal val isProbeRunning: Boolean get() = probeRunning
+
+    internal fun meterNoteForTest(): String =
+        if (::meterNote.isInitialized) meterNote.text.toString() else ""
     internal val pictureAttached: Boolean get() = surfaceAttached
 
     private val microphonePermission =
@@ -188,6 +206,7 @@ class DubActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openedAt = SystemClock.elapsedRealtime()
         val name = intent.getStringExtra(EXTRA_SOURCE)
         val file = if (name == null) null else File(RecordingStore.dir(this), name)
         if (file == null || !file.isFile) {
@@ -414,17 +433,20 @@ class DubActivity : AppCompatActivity() {
             override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
         }
         readRotation(file)
-        // The reading the dub screen has never taken: the microphone with no
-        // media session in this process at all. Taken before the player is
-        // opened, because that is the only moment it is true.
-        probeWithoutPlayer()
         openPlayer(file)
         startTicker()
         refreshStatus()
         if (!microphoneGranted()) {
             microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
         }
-        startIdleMeter()
+        // The sweep is not on the way in. It opens five sources and two
+        // captures, which cost seconds on his phone, and it used to run right
+        // here: the screen he tapped sat blank until it finished. It now
+        // starts once the first frame is posted, on its own thread, and the
+        // meter says it is still checking until it has an answer.
+        meter.show(LevelMeter.state(0, 0, Long.MAX_VALUE))
+        meterNote.text = CHECKING_NOTE
+        root.post { startBackgroundProbe() }
     }
 
     // ---- picture -------------------------------------------------------
@@ -816,6 +838,36 @@ class DubActivity : AppCompatActivity() {
     }
 
     /**
+     * The sweep, behind the screen. The ready line carries what the open cost
+     * and probe_done carries what the sweep cost, so his next export has both
+     * numbers instead of an impression.
+     *
+     * The idle meter waits for the sweep: both open the microphone, and a
+     * measurement taken while another client holds it reads nothing.
+     */
+    private fun startBackgroundProbe() {
+        DiagLog.log(this, "dub", "ready", ms = SystemClock.elapsedRealtime() - openedAt)
+        probeRunning = true
+        Thread({
+            val started = SystemClock.elapsedRealtime()
+            try {
+                probeWithoutPlayer()
+            } catch (e: Exception) {
+                DiagLog.log(this, "dub", "failed", detail = "category=${DiagLog.errorCategory(e)}")
+            } finally {
+                val took = SystemClock.elapsedRealtime() - started
+                probeRunning = false
+                probeFinished.countDown()
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    DiagLog.log(this, "dub", "probe_done", ms = took)
+                    startIdleMeter()
+                }
+            }
+        }, "dub-probe").start()
+    }
+
+    /**
      * Peak of both microphone sources with no player open. Cheap, silent,
      * and the other half of the comparison in [CaptureDiagnosis].
      */
@@ -878,6 +930,9 @@ class DubActivity : AppCompatActivity() {
      */
     private fun startIdleMeter() {
         if (meterRunner?.isRunning == true) return
+        // The sweep finishing must not put the idle meter back on top of a
+        // take that started while it ran.
+        if (recorderStarted) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -905,6 +960,17 @@ class DubActivity : AppCompatActivity() {
 
     private fun startRecorder(): Boolean {
         val spool = this.spool ?: return false
+        // A take measures the microphone itself, and it cannot measure while
+        // the sweep holds it. If he taps Record before the sweep answers,
+        // wait for it here: the open is the part that had to be fast.
+        if (probeRunning) {
+            statusText.text = CHECKING_NOTE
+            try {
+                probeFinished.await(3, java.util.concurrent.TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
         // The camera path has always measured both microphone sources before
         // recording, which is why it never ships a silent clip. The dub path
         // opened MIC and hoped: his take on 0.1.33 came back at the noise
