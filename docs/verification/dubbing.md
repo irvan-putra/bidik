@@ -578,3 +578,31 @@ other one answers, and fails if it moves to a source that measured nothing.
 `DubOpenTest.aSilentTakeSaysSoBeforeHeExportsIt` fails if a silent take ends
 without the warning, which is what happened to him: the take was saved and
 previewed with 77 of 32767 on it and nothing said.
+
+## 0.1.42: CAMCORDER records a dub on his phone
+
+His first dub on 0.1.42 came back with 16.5 seconds of audio at max_volume
+-17.2 dB overall, -18.0 dB in the first two seconds and -17.2 dB after them.
+There is no silent head by measurement, so the source was the whole of the
+silence: the same take shape on MIC read 77 counts and 0 loud chunks.
+
+# The first word was clipped (0.1.43)
+
+With the source fixed, the next thing he heard was narrower: the opening
+syllable was cut off, because the recorder started a beat after the screen
+said it had. Nothing was wrong with the level; the take simply was not
+listening yet.
+
+The recorder now opens before the countdown rather than after it, and the
+countdown runs three, two, one at 700 ms each over the picture, big enough to
+read at a glance. Nothing is written during the count: the spool is laid out
+on the player's clock and the player has not started, so the head of the
+recording cannot be lost by waiting. The count is what gives him time to be
+ready; the recorder opening first is what makes being ready enough.
+
+Two lines in the export measure the tap: `take_armed` with the milliseconds
+from the tap to the recorder capturing, and `take_start` with the
+milliseconds from the tap to the picture running. `DubOpenTest.
+theRecorderListensBeforeTheCountEnds` fails if the recorder is not listening
+while the count shows, or if the take has written anything before the picture
+runs.

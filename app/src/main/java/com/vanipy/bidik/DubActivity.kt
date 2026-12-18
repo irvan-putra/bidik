@@ -33,6 +33,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -83,6 +85,15 @@ class DubActivity : AppCompatActivity() {
 
         /** What the meter says while the microphone has not answered yet. */
         internal const val CHECKING_NOTE = "checking the microphone..."
+
+        /** How long each of the three counts shows before the picture runs. */
+        internal const val COUNT_STEP_MS = 700L
+
+        /** The count, big enough to read from arm's length. */
+        private const val COUNTDOWN_TEXT_SP = 96f
+
+        /** Three counts: three, two, one. */
+        internal const val COUNT_STEPS = 3
 
         /**
          * What he is told when a take comes back with nothing on it, or null
@@ -194,6 +205,14 @@ class DubActivity : AppCompatActivity() {
     @Volatile
     private var probeAbort = false
 
+    private lateinit var countdownView: TextView
+
+    /** Where the countdown has got to, 3, 2, 1, then 0 and the picture runs. */
+    private var countdown = 0
+
+    /** The running countdown, so leaving the screen can stop it. */
+    private var countdownJob: Job? = null
+
     /** The peak the last take captured, for the warning at its end. */
     private var lastTakePeak = 0
 
@@ -230,6 +249,18 @@ class DubActivity : AppCompatActivity() {
 
     /** Asks for a take the way the Play button does, for a test. */
     internal fun togglePlayForTest() = togglePlay()
+
+    /** Draws a count on the picture for a render test. */
+    internal fun showCountdownForTest(value: Int) {
+        countdown = value
+        showCount(value)
+    }
+
+    /** Whether the countdown is running; the tests read it. */
+    internal val isCountingForTest: Boolean get() = countdown > 0
+
+    /** Whether the take's recorder is open and reading; the tests read it. */
+    internal val isRecordingForTest: Boolean get() = recorderStarted
 
     /** Whether the idle meter is reading the microphone; the tests read it. */
     internal val isMeterRunningForTest: Boolean get() = meterRunner?.isRunning == true
@@ -322,6 +353,23 @@ class DubActivity : AppCompatActivity() {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT
             ).apply { gravity = Gravity.TOP or Gravity.START }
+        )
+        // Three, two, one, in the middle of the picture and big enough to read
+        // at a glance. It exists so he is ready before the first word, and the
+        // recorder is already listening by the time it shows one.
+        countdownView = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = COUNTDOWN_TEXT_SP
+            gravity = Gravity.CENTER
+            setShadowLayer(dp(6f).toFloat(), 0f, 0f, Color.BLACK)
+            visibility = View.GONE
+        }
+        pictureBox.addView(
+            countdownView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
         )
         pictureBox.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, oright, obottom ->
             if (r - l != oright - ol || b - t != obottom - ot) {
@@ -863,17 +911,60 @@ class DubActivity : AppCompatActivity() {
             refreshStatus()
             return
         }
+        if (countdown > 0) return
+        val tappedAt = SystemClock.elapsedRealtime()
+        // The recorder opens first, before the count, so the microphone is
+        // already listening when he says the first word. While the count runs
+        // nothing is written: the spool is laid out on the player's clock, and
+        // the player has not started.
         if (!recorderStarted && !startRecorder()) return
+        DiagLog.log(
+            this, "dub", "take_armed",
+            ms = SystemClock.elapsedRealtime() - tappedAt
+        )
         if (durationMs > 0 && mp.currentPosition >= durationMs - 50) {
             mp.seekTo(0)
         }
         attachPicture()
+        countdown = COUNT_STEPS
+        showCount(COUNT_STEPS)
+        val started = scope.launch {
+            while (countdown > 0) {
+                delay(COUNT_STEP_MS)
+                countdown--
+                if (countdown > 0) {
+                    showCount(countdown)
+                } else {
+                    countdownView.visibility = View.GONE
+                    startPicture(mp, tappedAt)
+                }
+            }
+        }
+        countdownJob = started
+        return
+    }
+
+    /** Draws one count on the picture. */
+    private fun showCount(value: Int) {
+        countdownView.text = value.toString()
+        countdownView.visibility = View.VISIBLE
+        statusText.text = "starting in $value"
+        playBtn.isEnabled = false
+    }
+
+    /** Runs the picture, with the recorder already listening. */
+    private fun startPicture(mp: MediaPlayer, tappedAt: Long) {
+        playBtn.isEnabled = true
         try {
             mp.start()
         } catch (e: Exception) {
             statusText.text = "this recording could not be played"
             return
         }
+        DiagLog.log(
+            this, "dub", "take_start",
+            ms = SystemClock.elapsedRealtime() - tappedAt
+        )
         playing = true
         playStartedAt = SystemClock.elapsedRealtime()
         stalledReported = false
@@ -1309,6 +1400,13 @@ class DubActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        // A countdown belongs to the screen it was started on: cancelled here,
+        // not left to finish behind another app.
+        countdownJob?.cancel()
+        countdownJob = null
+        countdown = 0
+        if (::countdownView.isInitialized) countdownView.visibility = View.GONE
+        if (::playBtn.isInitialized) playBtn.isEnabled = true
         if (playing) {
             try {
                 player?.pause()
