@@ -78,6 +78,11 @@ class TeleprompterActivity : AppCompatActivity() {
     private lateinit var leftBtn: Button
     private var editing = false
     private var controlsHidden = false
+    private lateinit var meter: LevelMeterView
+    private lateinit var meterNote: TextView
+    private var meterRunner: MicLevelRunner? = null
+    private var meterHeld = 0
+    private var meterHeldAt = 0L
     private var overlayOffsetX = 0
     private var overlayOffsetY = 0
     private var textSizeSp = 26f
@@ -412,6 +417,19 @@ class TeleprompterActivity : AppCompatActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(10))
             background = GradientDrawable().apply { setColor(0xCC000000.toInt()) }
             addView(statusRow)
+            // The meter sits above the controls: what the microphone hears
+            // now, before a clip is started. It stops when the take begins,
+            // because the camera records through MediaRecorder and gives the
+            // app no samples to show - and a bar frozen at an old reading
+            // would be worse than no bar.
+            meter = LevelMeterView(this@TeleprompterActivity)
+            addView(meter, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            meterNote = TextView(this@TeleprompterActivity).apply {
+                text = "what the microphone hears now"
+                setTextColor(0x99FFFFFF.toInt())
+                textSize = 11f
+            }
+            addView(meterNote)
             addView(progress)
             addView(scriptField)
             addView(micMeter)
@@ -480,6 +498,7 @@ class TeleprompterActivity : AppCompatActivity() {
             ).apply { gravity = Gravity.BOTTOM })
         }
         setContentView(root)
+        startIdleMeter()
         panel.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
             if (top > 0) applyOverlayGeometry(top)
         }
@@ -515,6 +534,46 @@ class TeleprompterActivity : AppCompatActivity() {
         textSizeSp = TeleprompterLayout.stepTextSize(textSizeSp, up)
         promptText.textSize = textSizeSp
         TeleprompterScript.setTextSize(this, textSizeSp)
+    }
+
+    /** Draws a reading on the meter for a render test. */
+    internal fun showMeterForTest(peak: Int) = pushMeter(peak)
+
+    /** The meter's words, for a render test. */
+    internal fun meterNoteForTest(): String = if (::meterNote.isInitialized) meterNote.text.toString() else ""
+
+    /** Shows a reading on the meter, holding the loudest moment. */
+    private fun pushMeter(peak: Int) {
+        val now = System.currentTimeMillis()
+        if (peak >= meterHeld || now - meterHeldAt > LevelMeter.PEAK_HOLD_MS) {
+            meterHeld = peak
+            meterHeldAt = now
+        }
+        meter.show(LevelMeter.state(peak, meterHeld, now - meterHeldAt))
+    }
+
+    /** The pre-record check: the microphone as it is right now. */
+    private fun startIdleMeter() {
+        if (meterRunner?.isRunning == true) return
+        if (!micGrantedNow()) {
+            meterNote.text = "allow the microphone to see a level"
+            return
+        }
+        meterNote.text = "what the microphone hears now"
+        meterRunner = MicLevelRunner(
+            android.media.MediaRecorder.AudioSource.MIC, MicProbe.SAMPLE_RATE
+        ) { state -> main.post { pushMeter(state.peak) } }.also { it.start() }
+    }
+
+    /**
+     * Stops the check when a take starts, and says why, rather than leaving a
+     * bar that looks live and is not.
+     */
+    private fun stopIdleMeter(reason: String) {
+        meterRunner?.stop()
+        meterRunner = null
+        meterNote.text = reason
+        meter.show(LevelMeter.state(0, 0, Long.MAX_VALUE))
     }
 
     private fun hideControls() {
@@ -923,6 +982,7 @@ class TeleprompterActivity : AppCompatActivity() {
     }
 
     private fun startRecording() {
+        stopIdleMeter("check stopped - this take is recording")
         val device = camera
         val size = chosen
         val withSound = micGrantedNow()
@@ -1138,6 +1198,7 @@ class TeleprompterActivity : AppCompatActivity() {
      * the Stop button, or the timer and the screen going away, can race.
      */
     private fun stopRecording() {
+        startIdleMeter()
         if (!recording || stopping) return
         stopping = true
         recording = false
@@ -1248,6 +1309,8 @@ class TeleprompterActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        meterRunner?.stop()
+        meterRunner = null
         main.removeCallbacksAndMessages(null)
         closeCamera()
         super.onDestroy()

@@ -1,0 +1,101 @@
+package com.vanipy.bidik
+
+import android.Manifest
+import android.app.Application
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowMediaPlayer
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * The two recording screens with the level meter on them, at his phone's size.
+ *
+ * 1080x2340 at 420 dpi is 411x891 dp, the A24 he holds at arm's length. The
+ * meter is given a reading directly - the host has no microphone - so what
+ * this shows is the layout and the words, not a live level.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-420dpi")
+class MeterScreensRenderTest {
+
+    private fun app(): Application = ApplicationProvider.getApplicationContext()
+
+    private fun render(activity: android.app.Activity, name: String): View {
+        val root = activity.window.decorView
+        val dm = activity.resources.displayMetrics
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(dm.widthPixels, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(dm.heightPixels, View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, dm.widthPixels, dm.heightPixels)
+        val bmp = Bitmap.createBitmap(dm.widthPixels, dm.heightPixels, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bmp))
+        val out = File("build/reports/$name").apply { parentFile?.mkdirs() }
+        FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("render missing: $out", out.exists() && out.length() > 5_000)
+        return root
+    }
+
+    @Test
+    fun theDubScreenWithTheMeter() {
+        val dir = RecordingStore.dir(app())
+        dir.mkdirs()
+        val mp4 = File(dir, "bidik-20261218-080000.mp4").apply { writeBytes(ByteArray(2048) { 1 }) }
+        shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowMediaPlayer.addMediaInfo(
+            org.robolectric.shadows.util.DataSource.toDataSource(mp4.absolutePath),
+            ShadowMediaPlayer.MediaInfo(20_000, 0)
+        )
+        val intent = Intent(app(), DubActivity::class.java)
+            .putExtra(DubActivity.EXTRA_SOURCE, mp4.name)
+        val activity = Robolectric.buildActivity(DubActivity::class.java, intent).setup().get()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        activity.showMeterForTest(8_000)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val root = render(activity, "bidik-dub-meter.png")
+        assertTrue("the meter's words must be on screen", findTextStarting(root, "good"))
+        mp4.delete()
+    }
+
+    @Test
+    fun theCameraScreenWithTheMeter() {
+        shadowOf(app()).grantPermissions(
+            Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO
+        )
+        val activity = Robolectric.buildActivity(TeleprompterActivity::class.java).setup().get()
+        activity.applyFormat(false, save = false)
+        activity.showMeterForTest(8_000)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val root = render(activity, "bidik-camera-meter.png")
+        assertTrue(
+            "the check must say what it is",
+            activity.meterNoteForTest().startsWith("what the microphone hears now")
+        )
+        assertTrue("the meter's words must be on screen", findTextStarting(root, "good"))
+    }
+
+    private fun findTextStarting(v: View, prefix: String): Boolean {
+        if (v is android.widget.TextView && v.text.toString().startsWith(prefix)) return true
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) {
+                if (findTextStarting(v.getChildAt(i), prefix)) return true
+            }
+        }
+        return false
+    }
+}
