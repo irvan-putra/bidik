@@ -78,6 +78,11 @@ class TeleprompterActivity : AppCompatActivity() {
     private lateinit var leftBtn: Button
     private var editing = false
     private var controlsHidden = false
+    private lateinit var meter: LevelMeterView
+    private lateinit var meterNote: TextView
+    private var meterRunner: MicLevelRunner? = null
+    private var meterHeld = 0
+    private var meterHeldAt = 0L
     private var overlayOffsetX = 0
     private var overlayOffsetY = 0
     private var textSizeSp = 26f
@@ -151,6 +156,33 @@ class TeleprompterActivity : AppCompatActivity() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /**
+     * The one button style on this screen: a label sits on one line and
+     * scales down to fit its cell, and it never wraps.
+     *
+     * His report, with screenshots: "these buttons look ugly as tall ones",
+     * then "also ugly here". The labels were wrapping - TEST MIC as
+     * TE/ST/MI/C, W40 as W4/0, and 10S in the clip dialog as a column of
+     * 1/0/S - because every button takes an equal share of its row and its
+     * text was free to wrap into that narrow cell. The row's height was
+     * then set by the worst-wrapped label. Four dp of side padding gives
+     * the text the room to scale into instead of wrapping.
+     */
+    private fun button(): Button = Button(this).apply {
+        maxLines = 1
+        isSingleLine = true
+        // Two dp of side padding, not four: this row carries seven cells at
+        // 411 dp, and four dp left "Test mic" clipping to "Test mi" in the
+        // render. The floor is low enough that a long label shrinks instead
+        // of truncating, and ellipsis is off so it cannot truncate at all.
+        setPadding(dp(2), paddingTop, dp(2), paddingBottom)
+        setAutoSizeTextTypeUniformWithConfiguration(
+            6, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+        )
+        ellipsize = null
+        gravity = Gravity.CENTER
+    }
 
     internal fun cameraGrantedNow(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
@@ -308,7 +340,7 @@ class TeleprompterActivity : AppCompatActivity() {
                 ) {}
             })
         }
-        startBtn = Button(this).apply {
+        startBtn = button().apply {
             text = "Record"
             val accent = android.util.TypedValue().also {
                 theme.resolveAttribute(androidx.appcompat.R.attr.colorAccent, it, true)
@@ -318,26 +350,26 @@ class TeleprompterActivity : AppCompatActivity() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setOnClickListener { beginCountdown() }
         }
-        stopBtn = Button(this).apply {
+        stopBtn = button().apply {
             text = "Stop"
             visibility = View.GONE
             setOnClickListener { stopRecording() }
         }
-        val backBtn = Button(this).apply {
+        val backBtn = button().apply {
             text = "Back"
             setOnClickListener { finish() }
         }
-        soundBtn = Button(this).apply {
+        soundBtn = button().apply {
             text = "Allow sound"
             visibility = View.GONE
             setOnClickListener {
                 permissions.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
             }
         }
-        formatBtn = Button(this).apply {
+        formatBtn = button().apply {
             setOnClickListener { applyFormat(!formatHorizontal, save = true) }
         }
-        micTestBtn = Button(this).apply {
+        micTestBtn = button().apply {
             text = "Test mic"
             setOnClickListener { startMicTest() }
         }
@@ -348,41 +380,45 @@ class TeleprompterActivity : AppCompatActivity() {
             progress = 0
             visibility = View.GONE
         }
-        editBtn = Button(this).apply {
+        editBtn = button().apply {
             text = "Script"
             setOnClickListener { setEditing(!editing) }
         }
-        hideBtn = Button(this).apply {
+        hideBtn = button().apply {
             text = "Hide"
             setOnClickListener { hideControls() }
         }
-        widthBtn = Button(this).apply {
+        widthBtn = button().apply {
             setOnClickListener { cycleWidth() }
         }
-        leftBtn = Button(this).apply {
+        leftBtn = button().apply {
             text = "Left"
             setOnClickListener { snapToLeft() }
         }
-        val sizeDownBtn = Button(this).apply {
+        val sizeDownBtn = button().apply {
             text = "A-"
             setOnClickListener { changeTextSize(up = false) }
         }
-        val sizeUpBtn = Button(this).apply {
+        val sizeUpBtn = button().apply {
             text = "A+"
             setOnClickListener { changeTextSize(up = true) }
         }
         val optionsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(soundBtn, cell())
-            addView(micTestBtn, cell())
-            addView(editBtn, cell())
-            addView(sizeDownBtn, cell())
-            addView(sizeUpBtn, cell())
-            addView(widthBtn, cell())
-            addView(leftBtn, cell())
-            addView(formatBtn, cell())
+            // Weights follow label length. "Test mic" and "Allow sound" need
+            // the most room; A- and A+ need the least. With seven cells at
+            // 411 dp an equal share left "Test mic" flush against its own
+            // left edge, which is what he saw.
+            addView(soundBtn, cell(1.6f))
+            addView(micTestBtn, cell(1.6f))
+            addView(editBtn, cell(1.1f))
+            addView(sizeDownBtn, cell(0.9f))
+            addView(sizeUpBtn, cell(0.9f))
+            addView(widthBtn, cell(1.3f))
+            addView(leftBtn, cell(1.1f))
+            addView(formatBtn, cell(1.1f))
         }
-        clipBtn = Button(this).apply {
+        clipBtn = button().apply {
             text = "Clip " + TeleprompterScript.clipLabel(clipMs)
             setOnClickListener { showClipLengthDialog() }
         }
@@ -412,6 +448,19 @@ class TeleprompterActivity : AppCompatActivity() {
             setPadding(dp(12), dp(8), dp(12), dp(10))
             background = GradientDrawable().apply { setColor(0xCC000000.toInt()) }
             addView(statusRow)
+            // The meter sits above the controls: what the microphone hears
+            // now, before a clip is started. It stops when the take begins,
+            // because the camera records through MediaRecorder and gives the
+            // app no samples to show - and a bar frozen at an old reading
+            // would be worse than no bar.
+            meter = LevelMeterView(this@TeleprompterActivity)
+            addView(meter, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            meterNote = TextView(this@TeleprompterActivity).apply {
+                text = "what the microphone hears now"
+                setTextColor(0x99FFFFFF.toInt())
+                textSize = 11f
+            }
+            addView(meterNote)
             addView(progress)
             addView(scriptField)
             addView(micMeter)
@@ -480,6 +529,7 @@ class TeleprompterActivity : AppCompatActivity() {
             ).apply { gravity = Gravity.BOTTOM })
         }
         setContentView(root)
+        startIdleMeter()
         panel.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
             if (top > 0) applyOverlayGeometry(top)
         }
@@ -493,7 +543,13 @@ class TeleprompterActivity : AppCompatActivity() {
         setEditing(editing)
     }
 
-    private fun cell() = LinearLayout.LayoutParams(0, -2, 1f)
+    /**
+     * One cell of a button row. [weight] is how much of the row's width it
+     * takes: a label that needs room gets more, a two-character one gets less,
+     * so every label keeps visible space on both sides instead of one of them
+     * running edge to edge.
+     */
+    private fun cell(weight: Float = 1f) = LinearLayout.LayoutParams(0, -2, weight)
 
     /**
      * One mode at a time: while the script is edited the field shows and the
@@ -515,6 +571,46 @@ class TeleprompterActivity : AppCompatActivity() {
         textSizeSp = TeleprompterLayout.stepTextSize(textSizeSp, up)
         promptText.textSize = textSizeSp
         TeleprompterScript.setTextSize(this, textSizeSp)
+    }
+
+    /** Draws a reading on the meter for a render test. */
+    internal fun showMeterForTest(peak: Int) = pushMeter(peak)
+
+    /** The meter's words, for a render test. */
+    internal fun meterNoteForTest(): String = if (::meterNote.isInitialized) meterNote.text.toString() else ""
+
+    /** Shows a reading on the meter, holding the loudest moment. */
+    private fun pushMeter(peak: Int) {
+        val now = System.currentTimeMillis()
+        if (peak >= meterHeld || now - meterHeldAt > LevelMeter.PEAK_HOLD_MS) {
+            meterHeld = peak
+            meterHeldAt = now
+        }
+        meter.show(LevelMeter.state(peak, meterHeld, now - meterHeldAt))
+    }
+
+    /** The pre-record check: the microphone as it is right now. */
+    private fun startIdleMeter() {
+        if (meterRunner?.isRunning == true) return
+        if (!micGrantedNow()) {
+            meterNote.text = "allow the microphone to see a level"
+            return
+        }
+        meterNote.text = "what the microphone hears now"
+        meterRunner = MicLevelRunner(
+            android.media.MediaRecorder.AudioSource.MIC, MicProbe.SAMPLE_RATE
+        ) { state -> main.post { pushMeter(state.peak) } }.also { it.start() }
+    }
+
+    /**
+     * Stops the check when a take starts, and says why, rather than leaving a
+     * bar that looks live and is not.
+     */
+    private fun stopIdleMeter(reason: String) {
+        meterRunner?.stop()
+        meterRunner = null
+        meterNote.text = reason
+        meter.show(LevelMeter.state(0, 0, Long.MAX_VALUE))
     }
 
     private fun hideControls() {
@@ -675,7 +771,7 @@ class TeleprompterActivity : AppCompatActivity() {
         val quick = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             for (choice in TeleprompterScript.CLIP_CHOICES_MS) {
-                addView(Button(this@TeleprompterActivity).apply {
+                addView(button().apply {
                     text = TeleprompterScript.clipLabel(choice)
                     setOnClickListener {
                         field.setText((choice / 1000).toString())
@@ -923,6 +1019,7 @@ class TeleprompterActivity : AppCompatActivity() {
     }
 
     private fun startRecording() {
+        stopIdleMeter("check stopped - this take is recording")
         val device = camera
         val size = chosen
         val withSound = micGrantedNow()
@@ -1138,6 +1235,7 @@ class TeleprompterActivity : AppCompatActivity() {
      * the Stop button, or the timer and the screen going away, can race.
      */
     private fun stopRecording() {
+        startIdleMeter()
         if (!recording || stopping) return
         stopping = true
         recording = false
@@ -1248,6 +1346,8 @@ class TeleprompterActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        meterRunner?.stop()
+        meterRunner = null
         main.removeCallbacksAndMessages(null)
         closeCamera()
         super.onDestroy()

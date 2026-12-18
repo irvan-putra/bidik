@@ -98,7 +98,31 @@ class DubActivity : AppCompatActivity() {
     private lateinit var timeText: TextView
     private lateinit var statusText: TextView
 
+    /**
+     * The one button style on this screen: a label sits on one line and
+     * scales down to fit its cell instead of wrapping.
+     *
+     * The camera screen got this first, after he sent a screenshot of its
+     * labels breaking into columns. This screen had the same defect in its
+     * own row - SCRIPT as SCRIP/T, WIDTH as WIDT/H - and the same fix is
+     * right here: one line, text scaled to fit, four dp of side padding.
+     */
+    private fun button(): Button = Button(this).apply {
+        maxLines = 1
+        isSingleLine = true
+        setPadding(dp(4f).toInt(), paddingTop, dp(4f).toInt(), paddingBottom)
+        setAutoSizeTextTypeUniformWithConfiguration(
+            9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+        )
+        gravity = android.view.Gravity.CENTER
+    }
+
     private var player: MediaPlayer? = null
+    private lateinit var meter: LevelMeterView
+    private lateinit var meterNote: TextView
+    private var meterRunner: MicLevelRunner? = null
+    private var meterHeld = 0
+    private var meterHeldAt = 0L
     private var pictureSurface: Surface? = null
     private var source: File? = null
     private var spool: DubSpool? = null
@@ -246,16 +270,16 @@ class DubActivity : AppCompatActivity() {
         root.addView(timeText)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        playBtn = Button(this).apply {
+        playBtn = button().apply {
             text = "Play"
             setOnClickListener { togglePlay() }
         }
-        saveBtn = Button(this).apply {
+        saveBtn = button().apply {
             text = "Save dub"
             isEnabled = false
             setOnClickListener { saveDub() }
         }
-        closeBtn = Button(this).apply {
+        closeBtn = button().apply {
             text = "Close"
             setOnClickListener { finish() }
         }
@@ -267,27 +291,27 @@ class DubActivity : AppCompatActivity() {
         // The same script controls as the camera screen: the text, its
         // size, how wide the block is, the Left preset and hiding it.
         val scriptRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        scriptRow.addView(Button(this).apply {
+        scriptRow.addView(button().apply {
             text = "Script"
             setOnClickListener { editScript() }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        scriptRow.addView(Button(this).apply {
+        scriptRow.addView(button().apply {
             text = "A-"
             setOnClickListener { changeTextSize(up = false) }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        scriptRow.addView(Button(this).apply {
+        scriptRow.addView(button().apply {
             text = "A+"
             setOnClickListener { changeTextSize(up = true) }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        scriptRow.addView(Button(this).apply {
+        scriptRow.addView(button().apply {
             text = "Width"
             setOnClickListener { cycleWidth() }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        scriptRow.addView(Button(this).apply {
+        scriptRow.addView(button().apply {
             text = "Left"
             setOnClickListener { snapToLeft() }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        hideScriptBtn = Button(this).apply {
+        hideScriptBtn = button().apply {
             text = "Hide"
             setOnClickListener { toggleScript() }
         }
@@ -330,6 +354,17 @@ class DubActivity : AppCompatActivity() {
             setPadding(0, dp(8f), 0, 0)
         }
         root.addView(statusText)
+        // The meter: what the microphone hears now, and during a take, what
+        // the take is actually getting. Above the controls, so it is the last
+        // thing his eye passes before he taps Record.
+        meter = LevelMeterView(this)
+        root.addView(meter, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8f).toInt() })
+        meterNote = TextView(this).apply {
+            text = "what the microphone hears now"
+            setTextColor(0x99FFFFFF.toInt())
+            textSize = 11f
+        }
+        root.addView(meterNote)
         root.addView(TextView(this).apply {
             text = "The old sound is muted while you record, so the speaker " +
                 "stays out of the take. Turn on \"Hear the old sound\" with " +
@@ -378,6 +413,7 @@ class DubActivity : AppCompatActivity() {
         if (!microphoneGranted()) {
             microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
         }
+        startIdleMeter()
     }
 
     // ---- picture -------------------------------------------------------
@@ -810,6 +846,46 @@ class DubActivity : AppCompatActivity() {
      * whether the system has the microphone muted, and the media volume. The
      * line is numbers and fixed names so the export keeps it.
      */
+    /** Draws a reading on the meter for a render test. */
+    internal fun showMeterForTest(peak: Int) = pushMeter(peak)
+
+    /** Shows a reading on the meter, holding the loudest moment. */
+    private fun pushMeter(peak: Int) {
+        val now = System.currentTimeMillis()
+        if (peak >= meterHeld || now - meterHeldAt > LevelMeter.PEAK_HOLD_MS) {
+            meterHeld = peak
+            meterHeldAt = now
+        }
+        meter.show(LevelMeter.state(peak, meterHeld, now - meterHeldAt))
+    }
+
+    /**
+     * While nothing is being recorded the meter reads the microphone the way
+     * the probe does, and says so underneath. During a take the bar comes
+     * from the take itself, which is the only reading that cannot lie about
+     * what is being written.
+     */
+    private fun startIdleMeter() {
+        if (meterRunner?.isRunning == true) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            meter.show(LevelMeter.state(0, 0, Long.MAX_VALUE))
+            meterNote.text = "allow the microphone to see a level"
+            return
+        }
+        meterNote.text = "what the microphone hears now"
+        meterRunner = MicLevelRunner(
+            android.media.MediaRecorder.AudioSource.MIC,
+            DubTimeline.SAMPLE_RATE
+        ) { state -> runOnUiThread { pushMeter(state.peak) } }.also { it.start() }
+    }
+
+    private fun stopIdleMeter() {
+        meterRunner?.stop()
+        meterRunner = null
+    }
+
     private fun logRoute(event: String, selectedType: Int) {
         val snapshot = AudioRoute.snapshot(this, selectedType)
         DiagLog.log(this, "dub", event, detail = AudioRoute.detail(snapshot))
@@ -862,6 +938,9 @@ class DubActivity : AppCompatActivity() {
                     "and that no other app is using it"
             }
             logRoute("mic_route_recording", recorder.routedType())
+            stopIdleMeter()
+            meterNote.text = "the take, live"
+            recorder.onLevel = { level -> runOnUiThread { pushMeter(level) } }
             applyPlayerVolume()
             DiagLog.log(this, "dub", "start", detail = "ms=$durationMs")
             true
@@ -874,6 +953,8 @@ class DubActivity : AppCompatActivity() {
 
     private fun stopRecorder() {
         val recorder = this.recorder ?: return
+        recorder.onLevel = null
+        startIdleMeter()
         val frames = recorder.stop()
         this.recorder = null
         recorderStarted = false
@@ -1016,6 +1097,7 @@ class DubActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        stopIdleMeter()
         stopTicker()
         recorder?.releaseQuietly()
         recorder = null
