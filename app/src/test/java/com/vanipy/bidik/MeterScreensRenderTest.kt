@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,8 +68,12 @@ class MeterScreensRenderTest {
         shadowOf(android.os.Looper.getMainLooper()).idle()
         activity.showMeterForTest(8_000)
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        val root = render(activity, "bidik-dub-meter.png")
-        assertTrue("the meter's words must be on screen", findTextStarting(root, "good"))
+        render(activity, "bidik-dub-meter.png")
+        // The meter draws its own words, so the check reads the view rather
+        // than hunting for a TextView that was never there.
+        val meter = findMeter(activity.window.decorView)
+        assertTrue("the meter must be on the dub screen", meter != null)
+        assertEquals("a good level must read as good", "good", meter!!.labelText())
         mp4.delete()
     }
 
@@ -81,12 +86,25 @@ class MeterScreensRenderTest {
         activity.applyFormat(false, save = false)
         activity.showMeterForTest(8_000)
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        val root = render(activity, "bidik-camera-meter.png")
+        render(activity, "bidik-camera-meter.png")
         assertTrue(
             "the check must say what it is",
             activity.meterNoteForTest().startsWith("what the microphone hears now")
         )
-        assertTrue("the meter's words must be on screen", findTextStarting(root, "good"))
+        val meter = findMeter(activity.window.decorView)
+        assertTrue("the meter must be on the camera screen", meter != null)
+        assertEquals("a good level must read as good", "good", meter!!.labelText())
+    }
+
+    private fun findMeter(v: View): LevelMeterView? {
+        if (v is LevelMeterView) return v
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) {
+                val found = findMeter(v.getChildAt(i))
+                if (found != null) return found
+            }
+        }
+        return null
     }
 
     private fun findTextStarting(v: View, prefix: String): Boolean {
