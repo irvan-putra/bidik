@@ -160,6 +160,35 @@ class MeterScreensRenderTest {
     }
 
     @Test
+    fun theDubCountdownAtHisFontScale() {
+        RuntimeEnvironment.setFontScale(hisFontScale)
+        val dir = RecordingStore.dir(app())
+        dir.mkdirs()
+        val mp4 = File(dir, "bidik-20261218-114038-count.mp4").apply {
+            writeBytes(ByteArray(2_048) { 1 })
+        }
+        shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowMediaPlayer.addMediaInfo(
+            org.robolectric.shadows.util.DataSource.toDataSource(mp4.absolutePath),
+            ShadowMediaPlayer.MediaInfo(20_000, 0)
+        )
+        val intent = Intent(app(), DubActivity::class.java)
+            .putExtra(DubActivity.EXTRA_SOURCE, mp4.name)
+        val activity = Robolectric.buildActivity(DubActivity::class.java, intent).setup().get()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        activity.showCountdownForTest(DubActivity.COUNT_STEPS)
+        val root = render(activity, "bidik-dub-countdown.png")
+        val count = findTextViewStarting(root, "3")
+        assertTrue("the count must be on the picture", count != null)
+        assertEquals("the count must be one line", 1, count!!.lineCount)
+        assertTrue(
+            "the count must be big: ${count.textSize} px",
+            count.textSize / activity.resources.displayMetrics.density > 60f
+        )
+        mp4.delete()
+    }
+
+    @Test
     fun theClipLengthDialogAtHisFontScale() {
         RuntimeEnvironment.setFontScale(hisFontScale)
         shadowOf(app()).grantPermissions(
