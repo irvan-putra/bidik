@@ -231,6 +231,9 @@ class DubActivity : AppCompatActivity() {
     /** Asks for a take the way the Play button does, for a test. */
     internal fun togglePlayForTest() = togglePlay()
 
+    /** Whether the idle meter is reading the microphone; the tests read it. */
+    internal val isMeterRunningForTest: Boolean get() = meterRunner?.isRunning == true
+
     /** The meter's own words, which must be empty until there is a reading. */
     internal fun meterLabelForTest(): String =
         if (::meter.isInitialized) meter.labelText() else ""
@@ -1177,8 +1180,10 @@ class DubActivity : AppCompatActivity() {
     private fun stopRecorder() {
         val recorder = this.recorder ?: return
         recorder.onLevel = null
-        startIdleMeter()
         val frames = recorder.stop()
+        // After the take's own record is closed, never before: two records on
+        // the same microphone is what made the meter and the take disagree.
+        startIdleMeter()
         lastTakePeak = recorder.micPeak
         this.recorder = null
         recorderStarted = false
@@ -1318,11 +1323,17 @@ class DubActivity : AppCompatActivity() {
             playBtn.text = "Play"
         }
         stopTicker()
+        // The meter opens the microphone for 300 ms at a time. Left running
+        // when the screen goes away, it takes the microphone away from
+        // whatever he is using instead, which is how a voice memo can come
+        // back as room tone.
+        stopIdleMeter()
     }
 
     override fun onResume() {
         super.onResume()
         startTicker()
+        if (!recorderStarted) startIdleMeter()
     }
 
     override fun onDestroy() {

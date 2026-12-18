@@ -593,6 +593,9 @@ class TeleprompterActivity : AppCompatActivity() {
     /** The meter's words, for a render test. */
     internal fun meterNoteForTest(): String = if (::meterNote.isInitialized) meterNote.text.toString() else ""
 
+    /** Whether the idle meter is reading the microphone; the tests read it. */
+    internal val isMeterRunningForTest: Boolean get() = meterRunner?.isRunning == true
+
     /** Shows a reading on the meter, holding the loudest moment. */
     private fun pushMeter(peak: Int) {
         val now = System.currentTimeMillis()
@@ -1363,6 +1366,10 @@ class TeleprompterActivity : AppCompatActivity() {
         // leaving a broken file behind.
         if (recording) stopRecording()
         closeCamera()
+        // The meter reads the microphone in short bursts. It must not keep
+        // doing that once this screen is behind another app.
+        meterRunner?.stop()
+        meterRunner = null
         super.onStop()
     }
 
