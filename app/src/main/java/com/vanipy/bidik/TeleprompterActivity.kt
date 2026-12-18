@@ -170,6 +170,10 @@ class TeleprompterActivity : AppCompatActivity() {
      * the text the room to scale into instead of wrapping.
      */
     private fun button(): Button = Button(this).apply {
+        // His phone draws these labels in capitals, whatever this host's theme
+        // says, so the caps are set here rather than left to the theme: a
+        // render that disagrees with his screen is worse than no render.
+        isAllCaps = true
         maxLines = 1
         isSingleLine = true
         // Two dp of side padding, not four: this row carries seven cells at
@@ -549,7 +553,8 @@ class TeleprompterActivity : AppCompatActivity() {
      * so every label keeps visible space on both sides instead of one of them
      * running edge to edge.
      */
-    private fun cell(weight: Float = 1f) = LinearLayout.LayoutParams(0, -2, weight)
+    private fun cell(weight: Float = 1f) =
+        LinearLayout.LayoutParams(0, dp(CELL_HEIGHT_DP), weight)
 
     /**
      * One mode at a time: while the script is edited the field shows and the
@@ -1358,6 +1363,9 @@ class TeleprompterActivity : AppCompatActivity() {
 
         /** Numerals big enough to read from arm's length in one glance. */
         private const val COUNTDOWN_TEXT_SP = 96f
+
+        /** Every button in a row is this tall, so the row has one baseline. */
+        private const val CELL_HEIGHT_DP = 46
 
         /** The word that says the clip stopped, smaller than a numeral. */
         private const val SAVED_TEXT_SP = 48f

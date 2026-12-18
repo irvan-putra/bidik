@@ -108,6 +108,9 @@ class DubActivity : AppCompatActivity() {
      * right here: one line, text scaled to fit, four dp of side padding.
      */
     private fun button(): Button = Button(this).apply {
+        // His phone draws these labels in capitals; setting it here keeps the
+        // render honest and the width predictable.
+        isAllCaps = true
         maxLines = 1
         isSingleLine = true
         setPadding(dp(4f).toInt(), paddingTop, dp(4f).toInt(), paddingBottom)
@@ -116,6 +119,10 @@ class DubActivity : AppCompatActivity() {
         )
         gravity = android.view.Gravity.CENTER
     }
+
+    /** One cell of a button row: equal height, width by weight. */
+    private fun cell(weight: Float = 1f) =
+        LinearLayout.LayoutParams(0, dp(46f).toInt(), weight)
 
     private var player: MediaPlayer? = null
     private lateinit var meter: LevelMeterView
@@ -203,16 +210,23 @@ class DubActivity : AppCompatActivity() {
         root.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            // One line, always. His header wrapped to "Dub" and the filename
+            // on a second line at his font size; the filename ellipsizes in
+            // the middle instead, which keeps the extension visible.
             addView(TextView(this@DubActivity).apply {
                 text = "Dub ${file.name}"
                 setTextColor(Color.WHITE)
                 textSize = 16f
+                maxLines = 1
+                isSingleLine = true
+                ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
                 setPadding(0, 0, 0, dp(8f))
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             addView(TextView(this@DubActivity).apply {
                 text = "bidik " + BuildConfig.VERSION_NAME
                 setTextColor(Color.LTGRAY)
                 textSize = 12f
+                maxLines = 1
                 setPadding(dp(8f), 0, 0, dp(8f))
             })
         })
@@ -283,9 +297,9 @@ class DubActivity : AppCompatActivity() {
             text = "Close"
             setOnClickListener { finish() }
         }
-        row.addView(playBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(saveBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(closeBtn, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(playBtn, cell())
+        row.addView(saveBtn, cell())
+        row.addView(closeBtn, cell())
         root.addView(row)
 
         // The same script controls as the camera screen: the text, its
@@ -294,31 +308,28 @@ class DubActivity : AppCompatActivity() {
         scriptRow.addView(button().apply {
             text = "Script"
             setOnClickListener { editScript() }
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }, cell(1.4f))
         scriptRow.addView(button().apply {
             text = "A-"
             setOnClickListener { changeTextSize(up = false) }
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }, cell(0.8f))
         scriptRow.addView(button().apply {
             text = "A+"
             setOnClickListener { changeTextSize(up = true) }
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }, cell(0.8f))
         scriptRow.addView(button().apply {
             text = "Width"
             setOnClickListener { cycleWidth() }
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }, cell(1.2f))
         scriptRow.addView(button().apply {
             text = "Left"
             setOnClickListener { snapToLeft() }
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }, cell(1.0f))
         hideScriptBtn = button().apply {
             text = "Hide"
             setOnClickListener { toggleScript() }
         }
-        scriptRow.addView(
-            hideScriptBtn,
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        )
+        scriptRow.addView(hideScriptBtn, cell(1.0f))
         root.addView(scriptRow)
 
         // On a black screen the default (dark) box is invisible when it
