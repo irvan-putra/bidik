@@ -123,14 +123,101 @@ internal object MicDeviceProbe {
         readings.maxByOrNull { it.peak }?.takeIf { it.peak >= MicProbe.SILENT_PEAK }?.source
             ?: MediaRecorder.AudioSource.MIC
 
-    /** One sentence for the export. */
+    /**
+     * One sentence for the export.
+     *
+     * This used to say "no microphone source carried a signal" whenever
+     * nothing cleared [MicProbe.SILENT_PEAK], and a quiet room never does:
+     * room tone sits around 40 to 70 counts of 32767, which is -56 dBFS. The
+     * sentence sent two days chasing a broken microphone that was working
+     * the whole time. A quiet room now reads as a quiet room, and only
+     * digital silence is called silence.
+     */
     fun verdict(readings: List<Reading>): String {
-        val loudest = readings.maxByOrNull { it.peak }
+        if (readings.isEmpty()) return "no microphone source could be opened"
+        if (readings.all { it.peak < 0 }) return "every microphone source refused to open"
+        val loudest = readings.maxByOrNull { it.peak } ?: return "no microphone source could be opened"
+        val roomOnly = readings.filter { it.peak > 0 }
         return when {
-            loudest == null -> "no microphone source could be opened"
-            loudest.peak < 0 -> "every microphone source refused to open"
-            loudest.peak < MicProbe.SILENT_PEAK -> "no microphone source carried a signal"
-            else -> "the " + sourceName(loudest.source) + " source carried a signal"
+            roomOnly.isEmpty() -> "every microphone source read digital silence"
+            loudest.peak < MicProbe.SILENT_PEAK ->
+                "the sources carried room tone, not a voice"
+            else -> "the " + sourceName(loudest.source) + " source carried a voice"
+        }
+    }
+
+    /** What a source did while he was asked to speak. */
+    data class Speech(
+        val source: Int,
+        /** Peak over the first quiet moment, before he starts. */
+        val roomPeak: Int,
+        /** Loudest peak while he was asked to speak. */
+        val speechPeak: Int,
+        /** Chunks read while he was asked to speak, and how many cleared the bar. */
+        val chunks: Int,
+        val loudChunks: Int
+    )
+
+    fun speechDetail(s: Speech): String =
+        "source=${sourceName(s.source)}(${s.source}) room=${s.roomPeak} speech=${s.speechPeak} " +
+            "chunks=${s.chunks} loud=${s.loudChunks}"
+
+    /**
+     * The verdict for the spoken measurement. This is the one that answers
+     * "is the microphone working", because it compares the same source
+     * against itself with a voice in the room.
+     */
+    fun speechVerdict(s: Speech): String = when {
+        s.speechPeak <= 0 -> "the microphone is digitally silent"
+        s.speechPeak < MicProbe.SILENT_PEAK -> "the microphone hears the room but not a voice"
+        s.speechPeak <= s.roomPeak * 2 -> "the microphone hears a voice, only barely above the room"
+        else -> "the microphone hears a voice"
+    }
+
+    /**
+     * Reads [source] for a quiet moment, then for [speakMillis] while the
+     * caller asks him to talk, and reports both peaks. One source, one
+     * capture, so the two numbers are comparable.
+     */
+    fun measureSpeech(
+        source: Int,
+        roomMillis: Int = 400,
+        speakMillis: Int = 3_000,
+        sampleRate: Int,
+        onLevel: (Int) -> Unit = {}
+    ): Speech {
+        val capture = MicCapture(source, sampleRate)
+        if (!capture.open() || !capture.start()) {
+            capture.release()
+            return Speech(source, 0, -1, 0, 0)
+        }
+        return try {
+            val buffer = ShortArray(sampleRate / 10)
+            var room = 0
+            var speech = 0
+            var chunks = 0
+            var loud = 0
+            val roomDeadline = System.currentTimeMillis() + roomMillis
+            while (System.currentTimeMillis() < roomDeadline) {
+                val read = capture.read(buffer, 0, buffer.size)
+                if (read > 0) room = maxOf(room, MicProbe.peakOf(buffer, read))
+            }
+            val speakDeadline = System.currentTimeMillis() + speakMillis
+            while (System.currentTimeMillis() < speakDeadline) {
+                val read = capture.read(buffer, 0, buffer.size)
+                if (read > 0) {
+                    val chunk = MicProbe.peakOf(buffer, read)
+                    chunks++
+                    if (chunk >= MicProbe.SILENT_PEAK) loud++
+                    speech = maxOf(speech, chunk)
+                    onLevel(chunk)
+                }
+            }
+            Speech(source, room, speech, chunks, loud)
+        } catch (_: Exception) {
+            Speech(source, 0, -1, 0, 0)
+        } finally {
+            capture.release()
         }
     }
 
