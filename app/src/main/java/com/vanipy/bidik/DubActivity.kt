@@ -192,6 +192,10 @@ class DubActivity : AppCompatActivity() {
 
     internal fun meterNoteForTest(): String =
         if (::meterNote.isInitialized) meterNote.text.toString() else ""
+
+    /** The meter's own words, which must be empty until there is a reading. */
+    internal fun meterLabelForTest(): String =
+        if (::meter.isInitialized) meter.labelText() else ""
     internal val pictureAttached: Boolean get() = surfaceAttached
 
     private val microphonePermission =
@@ -444,7 +448,7 @@ class DubActivity : AppCompatActivity() {
         // here: the screen he tapped sat blank until it finished. It now
         // starts once the first frame is posted, on its own thread, and the
         // meter says it is still checking until it has an answer.
-        meter.show(LevelMeter.state(0, 0, Long.MAX_VALUE))
+        meter.show(LevelMeter.checking())
         meterNote.text = CHECKING_NOTE
         root.post { startBackgroundProbe() }
     }
@@ -914,7 +918,7 @@ class DubActivity : AppCompatActivity() {
 
     /** Draws the open state on the meter for a render test: still checking. */
     internal fun showCheckingForTest() {
-        meter.show(LevelMeter.state(0, 0, Long.MAX_VALUE))
+        meter.show(LevelMeter.checking())
         meterNote.text = CHECKING_NOTE
     }
 
@@ -942,7 +946,7 @@ class DubActivity : AppCompatActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
-            meter.show(LevelMeter.state(0, 0, Long.MAX_VALUE))
+            meter.show(LevelMeter.checking())
             meterNote.text = "allow the microphone to see a level"
             return
         }

@@ -23,7 +23,13 @@ internal object LevelMeter {
     /** How long the peak marker stays where the loudest sample put it. */
     const val PEAK_HOLD_MS = 1_500L
 
-    enum class Reading { SILENT, TOO_QUIET, QUIET, GOOD, TOO_LOUD }
+    /**
+     * CHECKING is not a verdict: the microphone has not answered yet, so the
+     * meter must not say "no signal" or anything else about a reading that
+     * does not exist. He saw "no signal" beside "checking the microphone...",
+     * which is the meter guessing.
+     */
+    enum class Reading { CHECKING, SILENT, TOO_QUIET, QUIET, GOOD, TOO_LOUD }
 
     data class State(
         /** Bar fill, 0 to 100, on a decibel scale. */
@@ -64,12 +70,25 @@ internal object LevelMeter {
      * delivering nothing says nothing.
      */
     fun labelFor(reading: Reading): String = when (reading) {
+        Reading.CHECKING -> ""
         Reading.SILENT -> "no signal"
         Reading.TOO_QUIET -> "too quiet - speak up or move closer"
         Reading.QUIET -> "quiet but usable"
         Reading.GOOD -> "good"
         Reading.TOO_LOUD -> "too loud - move back"
     }
+
+    /**
+     * Before there is any reading: an empty bar and no words at all. The
+     * screen says it is still checking underneath, in its own line.
+     */
+    fun checking(): State = State(
+        levelPercent = 0,
+        peakPercent = 0,
+        reading = Reading.CHECKING,
+        label = "",
+        peak = 0
+    )
 
     /**
      * A state from the latest peak and the held one. [sinceHeldMs] is how long

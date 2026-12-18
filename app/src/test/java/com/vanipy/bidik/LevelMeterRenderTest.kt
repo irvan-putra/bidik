@@ -78,6 +78,19 @@ class LevelMeterRenderTest {
     }
 
     @Test
+    fun thereIsNoVerdictBeforeThereIsAReading() {
+        // He saw "no signal" printed beside "checking the microphone...",
+        // which is the meter answering before it has measured anything.
+        val checking = LevelMeter.checking()
+        assertEquals(LevelMeter.Reading.CHECKING, checking.reading)
+        assertEquals("the meter must say nothing before a reading", "", checking.label)
+        assertEquals(0, checking.levelPercent)
+        assertEquals(0, checking.peakPercent)
+        // A real zero still says what it is: that is a reading.
+        assertEquals("no signal", LevelMeter.state(0, 0, Long.MAX_VALUE).label)
+    }
+
+    @Test
     fun thePeakMarkerFallsBackAfterTheHold() {
         val held = LevelMeter.state(8_000, 30_000, 100)
         assertTrue("the marker holds the loud moment", held.peakPercent > held.levelPercent)

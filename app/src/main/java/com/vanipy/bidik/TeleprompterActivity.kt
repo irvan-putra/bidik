@@ -417,9 +417,12 @@ class TeleprompterActivity : AppCompatActivity() {
             // 411 dp an equal share left "Test mic" flush against its own
             // left edge, which is what he saw.
             addView(soundBtn, cell(1.6f))
-            addView(micTestBtn, cell(1.6f))
+            // Test mic was 3.4 dp inside its cell next to Done at his text
+            // scale, which reads as cramped. It takes the share from A-,
+            // which had the most room to spare.
+            addView(micTestBtn, cell(1.7f))
             addView(editBtn, cell(1.1f))
-            addView(sizeDownBtn, cell(0.9f))
+            addView(sizeDownBtn, cell(0.8f))
             addView(sizeUpBtn, cell(0.9f))
             addView(widthBtn, cell(1.3f))
             addView(leftBtn, cell(1.1f))
