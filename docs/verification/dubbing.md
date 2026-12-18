@@ -536,9 +536,35 @@ read 5248 on the same sources, which is the same kind of evidence pointing the
 other way, and a sixteen-second take that came back at 77 with 0 of 260 loud
 against 249 of 260 that morning is the anomaly to explain.
 
-What is left is either the phone not delivering audio to this app for a while,
-or a capture path that fails intermittently. Android's mute flag reads false
-and no other recording client is present, and his Microphone access switch is
-on, so the system switch is not it. The Test mic number, taken while he
-speaks, is what settles which side it is on. Until that number is in hand, do
-not record this as fixed.
+Android's mute flag reads false and no other recording client is present, and
+his Microphone access switch is on, so the system switch was not it either.
+
+## The voice memo settled it: the phone, not the app
+
+He recorded 6.25 seconds in Samsung's own Voice Recorder, outside Bidik
+entirely, and it came back at max_volume -51.2 dB and mean -65.3 dB. Speech
+sits around -20 to -10 dB, so that is room tone: the phone was not delivering
+audio to any app, and no change of ours would have saved the 09:07 take. He is
+checking the microphone opening and any case or dust over it.
+
+This is not a defect that was fixed. It is a phone that stopped delivering
+audio, on the same build family that recorded 5248 that morning.
+
+What the app keeps from the day, because it is right either way:
+
+- A take starts on the source the last spoken check rated best, when there is
+  one. The camera screen's Test mic now stores which source answered and what
+  it measured, and a take prefers it to any comparison taken in a quiet room.
+- A take watches its own first second. When that is silent it closes the
+  microphone, measures the other source, and reopens on it if that one
+  answers, writing into the same spool, so the loss is a fraction of a second
+  rather than the take. Both readings go in the log, and a refused switch is
+  logged too.
+- A take that captured almost nothing says so on the status line before he
+  saves or exports it, with the reading behind it.
+
+`DubSourceSwitchTest` fails if a take can sit on a silent source while the
+other one answers, and fails if it moves to a source that measured nothing.
+`DubOpenTest.aSilentTakeSaysSoBeforeHeExportsIt` fails if a silent take ends
+without the warning, which is what happened to him: the take was saved and
+previewed with 77 of 32767 on it and nothing said.
