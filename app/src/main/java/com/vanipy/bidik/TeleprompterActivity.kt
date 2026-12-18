@@ -172,10 +172,15 @@ class TeleprompterActivity : AppCompatActivity() {
     private fun button(): Button = Button(this).apply {
         maxLines = 1
         isSingleLine = true
-        setPadding(dp(4), paddingTop, dp(4), paddingBottom)
+        // Two dp of side padding, not four: this row carries seven cells at
+        // 411 dp, and four dp left "Test mic" clipping to "Test mi" in the
+        // render. The floor is low enough that a long label shrinks instead
+        // of truncating, and ellipsis is off so it cannot truncate at all.
+        setPadding(dp(2), paddingTop, dp(2), paddingBottom)
         setAutoSizeTextTypeUniformWithConfiguration(
-            9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+            6, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP
         )
+        ellipsize = null
         gravity = Gravity.CENTER
     }
 
