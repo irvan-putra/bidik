@@ -360,7 +360,10 @@ class TeleprompterActivity : AppCompatActivity() {
             setOnClickListener { stopRecording() }
         }
         val backBtn = button().apply {
-            text = "Back"
+            // The same arrow the screen recording screen uses, so the two
+            // screens match: a left arrow, not the word.
+            text = "\u2190"
+            contentDescription = "Back to the clips"
             setOnClickListener { finish() }
         }
         soundBtn = button().apply {
@@ -428,11 +431,14 @@ class TeleprompterActivity : AppCompatActivity() {
         }
         val buttonRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(startBtn, cell())
-            addView(stopBtn, cell())
-            addView(backBtn, cell())
-            addView(clipBtn, cell())
-            addView(hideBtn, cell())
+            // Back first, then the record control, then the clip length and
+            // Hide - the order he asked for. Record keeps the accent colour
+            // and the widest cell, so it still reads as the primary.
+            addView(backBtn, cell(0.8f))
+            addView(startBtn, cell(1.5f))
+            addView(stopBtn, cell(1.5f))
+            addView(clipBtn, cell(1.5f))
+            addView(hideBtn, cell(1.0f))
         }
         // The status line and the build he is running share one row, the
         // same way the home screen's title does.
