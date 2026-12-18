@@ -98,6 +98,25 @@ class DubActivity : AppCompatActivity() {
     private lateinit var timeText: TextView
     private lateinit var statusText: TextView
 
+    /**
+     * The one button style on this screen: a label sits on one line and
+     * scales down to fit its cell instead of wrapping.
+     *
+     * The camera screen got this first, after he sent a screenshot of its
+     * labels breaking into columns. This screen had the same defect in its
+     * own row - SCRIPT as SCRIP/T, WIDTH as WIDT/H - and the same fix is
+     * right here: one line, text scaled to fit, four dp of side padding.
+     */
+    private fun button(): Button = Button(this).apply {
+        maxLines = 1
+        isSingleLine = true
+        setPadding(dp(4f).toInt(), paddingTop, dp(4f).toInt(), paddingBottom)
+        setAutoSizeTextTypeUniformWithConfiguration(
+            9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+        )
+        gravity = android.view.Gravity.CENTER
+    }
+
     private var player: MediaPlayer? = null
     private lateinit var meter: LevelMeterView
     private lateinit var meterNote: TextView
@@ -251,16 +270,16 @@ class DubActivity : AppCompatActivity() {
         root.addView(timeText)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        playBtn = Button(this).apply {
+        playBtn = button().apply {
             text = "Play"
             setOnClickListener { togglePlay() }
         }
-        saveBtn = Button(this).apply {
+        saveBtn = button().apply {
             text = "Save dub"
             isEnabled = false
             setOnClickListener { saveDub() }
         }
-        closeBtn = Button(this).apply {
+        closeBtn = button().apply {
             text = "Close"
             setOnClickListener { finish() }
         }
@@ -272,27 +291,27 @@ class DubActivity : AppCompatActivity() {
         // The same script controls as the camera screen: the text, its
         // size, how wide the block is, the Left preset and hiding it.
         val scriptRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        scriptRow.addView(Button(this).apply {
+        scriptRow.addView(button().apply {
             text = "Script"
             setOnClickListener { editScript() }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        scriptRow.addView(Button(this).apply {
+        scriptRow.addView(button().apply {
             text = "A-"
             setOnClickListener { changeTextSize(up = false) }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        scriptRow.addView(Button(this).apply {
+        scriptRow.addView(button().apply {
             text = "A+"
             setOnClickListener { changeTextSize(up = true) }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        scriptRow.addView(Button(this).apply {
+        scriptRow.addView(button().apply {
             text = "Width"
             setOnClickListener { cycleWidth() }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        scriptRow.addView(Button(this).apply {
+        scriptRow.addView(button().apply {
             text = "Left"
             setOnClickListener { snapToLeft() }
         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        hideScriptBtn = Button(this).apply {
+        hideScriptBtn = button().apply {
             text = "Hide"
             setOnClickListener { toggleScript() }
         }
