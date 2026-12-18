@@ -110,7 +110,7 @@ class TeleprompterRenderTest {
 
         // The controls a person needs before starting.
         assertTrue("Start recording button missing", findButton(root, "Record") != null)
-        assertTrue("Back button missing", findButton(root, "Back") != null)
+        assertTrue("Back arrow missing", findButton(root, "Back") != null)
         assertTrue("Stop must be hidden until recording", findButton(root, "Stop") == null)
         assertTrue("the script field must be editable", field.isEnabled)
 
@@ -240,8 +240,18 @@ class TeleprompterRenderTest {
         return null
     }
 
+    /**
+     * A button by its label, or by the description it carries when the label
+     * is a glyph: the bottom row's back control is a left arrow and says
+     * "Back to the clips" to a screen reader.
+     */
     private fun findButton(v: View, label: String): Button? {
-        if (v is Button && v.visibility == View.VISIBLE && v.text.toString() == label) return v
+        if (v is Button && v.visibility == View.VISIBLE &&
+            (v.text.toString() == label || v.contentDescription?.toString() == label ||
+                v.contentDescription?.toString()?.startsWith("$label ") == true)
+        ) {
+            return v
+        }
         if (v is ViewGroup) {
             for (i in 0 until v.childCount) findButton(v.getChildAt(i), label)?.let { return it }
         }

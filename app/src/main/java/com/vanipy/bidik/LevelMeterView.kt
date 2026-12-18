@@ -30,7 +30,7 @@ internal class LevelMeterView(context: Context) : View(context) {
     }
     private val trackRect = RectF()
 
-    private var state = LevelMeter.state(0, 0, Long.MAX_VALUE)
+    private var state = LevelMeter.checking()
 
     /** The current reading, for tests. */
     internal fun reading(): LevelMeter.Reading = state.reading
@@ -44,6 +44,7 @@ internal class LevelMeterView(context: Context) : View(context) {
     internal fun show(newState: LevelMeter.State) {
         state = newState
         fillPaint.color = when (newState.reading) {
+            LevelMeter.Reading.CHECKING -> 0x00000000
             LevelMeter.Reading.SILENT -> 0x66FF5252.toInt()
             LevelMeter.Reading.TOO_QUIET -> 0xCCFFB300.toInt()
             LevelMeter.Reading.QUIET -> 0xCC8BC34A.toInt()
