@@ -112,8 +112,26 @@ class DiagLogExportTest {
         }
         val verdict = MicDeviceProbe.verdict(readings)
         assertEquals("the export must keep: $verdict", verdict, DiagLog.sanitize(verdict))
-        val silent = MicDeviceProbe.verdict(readings.map { it.copy(peak = 20) })
+        val quietRoom = MicDeviceProbe.verdict(readings.map { it.copy(peak = 20) })
+        assertEquals("the export must keep: $quietRoom", quietRoom, DiagLog.sanitize(quietRoom))
+        val silent = MicDeviceProbe.verdict(readings.map { it.copy(peak = 0) })
         assertEquals("the export must keep: $silent", silent, DiagLog.sanitize(silent))
+    }
+
+    @Test
+    fun theSpokenMeasurementSurvivesTheExport() {
+        val speech = MicDeviceProbe.Speech(MicDeviceProbe.SOURCES[1], 44, 5_248, 30, 28)
+        val detail = MicDeviceProbe.speechDetail(speech)
+        assertEquals("the export must keep: $detail", detail, DiagLog.sanitize(detail))
+        for (case in listOf(
+            speech,
+            speech.copy(speechPeak = 0),
+            speech.copy(speechPeak = 60),
+            speech.copy(speechPeak = 70)
+        )) {
+            val verdict = MicDeviceProbe.speechVerdict(case)
+            assertEquals("the export must keep: $verdict", verdict, DiagLog.sanitize(verdict))
+        }
     }
 
     @Test
