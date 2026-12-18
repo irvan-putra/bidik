@@ -123,6 +123,9 @@ object DiagLog {
             Regex("seconds=\\d+"),
             Regex("surface=(?:ok|none) video=\\d+x\\d+"),
             Regex("ms=\\d+ frames=\\d+ resync=\\d+ pos=\\d+"),
+            Regex("source=(?:mic|camcorder)\\(-?\\d+\\) reason=(?:spoken|meter)\\(-?\\d+\\)"),
+            Regex("from=(?:mic|camcorder)\\(-?\\d+\\) to=(?:mic|camcorder)\\(-?\\d+\\) " +
+                "silent_peak=-?\\d+ answered=-?\\d+"),
         )
         return if (allowed.any { it.matches(detail) } ||
             detail in VERDICTS ||

@@ -1179,14 +1179,21 @@ class TeleprompterActivity : AppCompatActivity() {
                 main.post { micMeter.progress = MicProbe.meterPercent(level) }
             }
             var best = micPeak
+            var bestSource = MediaRecorder.AudioSource.MIC
             if (!MicProbe.hasSignal(micPeak)) {
                 val camcorder = MicProbe.stream(
                     MediaRecorder.AudioSource.CAMCORDER, 1000
                 ) { level ->
                     main.post { micMeter.progress = MicProbe.meterPercent(level) }
                 }
-                if (MicProbe.hasSignal(camcorder)) best = camcorder
+                if (MicProbe.hasSignal(camcorder)) {
+                    best = camcorder
+                    bestSource = MediaRecorder.AudioSource.CAMCORDER
+                }
             }
+            // Remembered for the next take: a reading taken while he spoke is
+            // worth more than any comparison taken in a quiet room.
+            TeleprompterScript.setSpokenCheck(this, bestSource, best)
             DiagLog.log(this, "camera", "mic_test", detail = "mic_peak=$best")
             val verdict = MicProbe.verdictFor(best)
             main.post {

@@ -83,6 +83,19 @@ class DubActivity : AppCompatActivity() {
 
         /** What the meter says while the microphone has not answered yet. */
         internal const val CHECKING_NOTE = "checking the microphone..."
+
+        /**
+         * What he is told when a take comes back with nothing on it, or null
+         * when the take carried sound. A silent take he knows about costs a
+         * retry; a silent file he finds afterwards costs his morning.
+         */
+        internal fun silentTakeMessage(peak: Int): String? =
+            if (MicProbe.hasSignal(peak)) {
+                null
+            } else {
+                "this take captured almost nothing (" + peak + " of 32767) - " +
+                    "the microphone was not delivering sound, so record it again"
+            }
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -1060,18 +1073,36 @@ class DubActivity : AppCompatActivity() {
         )
         DiagLog.log(this, "dub", "mic_conditions", detail = CaptureDiagnosis.detail(readings))
         DiagLog.log(this, "dub", "mic_verdict", detail = CaptureDiagnosis.verdict(readings))
-        val source = MicProbe.chooseSource(micPeak, camcorderPeak)
+        // The source is not chosen by comparing two readings taken while the
+        // room was quiet: on his phone the two sources disagree, and which one
+        // is down moves between sessions. The last spoken check wins when
+        // there is one; otherwise the take starts on the source the live meter
+        // is reading, and the take's own first second decides whether to move.
+        val spokenSource = TeleprompterScript.spokenSource(this)
+        val spokenPeak = TeleprompterScript.spokenPeak(this)
+        val meterSource = android.media.MediaRecorder.AudioSource.MIC
+        val source = if (spokenSource != 0 && MicProbe.hasSignal(spokenPeak)) {
+            spokenSource
+        } else {
+            meterSource
+        }
         val sourceName = if (source == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
+        val reason = if (spokenSource != 0 && MicProbe.hasSignal(spokenPeak)) "spoken" else "meter"
         DiagLog.log(
             this, "dub", "mic_probe",
             detail = "mic_peak=$micPeak camcorder_peak=$camcorderPeak source=$sourceName"
+        )
+        DiagLog.log(
+            this, "dub", "mic_source_choice",
+            detail = "source=$sourceName($source) reason=$reason(${if (reason == "spoken") spokenPeak else micPeak})"
         )
         val recorder = DubRecorder(
             spool,
             isPlaying = { playing },
             playerPositionMs = { player?.currentPosition?.toLong() ?: 0L },
             limitMs = { durationMs },
-            source = source
+            source = source,
+            chooseSwitch = { from -> otherSourceIfItAnswers(from) }
         )
         return try {
             recorder.prepare()
@@ -1096,6 +1127,37 @@ class DubActivity : AppCompatActivity() {
             statusText.text = "the microphone could not start, so nothing was recorded"
             false
         }
+    }
+
+    /**
+     * Called from the capture thread with the microphone released: measures
+     * the other source and answers it when it carries signal. Logged with
+     * both readings, because a switch nobody can see is a switch nobody can
+     * trust.
+     */
+    private fun otherSourceIfItAnswers(from: Int): Int? {
+        val other = if (from == android.media.MediaRecorder.AudioSource.CAMCORDER) {
+            android.media.MediaRecorder.AudioSource.MIC
+        } else {
+            android.media.MediaRecorder.AudioSource.CAMCORDER
+        }
+        val rate = spool?.sampleRate ?: DubTimeline.SAMPLE_RATE
+        val answered = MicProbe.measure(other, 400, rate)
+        val fromName = if (from == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
+        val toName = if (other == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
+        val silent = this.recorder?.micPeak ?: 0
+        if (!MicProbe.hasSignal(answered)) {
+            DiagLog.log(
+                this, "dub", "mic_switch_refused",
+                detail = "from=$fromName($from) to=$toName($other) silent_peak=$silent answered=$answered"
+            )
+            return null
+        }
+        DiagLog.log(
+            this, "dub", "mic_source_switch",
+            detail = "from=$fromName($from) to=$toName($other) silent_peak=$silent answered=$answered"
+        )
+        return other
     }
 
     private fun stopRecorder() {
@@ -1124,6 +1186,13 @@ class DubActivity : AppCompatActivity() {
         )
         if (recorder.hasFailed) {
             DiagLog.log(this, "dub", "failed", detail = "category=operation_failed")
+        }
+        // A silent take he knows about costs a retry. A silent file he finds
+        // out about afterwards costs his morning.
+        silentTakeMessage(recorder.micPeak)?.let { message ->
+            statusText.text = message
+            meterNote.text = "the take was silent"
+            DiagLog.log(this, "dub", "take_silent", detail = "mic_peak=${recorder.micPeak}")
         }
     }
 
