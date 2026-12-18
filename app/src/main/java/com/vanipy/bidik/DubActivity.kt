@@ -912,6 +912,12 @@ class DubActivity : AppCompatActivity() {
     /** Draws a reading on the meter for a render test. */
     internal fun showMeterForTest(peak: Int) = pushMeter(peak)
 
+    /** Draws the open state on the meter for a render test: still checking. */
+    internal fun showCheckingForTest() {
+        meter.show(LevelMeter.state(0, 0, Long.MAX_VALUE))
+        meterNote.text = CHECKING_NOTE
+    }
+
     /** Shows a reading on the meter, holding the loudest moment. */
     private fun pushMeter(peak: Int) {
         val now = System.currentTimeMillis()

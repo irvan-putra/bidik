@@ -117,7 +117,10 @@ class MeterScreensRenderTest {
             .putExtra(DubActivity.EXTRA_SOURCE, mp4.name)
         val activity = Robolectric.buildActivity(DubActivity::class.java, intent).setup().get()
         shadowOf(android.os.Looper.getMainLooper()).idle()
-        activity.showMeterForTest(8_000)
+        // The state he sees on opening: the meter says it is still checking
+        // while the sweep runs behind the screen, and the bar has no reading
+        // yet. The camera render below shows a level once there is one.
+        activity.showCheckingForTest()
         shadowOf(android.os.Looper.getMainLooper()).idle()
         val root = render(activity, "bidik-dub-meter.png")
 
