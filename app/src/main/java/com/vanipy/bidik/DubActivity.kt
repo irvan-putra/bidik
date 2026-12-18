@@ -1220,11 +1220,14 @@ class DubActivity : AppCompatActivity() {
     private fun onPictureEnded() {
         playing = false
         playBtn.text = "Play"
+        // Only a take that actually ran can have captured nothing: with no
+        // take, the line must still say the spool is there to be saved.
+        val hadTake = recorderStarted
         if (recorderStarted) stopRecorder()
         refreshStatus()
         // After the refresh: a silent take has to say so on the line he reads
         // before he saves or exports it.
-        announceSilentTake(lastTakePeak)
+        if (hadTake) announceSilentTake(lastTakePeak)
         DiagLog.log(
             this, "dub", "ended",
             detail = "frames=${spool?.frames ?: 0L} pos=${positionSource()}"
