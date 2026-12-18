@@ -157,6 +157,28 @@ class TeleprompterActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    /**
+     * The one button style on this screen: a label sits on one line and
+     * scales down to fit its cell, and it never wraps.
+     *
+     * His report, with screenshots: "these buttons look ugly as tall ones",
+     * then "also ugly here". The labels were wrapping - TEST MIC as
+     * TE/ST/MI/C, W40 as W4/0, and 10S in the clip dialog as a column of
+     * 1/0/S - because every button takes an equal share of its row and its
+     * text was free to wrap into that narrow cell. The row's height was
+     * then set by the worst-wrapped label. Four dp of side padding gives
+     * the text the room to scale into instead of wrapping.
+     */
+    private fun button(): Button = Button(this).apply {
+        maxLines = 1
+        isSingleLine = true
+        setPadding(dp(4), paddingTop, dp(4), paddingBottom)
+        setAutoSizeTextTypeUniformWithConfiguration(
+            9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+        )
+        gravity = Gravity.CENTER
+    }
+
     internal fun cameraGrantedNow(): Boolean =
         ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
@@ -313,7 +335,7 @@ class TeleprompterActivity : AppCompatActivity() {
                 ) {}
             })
         }
-        startBtn = Button(this).apply {
+        startBtn = button().apply {
             text = "Record"
             val accent = android.util.TypedValue().also {
                 theme.resolveAttribute(androidx.appcompat.R.attr.colorAccent, it, true)
@@ -323,26 +345,26 @@ class TeleprompterActivity : AppCompatActivity() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setOnClickListener { beginCountdown() }
         }
-        stopBtn = Button(this).apply {
+        stopBtn = button().apply {
             text = "Stop"
             visibility = View.GONE
             setOnClickListener { stopRecording() }
         }
-        val backBtn = Button(this).apply {
+        val backBtn = button().apply {
             text = "Back"
             setOnClickListener { finish() }
         }
-        soundBtn = Button(this).apply {
+        soundBtn = button().apply {
             text = "Allow sound"
             visibility = View.GONE
             setOnClickListener {
                 permissions.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
             }
         }
-        formatBtn = Button(this).apply {
+        formatBtn = button().apply {
             setOnClickListener { applyFormat(!formatHorizontal, save = true) }
         }
-        micTestBtn = Button(this).apply {
+        micTestBtn = button().apply {
             text = "Test mic"
             setOnClickListener { startMicTest() }
         }
@@ -353,26 +375,26 @@ class TeleprompterActivity : AppCompatActivity() {
             progress = 0
             visibility = View.GONE
         }
-        editBtn = Button(this).apply {
+        editBtn = button().apply {
             text = "Script"
             setOnClickListener { setEditing(!editing) }
         }
-        hideBtn = Button(this).apply {
+        hideBtn = button().apply {
             text = "Hide"
             setOnClickListener { hideControls() }
         }
-        widthBtn = Button(this).apply {
+        widthBtn = button().apply {
             setOnClickListener { cycleWidth() }
         }
-        leftBtn = Button(this).apply {
+        leftBtn = button().apply {
             text = "Left"
             setOnClickListener { snapToLeft() }
         }
-        val sizeDownBtn = Button(this).apply {
+        val sizeDownBtn = button().apply {
             text = "A-"
             setOnClickListener { changeTextSize(up = false) }
         }
-        val sizeUpBtn = Button(this).apply {
+        val sizeUpBtn = button().apply {
             text = "A+"
             setOnClickListener { changeTextSize(up = true) }
         }
@@ -387,7 +409,7 @@ class TeleprompterActivity : AppCompatActivity() {
             addView(leftBtn, cell())
             addView(formatBtn, cell())
         }
-        clipBtn = Button(this).apply {
+        clipBtn = button().apply {
             text = "Clip " + TeleprompterScript.clipLabel(clipMs)
             setOnClickListener { showClipLengthDialog() }
         }
@@ -734,7 +756,7 @@ class TeleprompterActivity : AppCompatActivity() {
         val quick = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             for (choice in TeleprompterScript.CLIP_CHOICES_MS) {
-                addView(Button(this@TeleprompterActivity).apply {
+                addView(button().apply {
                     text = TeleprompterScript.clipLabel(choice)
                     setOnClickListener {
                         field.setText((choice / 1000).toString())
