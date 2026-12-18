@@ -507,3 +507,30 @@ capture of it draws the preset words, so it is verified by measurement only.
 
 Tests: `MeterScreensRenderTest`, `TeleprompterOptionsRowRenderTest`,
 `DubOpenTest`, `LevelMeterRenderTest`.
+
+# The microphone can go quiet on its own (open, 0.1.40)
+
+The 0.1.40 export taken 2026-12-18 09:08 holds a silent dub take: mic_peak
+77, loud_chunks 0 of 260, over the full sixteen seconds. The same build
+family recorded 5248 with 249 of 260 loud at 07:42 that morning, and 0.1.38
+recorded 84 with 0 of 260 the night before with no sweep running at all. So
+this comes and goes, and it is not one defect that has been fixed.
+
+What that export rules out:
+
+- The sweep. `probe_done` carries ms=3660 measured inside the probe thread,
+  and the sweep's last microphone line is `mic_no_player` at 09:07:00.869, so
+  it released the microphone 855 ms before the take started at 09:07:01.736.
+  The `probe_done` line only appeared 17 ms after the start because it was
+  written from the UI thread; 0.1.40 writes it from the probe thread now, so
+  the order in the log is the order on the phone.
+- The dub's own capture path. The camera screen's Test mic, which shares
+  nothing with the dub but the microphone, read 71 at 09:05:48, 706 at
+  09:06:01 and 74 at 09:07:58 in the same session, against 9559 on
+  2026-12-16.
+
+What is left is the phone not delivering audio to any app: Android's own mute
+flag reads false and no other recording client is present, and Samsung's
+microphone privacy toggle has no API, so the app cannot see it. Until an
+export shows Test mic in the thousands in the same session as a silent dub
+take, do not record this as fixed.
