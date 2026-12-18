@@ -414,3 +414,96 @@ screen is mostly about the clips we have".
 Tests: `HomeScreenTest` covers the home screen, the screen recording screen,
 Hide and the one-line value rows; `MainActivityRenderTest` follows the new
 home.
+
+# The export dropped every new line, and the input route is logged (0.1.38)
+
+His 0.1.37 export arrived with the dub's new lines logged on the phone and
+replaced with "details omitted" on the way out. `DiagLog.sanitize` keeps a
+detail only when it matches a known-safe shape, and the new lines had none,
+so the measurement he was asked for never reached the file.
+
+The shapes are there now: the source readings, the input list, the probe
+peaks with and without a player, and the take's peaks and loud chunks. A
+test runs the strings the app itself produces through the same filter, so a
+log line added without a pattern fails the build instead of disappearing.
+
+The input route is logged twice per dub - once with no player in the
+process, again once the take runs - as numbers and fixed names: how many
+input devices the system offers, which one the recorder reports routing
+from, whether Bluetooth, wired or USB inputs are present, whether SCO is on,
+the audio mode, the system microphone mute, the media volume against its
+maximum, and how many other apps are recording and with which sources. His
+0.1.38 export carried every one of them.
+
+The system mute is Android's own. Samsung's microphone privacy toggle has no
+public API, and the export does not claim to have checked it.
+
+Tests: `DiagLogExportTest` runs the producer's own strings through
+`DiagLog.sanitize`.
+
+# Every microphone source the phone will open (0.1.39)
+
+His 0.1.38 route export answered the routing question - the recorder is on
+the built-in microphone and nothing else is connected - and left the source
+question open: the app picks an AudioSource, the system picks the device,
+and the dub's microphone had answered 84 counts of 32767 over sixteen
+seconds.
+
+So the dub opens every source the phone will offer, one at a time for 300 ms,
+and logs the peak each one answers and the device it actually routed from.
+It also lists every input device by type, id and name, with names reduced to
+letters, digits, spaces and dashes before they reach the log. His 0.1.39
+export read:
+
+- default(0) 53, mic(1) 44, camcorder(5) 69 routed none, voice_recognition(6)
+  23, voice_communication(7) 0, unprocessed(9) 2, and the verdict "no
+  microphone source carried a signal".
+- four input devices: builtin_mic(15) id 13 and id 14, telephony(18) id 17,
+  other(25) id 19.
+- the takes that followed read mic_peak 14124, 4416 and 3258.
+
+That is what the sweep is for, and why its verdict is not a verdict on the
+microphone: 300 ms with nobody speaking measures the room, and at that moment
+the room was quiet. The takes, with him speaking, carried signal.
+
+Also in this build: the screen recorder's Hide button is gone, because it hid
+the panel holding the Record button and left the header strip in the shot,
+and a back arrow to the clips is in its place. A running recording keeps
+running when the arrow is used; the notification stops it.
+
+Tests: `DiagLogExportTest` covers the source and input shapes.
+
+# The dub opens first, and every label fits at his size (0.1.40)
+
+His 0.1.39 screenshots showed what a render at the default text scale hid:
+TEST MIC broken into columns, WIDTH as WIDT/H, HIDE clipped off the right
+edge, buttons of different heights in one row, and the dub header on two
+lines. His report on the dub screen: it took too long to open, and the probe
+was the cause.
+
+The sweep is off the open path. It starts once the first frame is posted, on
+its own thread, and the meter says "checking the microphone..." until it has
+an answer. The open logs `ready` with the milliseconds it took to become
+interactive, and the sweep logs `probe_done` with what it cost, so his next
+export carries both numbers instead of an impression. The idle meter waits
+for the sweep, because both open the microphone, and a take tapped during the
+sweep waits for it too.
+
+The meter holds no verdict before a reading. It printed "no signal" beside
+"checking the microphone...", which is the meter answering a measurement that
+had not happened; `LevelMeter.checking()` carries no words and no fill, both
+screens start in it, and "no signal" now means what it says.
+
+Labels: every button in a row is 46 dp tall and takes width by its label,
+labels are drawn in capitals whatever the host theme says, the dub header is
+one line with the file name ellipsised in the middle, and the camera's bottom
+row reads back arrow, Record, Clip 20s, Hide with Record still the primary.
+The arrow carries "Back to the clips" for a screen reader.
+
+The renders are made at 411 dp and font scale 1.3, his phone's, and assert
+one line per label, the row inside its width, and 3 dp of visible space in
+every cell. The Clip length dialog is measured the same way; no offscreen
+capture of it draws the preset words, so it is verified by measurement only.
+
+Tests: `MeterScreensRenderTest`, `TeleprompterOptionsRowRenderTest`,
+`DubOpenTest`, `LevelMeterRenderTest`.
