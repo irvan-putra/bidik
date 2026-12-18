@@ -94,6 +94,48 @@ class MeterScreensRenderTest {
         val meter = findMeter(activity.window.decorView)
         assertTrue("the meter must be on the camera screen", meter != null)
         assertEquals("a good level must read as good", "good", meter!!.labelText())
+
+        // Every label needs visible space on both sides of its own cell. The
+        // first render of this row had "Test mic" flush against the left
+        // edge, which no assertion here would have caught before.
+        val density = activity.resources.displayMetrics.density
+        val row = findRowHolding(activity.window.decorView, "Test mic")
+        assertTrue("the options row must be on the camera screen", row != null)
+        var tightest = 999f
+        var tightestLabel = ""
+        for (i in 0 until row!!.childCount) {
+            val cell = row.getChildAt(i) as? android.widget.TextView ?: continue
+            if (!cell.isShown) continue
+            val paint = android.graphics.Paint(cell.paint)
+            paint.textSize = cell.textSize
+            val textDp = paint.measureText(cell.text.toString()) / density
+            val gap = (cell.width / density - textDp) / 2f
+            println("  '${cell.text}': cell ${cell.width / density} dp, " +
+                "text ${"%.1f".format(textDp)} dp, side gap ${"%.1f".format(gap)} dp, " +
+                "text size ${"%.1f".format(cell.textSize / density)} sp")
+            if (gap < tightest) {
+                tightest = gap
+                tightestLabel = cell.text.toString()
+            }
+        }
+        assertTrue(
+            "every label needs at least 3 dp of visible space each side; " +
+                "the tightest is '$tightestLabel' at ${"%.1f".format(tightest)} dp",
+            tightest >= 3f
+        )
+    }
+
+    private fun findRowHolding(v: View, label: String): ViewGroup? {
+        if (v is android.widget.TextView && v.text.toString() == label) {
+            return v.parent as? ViewGroup
+        }
+        if (v is ViewGroup) {
+            for (i in 0 until v.childCount) {
+                val found = findRowHolding(v.getChildAt(i), label)
+                if (found != null) return found
+            }
+        }
+        return null
     }
 
     private fun findMeter(v: View): LevelMeterView? {
