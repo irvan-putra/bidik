@@ -170,7 +170,16 @@ class DubActivity : AppCompatActivity() {
     private var openedAt = 0L
 
     /** Set while the microphone sweep runs behind the screen. */
+    @Volatile
     private var probeRunning = false
+
+    /**
+     * Set when a take is asked for, so the sweep gives the microphone up
+     * instead of finishing its list. The take measures the microphone itself
+     * and cannot do that while another client holds it.
+     */
+    @Volatile
+    private var probeAbort = false
 
     /** Opened when the sweep has answered, so a take never measures on top of it. */
     private val probeFinished = java.util.concurrent.CountDownLatch(1)
@@ -192,6 +201,9 @@ class DubActivity : AppCompatActivity() {
 
     internal fun meterNoteForTest(): String =
         if (::meterNote.isInitialized) meterNote.text.toString() else ""
+
+    /** Asks for a take the way the Play button does, for a test. */
+    internal fun togglePlayForTest() = togglePlay()
 
     /** The meter's own words, which must be empty until there is a reading. */
     internal fun meterLabelForTest(): String =
@@ -450,6 +462,11 @@ class DubActivity : AppCompatActivity() {
         // meter says it is still checking until it has an answer.
         meter.show(LevelMeter.checking())
         meterNote.text = CHECKING_NOTE
+        // Set here, not inside the posted runnable: a take tapped in the first
+        // moment after the screen appears must already see the sweep as
+        // running, or it starts the recorder on top of it.
+        probeRunning = true
+        probeAbort = false
         root.post { startBackgroundProbe() }
     }
 
@@ -851,7 +868,6 @@ class DubActivity : AppCompatActivity() {
      */
     private fun startBackgroundProbe() {
         DiagLog.log(this, "dub", "ready", ms = SystemClock.elapsedRealtime() - openedAt)
-        probeRunning = true
         Thread({
             val started = SystemClock.elapsedRealtime()
             try {
@@ -859,12 +875,19 @@ class DubActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 DiagLog.log(this, "dub", "failed", detail = "category=${DiagLog.errorCategory(e)}")
             } finally {
-                val took = SystemClock.elapsedRealtime() - started
+                // Written here, on the thread that held the microphone, so the
+                // order in the export is the order on the phone. Written from
+                // the UI thread it could land after a take had already
+                // started, and his 09:07 export read as if the sweep were
+                // still running when the recorder began.
+                DiagLog.log(
+                    this, "dub", "probe_done",
+                    ms = SystemClock.elapsedRealtime() - started
+                )
                 probeRunning = false
                 probeFinished.countDown()
                 runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
-                    DiagLog.log(this, "dub", "probe_done", ms = took)
+                    if (isFinishing || isDestroyed || recorderStarted) return@runOnUiThread
                     startIdleMeter()
                 }
             }
@@ -876,11 +899,14 @@ class DubActivity : AppCompatActivity() {
      * and the other half of the comparison in [CaptureDiagnosis].
      */
     private fun probeWithoutPlayer() {
+        if (probeAbort) return
         logRoute("mic_route_closed", 0)
         probeEverySource()
+        if (probeAbort) return
         micWithoutPlayer = MicProbe.measure(
             android.media.MediaRecorder.AudioSource.MIC, sampleRate = DubTimeline.SAMPLE_RATE
         )
+        if (probeAbort) return
         camcorderWithoutPlayer = MicProbe.measure(
             android.media.MediaRecorder.AudioSource.CAMCORDER, sampleRate = DubTimeline.SAMPLE_RATE
         )
@@ -898,7 +924,13 @@ class DubActivity : AppCompatActivity() {
      */
     private fun probeEverySource() {
         val rate = DubTimeline.SAMPLE_RATE
-        val readings = MicDeviceProbe.SOURCES.map { MicDeviceProbe.probe(it, 300, rate) }
+        val readings = ArrayList<MicDeviceProbe.Reading>()
+        for (source in MicDeviceProbe.SOURCES) {
+            // One source at a time, and a take asked for in between ends the
+            // list: the recorder is the thing that matters.
+            if (probeAbort) break
+            readings.add(MicDeviceProbe.probe(source, 300, rate))
+        }
         for (reading in readings) {
             DiagLog.log(this, "dub", "mic_source", detail = MicDeviceProbe.detail(reading))
         }
@@ -975,8 +1007,9 @@ class DubActivity : AppCompatActivity() {
         // wait for it here: the open is the part that had to be fast.
         if (probeRunning) {
             statusText.text = CHECKING_NOTE
+            probeAbort = true
             try {
-                probeFinished.await(3, java.util.concurrent.TimeUnit.SECONDS)
+                probeFinished.await(2, java.util.concurrent.TimeUnit.SECONDS)
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()
             }
