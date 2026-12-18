@@ -181,6 +181,10 @@ class DubActivity : AppCompatActivity() {
     @Volatile
     private var probeAbort = false
 
+    /** Set once the sweep thread is actually running. */
+    @Volatile
+    private var probeStarted = false
+
     /** Opened when the sweep has answered, so a take never measures on top of it. */
     private val probeFinished = java.util.concurrent.CountDownLatch(1)
 
@@ -868,6 +872,15 @@ class DubActivity : AppCompatActivity() {
      */
     private fun startBackgroundProbe() {
         DiagLog.log(this, "dub", "ready", ms = SystemClock.elapsedRealtime() - openedAt)
+        if (probeAbort) {
+            // A take asked for the microphone before the sweep began. It keeps
+            // it: the sweep never opens a source, and there is nothing to abort.
+            DiagLog.log(this, "dub", "probe_skipped")
+            probeRunning = false
+            probeFinished.countDown()
+            return
+        }
+        probeStarted = true
         Thread({
             val started = SystemClock.elapsedRealtime()
             try {
@@ -1008,10 +1021,18 @@ class DubActivity : AppCompatActivity() {
         if (probeRunning) {
             statusText.text = CHECKING_NOTE
             probeAbort = true
-            try {
-                probeFinished.await(2, java.util.concurrent.TimeUnit.SECONDS)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
+            if (probeStarted) {
+                try {
+                    probeFinished.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+            } else {
+                // The sweep has not begun and cannot begin while this thread
+                // holds the main looper, so the abort above is enough: the
+                // posted runnable will see it and never open a source.
+                probeRunning = false
+                probeFinished.countDown()
             }
         }
         // The camera path has always measured both microphone sources before
