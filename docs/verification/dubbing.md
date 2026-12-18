@@ -524,13 +524,21 @@ What that export rules out:
   The `probe_done` line only appeared 17 ms after the start because it was
   written from the UI thread; 0.1.40 writes it from the probe thread now, so
   the order in the log is the order on the phone.
-- The dub's own capture path. The camera screen's Test mic, which shares
-  nothing with the dub but the microphone, read 71 at 09:05:48, 706 at
-  09:06:01 and 74 at 09:07:58 in the same session, against 9559 on
-  2026-12-16.
+- The dub's own capture path, as far as this export can: the camera screen's
+  Test mic, which shares nothing with the dub but the microphone, read 71 at
+  09:05:48, 706 at 09:06:01 and 74 at 09:07:58 in the same session. Whether he
+  was speaking during those three checks is not in the log, so they do not
+  settle whether the microphone could hear him.
 
-What is left is the phone not delivering audio to any app: Android's own mute
-flag reads false and no other recording client is present, and Samsung's
-microphone privacy toggle has no API, so the app cannot see it. Until an
-export shows Test mic in the thousands in the same session as a silent dub
-take, do not record this as fixed.
+The probe readings in this export are not evidence either way: they are taken
+while nobody is speaking, so 20 to 70 there is room tone. The take at 07:42
+read 5248 on the same sources, which is the same kind of evidence pointing the
+other way, and a sixteen-second take that came back at 77 with 0 of 260 loud
+against 249 of 260 that morning is the anomaly to explain.
+
+What is left is either the phone not delivering audio to this app for a while,
+or a capture path that fails intermittently. Android's mute flag reads false
+and no other recording client is present, and his Microphone access switch is
+on, so the system switch is not it. The Test mic number, taken while he
+speaks, is what settles which side it is on. Until that number is in hand, do
+not record this as fixed.
