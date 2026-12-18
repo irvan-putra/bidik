@@ -405,14 +405,18 @@ class TeleprompterActivity : AppCompatActivity() {
         }
         val optionsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(soundBtn, cell())
-            addView(micTestBtn, cell())
-            addView(editBtn, cell())
-            addView(sizeDownBtn, cell())
-            addView(sizeUpBtn, cell())
-            addView(widthBtn, cell())
-            addView(leftBtn, cell())
-            addView(formatBtn, cell())
+            // Weights follow label length. "Test mic" and "Allow sound" need
+            // the most room; A- and A+ need the least. With seven cells at
+            // 411 dp an equal share left "Test mic" flush against its own
+            // left edge, which is what he saw.
+            addView(soundBtn, cell(1.6f))
+            addView(micTestBtn, cell(1.6f))
+            addView(editBtn, cell(1.1f))
+            addView(sizeDownBtn, cell(0.9f))
+            addView(sizeUpBtn, cell(0.9f))
+            addView(widthBtn, cell(1.3f))
+            addView(leftBtn, cell(1.1f))
+            addView(formatBtn, cell(1.1f))
         }
         clipBtn = button().apply {
             text = "Clip " + TeleprompterScript.clipLabel(clipMs)
@@ -539,7 +543,13 @@ class TeleprompterActivity : AppCompatActivity() {
         setEditing(editing)
     }
 
-    private fun cell() = LinearLayout.LayoutParams(0, -2, 1f)
+    /**
+     * One cell of a button row. [weight] is how much of the row's width it
+     * takes: a label that needs room gets more, a two-character one gets less,
+     * so every label keeps visible space on both sides instead of one of them
+     * running edge to edge.
+     */
+    private fun cell(weight: Float = 1f) = LinearLayout.LayoutParams(0, -2, weight)
 
     /**
      * One mode at a time: while the script is edited the field shows and the
