@@ -94,7 +94,7 @@ class RecordOptionsTest {
         assertEquals(0, RecordOptions.nextChoice(RecordOptions.DELAY_CHOICES, 7))
         assertEquals(3, RecordOptions.nextChoice(RecordOptions.DELAY_CHOICES, 0))
         assertEquals(0, RecordOptions.nextChoice(RecordOptions.DELAY_CHOICES, 10))
-        assertEquals(0, RecordOptions.nextChoice(RecordOptions.AUTOSTOP_CHOICES, 120))
+        assertEquals(300, RecordOptions.nextChoice(RecordOptions.AUTOSTOP_CHOICES, 120))
         assertEquals(15, RecordOptions.nextChoice(RecordOptions.AUTOSTOP_CHOICES, 0))
     }
 
