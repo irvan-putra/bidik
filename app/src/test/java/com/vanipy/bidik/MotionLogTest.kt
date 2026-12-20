@@ -130,4 +130,47 @@ class MotionLogTest {
         assertFalse(log.stop(save = true))
         assertFalse("writeCsv=false still wrote a file", partial().exists())
     }
+
+    @Test
+    fun aSampleThatArrivesAfterTheStopIsIgnored() {
+        addAccelerometer()
+        val log = MotionLog(context(), partial()) { 1_000_000_000L }
+        assertTrue(log.start())
+        log.onSensorChanged(event(0f, 0f, 9.81f))
+        log.stop(save = true)
+
+        val written = partial().length()
+        log.onSensorChanged(event(5f, 5f, 5f))
+
+        assertEquals("a stopped log kept writing", written, partial().length())
+    }
+
+    @Test
+    fun accuracyChangesAreHarmless() {
+        addAccelerometer()
+        val log = MotionLog(context(), partial()) { 1_000_000_000L }
+        assertTrue(log.start())
+
+        log.onAccuracyChanged(null, 0)
+        log.onAccuracyChanged(null, 3)
+
+        assertTrue(log.stop(save = false))
+    }
+
+    @Test
+    fun aWriteThatFailsStopsTheLogInsteadOfCrashing() {
+        addAccelerometer()
+        val log = MotionLog(context(), partial()) { 1_000_000_000L }
+        assertTrue(log.start())
+
+        // The file goes away underneath the writer: the next sample cannot be
+        // written, and that must end the log quietly rather than throw into the
+        // sensor thread.
+        val field = MotionLog::class.java.getDeclaredField("writer")
+        field.isAccessible = true
+        (field.get(log) as java.io.BufferedWriter?)?.close()
+        log.onSensorChanged(event(0f, 0f, 9.81f))
+
+        assertFalse("a failed write left the log running", log.stop(save = true))
+    }
 }
