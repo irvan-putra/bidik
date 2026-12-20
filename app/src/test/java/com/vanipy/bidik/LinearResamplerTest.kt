@@ -97,6 +97,19 @@ class LinearResamplerTest {
     }
 
     @Test
+    fun settingTheRateItAlreadyHasChangesNothing() {
+        val out = mutableListOf<Float>()
+        val resampler = LinearResampler(48_000)
+        // The same rate as both the output and the current input: no reset,
+        // no dropped buffer, straight pass-through.
+        resampler.setInputRate(48_000)
+        resampler.feed(pcm(0, 16_384), 2, 1, out)
+
+        assertEquals(2, out.size)
+        assertEquals(0.5f, out[1], 0.001f)
+    }
+
+    @Test
     fun noFramesAddsNoOutput() {
         val out = mutableListOf<Float>()
         val resampler = LinearResampler(48_000)
