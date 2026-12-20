@@ -112,7 +112,7 @@ class ScreenRecordTest {
     @Test
     fun consentDeniedRecordsNothing() {
         launchMain()
-        clickAppButton("Record screen")
+        clickAppButton("Screen recording")
         // Dismiss the system consent prompt; labels vary by API level.
         val dismissed = clickFirstSystemOption(30_000, "Don't allow", "Cancel", "CANCEL", "Deny")
         assertTrue("consent dialog never appeared or had no deny button: " + windowDump(), dismissed)
@@ -183,7 +183,7 @@ class ScreenRecordTest {
         val states = recordStatusStates()
         launchMain()
         val before = recordingsPresent()
-        clickAppButton("Record screen")
+        clickAppButton("Screen recording")
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
         assertTrue("consent dialog never appeared: " + windowDump(), accepted)
@@ -221,7 +221,7 @@ class ScreenRecordTest {
         RecordOptions.setAutoStopSeconds(context, 15)
         launchMain()
         val before = recordingsPresent()
-        clickAppButton("Record screen")
+        clickAppButton("Screen recording")
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
         assertTrue("consent dialog never appeared: " + windowDump(), accepted)
@@ -335,7 +335,7 @@ class ScreenRecordTest {
         }
         assertTrue("marker view never laid out", laidOut.await(5, java.util.concurrent.TimeUnit.SECONDS))
         val before = recordingsPresent()
-        clickAppButton("Record screen")
+        clickAppButton("Screen recording")
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
         assertTrue("consent dialog never appeared: " + windowDump(), accepted)
@@ -523,7 +523,7 @@ class ScreenRecordTest {
             it.status.setBackgroundColor(colors[0])
         }
         val before = recordingsPresent()
-        clickAppButton("Record screen")
+        clickAppButton("Screen recording")
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
         assertTrue("consent dialog never appeared: " + windowDump(), accepted)
@@ -1010,7 +1010,7 @@ class ScreenRecordTest {
 
     private fun startConsentedRecording() {
         launchMain()
-        clickAppButton("Record screen")
+        clickAppButton("Screen recording")
         // Prefer whole-screen capture when the picker offers it, then accept.
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
@@ -1107,6 +1107,9 @@ class ScreenRecordTest {
         )
     }
 
+    // The main screen's buttons are "Screen recording" and "Camera". This test
+    // used to click "Record screen", a label the app no longer shows, so every
+    // test in the class failed on a button that could not be found.
     private fun clickAppButton(label: String) {
         val obj = device.wait(
             Until.findObject(
