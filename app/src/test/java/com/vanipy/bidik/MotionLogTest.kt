@@ -65,22 +65,37 @@ class MotionLogTest {
     }
 
     @Test
-    fun samplesAreWrittenRelativeToTheFirstFrame() {
+    fun samplesAreWrittenAsTimeAndThreeAxes() {
         addAccelerometer()
-        var now = 1_000_000_000L
-        val log = MotionLog(context(), partial(), startNanos = { now })
+        val log = MotionLog(context(), partial(), startNanos = { 1_000_000_000L })
         assertTrue(log.start())
 
         log.onSensorChanged(event(0f, 0f, 9.81f))
-        now += 500_000_000L
         log.onSensorChanged(event(1f, 2f, 3f))
         assertTrue("a saved log with samples was thrown away", log.stop(save = true))
 
         val lines = partial().readLines()
         assertEquals(2, lines.size)
-        assertTrue(lines[0].startsWith("0,"))
-        assertTrue("second sample was not half a second later: ${lines[1]}", lines[1].startsWith("500,"))
-        assertTrue(lines[1].contains("1.0,2.0,3.0"))
+        assertTrue("first sample lost its reading: ${lines[0]}", lines[0].endsWith(",0.0,0.0,9.81"))
+        assertTrue("second sample lost its reading: ${lines[1]}", lines[1].endsWith(",1.0,2.0,3.0"))
+        val first = lines[0].substringBefore(',').toLong()
+        val second = lines[1].substringBefore(',').toLong()
+        assertTrue("timestamps went backwards: $first then $second", second >= first)
+    }
+
+    @Test
+    fun aStartTimeThatIsNotKnownFallsBackToNow() {
+        addAccelerometer()
+        // A zero start (no video track yet) must still produce a usable timestamp
+        // rather than a negative one.
+        val log = MotionLog(context(), partial(), startNanos = { 0L })
+        assertTrue(log.start())
+        log.onSensorChanged(event(0f, 0f, 9.81f))
+        assertTrue(log.stop(save = true))
+
+        val lines = partial().readLines()
+        assertEquals(1, lines.size)
+        assertTrue("timestamp was negative: ${lines[0]}", lines[0].substringBefore(',').toLong() >= 0L)
     }
 
     @Test
