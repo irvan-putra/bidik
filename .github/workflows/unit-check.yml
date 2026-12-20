@@ -25,8 +25,48 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest
+      - name: Unit tests under coverage
+        run: ./gradlew :app:testDebugUnitTest :app:jacocoTestReport
+      - name: Coverage by class
+        if: always()
+        run: |
+          python3 - <<'SUMMARY'
+          import xml.etree.ElementTree as ET
+
+          report = "app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml"
+          root = ET.parse(report).getroot()
+          rows = []
+          for cls in root.iter("class"):
+              counters = {c.get("type"): (int(c.get("missed")), int(c.get("covered"))) for c in cls}
+              if not counters:
+                  continue
+              line = counters.get("LINE", (0, 0))
+              branch = counters.get("BRANCH", (0, 0))
+              total = line[0] + line[1]
+              rows.append(
+                  (
+                      cls.get("name", "").split("/")[-1],
+                      100.0 * line[1] / total if total else 100.0,
+                      100.0 * branch[1] / (branch[0] + branch[1]) if sum(branch) else 100.0,
+                      line[0],
+                  )
+              )
+          rows.sort()
+          print(f"{'class':<40}{'line %':>8}{'branch %':>10}{'missed':>8}")
+          for name, lp, bp, missed in rows:
+              print(f"{name:<40}{lp:>8.1f}{bp:>10.1f}{missed:>8}")
+          for c in root:
+              if c.tag == "counter" and c.get("type") in ("LINE", "BRANCH"):
+                  missed, covered = int(c.get("missed")), int(c.get("covered"))
+                  print(f"{c.get('type').lower():<9}{covered}/{missed + covered} = {100.0 * covered / (missed + covered):.2f}%")
+          SUMMARY
+      - name: Run the coverage gate and show its verdict
+        if: always()
+        run: |
+          set +e
+          ./gradlew :app:jacocoTestCoverageVerification > "$RUNNER_TEMP/gate.log" 2>&1
+          echo "gate exit: $?"
+          grep -E "Rule violated|covered ratio" "$RUNNER_TEMP/gate.log" | head -5
       - name: Locate render evidence
         if: always()
         run: find "$GITHUB_WORKSPACE" -name 'bidik-*.png' -print
