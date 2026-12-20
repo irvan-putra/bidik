@@ -378,7 +378,12 @@ object LoopFinder {
             return similarity(frames[beforeI], frames[beforeJ], weights) >=
                 seam - CONTINUATION_TOLERANCE
         }
-        return true
+        // No sample to compare on either side: the motion across the seam is
+        // unproven, and an unproven seam is not a seam. This used to answer
+        // yes, which meant every span that leaned on it was accepted without
+        // evidence (run 50672461678 proved it with a span that ends on the
+        // last frame).
+        return false
     }
 
     private fun indexOfTime(frames: List<Frame>, timeMs: Long): Int {
