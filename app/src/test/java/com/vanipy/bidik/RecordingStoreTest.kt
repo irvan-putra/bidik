@@ -71,6 +71,60 @@ class RecordingStoreTest {
     }
 
     @Test
+    fun everyExportKindGetsASuffixWhenItsFirstCandidateExists() {
+        val context = context()
+        val now = at("2026-03-04 05:06:07")
+        val dir = RecordingStore.dir(context)
+
+        // Each factory is asked for a name in a second that already has one.
+        write(File(dir, "bidik-20260304-050607-trim.mp4"))
+        assertEquals("bidik-20260304-050607-trim-1.mp4",
+            RecordingStore.newTrimmedVideoFile(context, now).name)
+
+        write(File(dir, "bidik-20260304-050607-clean.mp4"))
+        assertEquals("bidik-20260304-050607-clean-1.mp4",
+            RecordingStore.newCleanedFile(context, now).name)
+
+        write(File(dir, "bidik-20260304-050607-louder.mp4"))
+        assertEquals("bidik-20260304-050607-louder-1.mp4",
+            RecordingStore.newLouderFile(context, now).name)
+
+        write(File(dir, "bidik-20260304-050607-dub.mp4"))
+        assertEquals("bidik-20260304-050607-dub-1.mp4",
+            RecordingStore.newDubFile(context, now).name)
+
+        write(File(dir, "bidik-20260304-050607.gif"))
+        assertEquals("bidik-20260304-050607-1.gif",
+            RecordingStore.newGifFile(context, now).name)
+    }
+
+    @Test
+    fun theSuffixKeepsCountingWhileTheNamesAreTaken() {
+        val context = context()
+        val now = at("2026-03-04 05:06:07")
+        val dir = RecordingStore.dir(context)
+        write(File(dir, "bidik-20260304-050607.mp4"))
+        write(File(dir, "bidik-20260304-050607-1.mp4"))
+
+        assertEquals("bidik-20260304-050607-2.mp4",
+            RecordingStore.newRecordingFile(context, now).name)
+    }
+
+    @Test
+    fun aDirectoryThatCannotBeReadListsNothing() {
+        val context = context()
+        // The recordings path exists but is a plain file, so the listing call
+        // has nothing to read: the app shows an empty list, not a crash.
+        val dir = RecordingStore.dir(context)
+        dir.parentFile?.mkdirs()
+        dir.writeBytes(ByteArray(1))
+
+        assertTrue(RecordingStore.list(context).isEmpty())
+        assertTrue(RecordingStore.listSharable(context).isEmpty())
+        assertEquals("empty", RecordingStore.inventory(context))
+    }
+
+    @Test
     fun theListingIsNewestFirstAndIgnoresLeftovers() {
         val context = context()
         val dir = RecordingStore.dir(context)
