@@ -11,8 +11,14 @@ set -u
 adb install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
 
+# The game-sound and mic paths need the RECORD_AUDIO runtime grant (Android
+# requires it for playback capture too). record-emulator.sh grants it the same
+# way; without it ScreenRecordTest fails on every test with "app did not come
+# to the front" and the run measures nothing.
+adb shell pm grant com.vanipy.bidik android.permission.RECORD_AUDIO || true
+
 mkdir -p app/build/device-coverage
-for cls in TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
+for cls in TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest ScreenRecordTest; do
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
     -e coverage true \
