@@ -18,7 +18,11 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm grant com.vanipy.bidik android.permission.RECORD_AUDIO || true
 
 mkdir -p app/build/device-coverage
-for cls in TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest ScreenRecordTest; do
+# ScreenRecordTest runs FIRST: it drives the system consent dialog through
+# UiAutomator and expects a freshly booted device with the app not already
+# running. record-emulator.sh runs it as its first instrumented step for the
+# same reason. Every other class here is self-contained and order-free.
+for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
     -e coverage true \
