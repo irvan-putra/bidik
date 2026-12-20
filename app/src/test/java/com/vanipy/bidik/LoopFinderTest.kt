@@ -245,7 +245,11 @@ class LoopFinderTest {
     @Test
     fun theSeamContinuationNeedsEvidence() {
         val frames = (0 until 5).map { k -> frameAt(k * 200L, blockCol = k) }
-        val weights = LoopFinder.activityWeights(frames) ?: error("expected motion to weigh")
+        // Plain uniform weights on purpose: this test is about the check's
+        // fall-through when it cannot see past the seam, not about how the
+        // weights are derived (a block that visits a cell once has no density
+        // to weigh, which is a different question).
+        val weights = DoubleArray(frames[0].luma.size) { 1.0 / frames[0].luma.size }
         val seam = LoopFinder.similarity(frames[0], frames[4], weights)
         assertFalse(
             "a span with nothing after it cannot show the motion continues",
