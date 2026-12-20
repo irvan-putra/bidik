@@ -111,4 +111,49 @@ class DubSpoolTest {
         assertTrue(first.name.startsWith("dub-"))
         assertTrue(first.name.endsWith(".pcm"))
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun aWriteLargerThanTheBufferIsRefused() {
+        // A chunk that claims more frames than the array holds would read past
+        // the end of the caller's memory, so it is refused before any write.
+        spool().writeAtBytes(0, ShortArray(4), frames = 64)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun aReadLargerThanTheBufferIsRefused() {
+        spool().read(0, ShortArray(4), frames = 64)
+    }
+
+    @Test
+    fun anEmptyChunkChangesNothing() {
+        val spool = spool()
+
+        assertEquals(0, spool.writeAtBytes(0, ShortArray(4), frames = 0))
+        assertEquals(0, spool.read(0, ShortArray(4), frames = 0))
+        assertEquals(0L, spool.lengthBytes)
+        assertEquals(0L, spool.frames)
+    }
+
+    @Test
+    fun readingAClosedSpoolGivesSilenceRatherThanAnError() {
+        val spool = spool()
+        spool.writeAtBytes(0, chunk(8), 8)
+        spool.close()
+
+        val pcm = ShortArray(4) { 7 }
+        assertEquals(2, spool.read(0, pcm, frames = 2))
+        assertTrue("a closed spool read back stale samples: ${pcm.toList()}", pcm.all { it == 0.toShort() })
+    }
+
+    @Test
+    fun aFlushLeavesTheAudioReadable() {
+        val spool = spool()
+        spool.writeAtBytes(0, chunk(8), 8)
+
+        spool.flush()
+
+        val pcm = ShortArray(8)
+        assertEquals(8, spool.read(0, pcm, frames = 8))
+        assertEquals(chunk(8).toList(), pcm.toList())
+    }
 }
