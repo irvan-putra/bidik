@@ -361,7 +361,7 @@ object LoopFinder {
      * tail the step before the endpoints is checked instead; with no
      * neighbors either way the seam-only verdict stands.
      */
-    private fun continuesAcrossSeam(
+    internal fun continuesAcrossSeam(
         frames: List<Frame>, i: Int, j: Int, weights: DoubleArray, seam: Double
     ): Boolean {
         val span = frames[j].timeMs - frames[i].timeMs
