@@ -1320,6 +1320,15 @@ class DubActivity : AppCompatActivity() {
     /** The spool holding this take; the tests put a take in it. */
     internal fun spoolForTest(): DubSpool? = spool
 
+    /**
+     * The take's own microphone route, read on demand. The route used to be
+     * covered only as a side effect of arming a take, so a run where the
+     * looper drained differently lost the line without losing the test
+     * (DubRecorder.kt:88 was covered in run 50652287303 and not in
+     * 50653652587). A test that asserts it is coverage with evidence.
+     */
+    internal fun recorderRouteForTest(): Int = recorder?.routedType() ?: 0
+
     /** What the player does when the picture ends, for the tests. */
     internal fun pictureEndedForTest() = onPictureEnded()
 
