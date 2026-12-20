@@ -154,7 +154,9 @@ class MotionLogTest {
         log.onAccuracyChanged(null, 0)
         log.onAccuracyChanged(null, 3)
 
-        assertTrue(log.stop(save = false))
+        // Nothing was asked to be saved, so the stop reports no saved log.
+        assertFalse(log.stop(save = false))
+        assertFalse(partial().exists())
     }
 
     @Test
