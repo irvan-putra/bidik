@@ -32,13 +32,13 @@ sleep 2
 # UiAutomator and expects a freshly booted device with the app not already
 # running. record-emulator.sh runs it as its first instrumented step for the
 # same reason. Every other class here is self-contained and order-free.
-# ScreenRecordTest is NOT in this list yet. It drives the system MediaProjection
-# consent dialog through UiAutomator and fails at that step on this emulator
-# (run 50636964680: "consent dialog never appeared or had no deny button", with
-# only the status bar in the hierarchy dump). Until that is solved, including it
-# would add ten minutes of failing tests to every run and measure nothing.
-# CaptureEngine and ScreenRecordService stay uncovered until it works.
-for cls in ScreenRecordTest#consentDeniedRecordsNothing; do
+# ScreenRecordTest was out of this list for three runs. The cause was not the
+# harness: "Screen recording" only opens the options screen, and the test never
+# pressed RECORD SCREEN, so the consent intent was never created (run
+# 50640295311 photographed the untouched options screen from inside the test).
+# It is back in the list, first, as the freshly-booted-device requirement above
+# says.
+for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
     -e coverage true \
