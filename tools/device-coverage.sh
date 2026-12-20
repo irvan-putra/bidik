@@ -38,7 +38,7 @@ sleep 2
 # 50640295311 photographed the untouched options screen from inside the test).
 # It is back in the list, first, as the freshly-booted-device requirement above
 # says.
-for cls in ScreenRecordTest#loopFoundAndGifExported TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
+for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
     -e coverage true \
