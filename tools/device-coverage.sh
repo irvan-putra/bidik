@@ -32,15 +32,18 @@ sleep 2
 # UiAutomator and expects a freshly booted device with the app not already
 # running. record-emulator.sh runs it as its first instrumented step for the
 # same reason. Every other class here is self-contained and order-free.
-for cls in ScreenRecordTest#consentDeniedRecordsNothing; do
-  adb exec-out screencap -p > "app/build/device-coverage/before.png" || true
-  adb shell dumpsys window | head -40 > "app/build/device-coverage/window.txt" 2>&1 || true
+# ScreenRecordTest is NOT in this list yet. It drives the system MediaProjection
+# consent dialog through UiAutomator and fails at that step on this emulator
+# (run 50636964680: "consent dialog never appeared or had no deny button", with
+# only the status bar in the hierarchy dump). Until that is solved, including it
+# would add ten minutes of failing tests to every run and measure nothing.
+# CaptureEngine and ScreenRecordService stay uncovered until it works.
+for cls in TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
     -e coverage true \
     -e coverageFile "/data/data/com.vanipy.bidik/files/$cls.ec" \
     com.vanipy.bidik.test/androidx.test.runner.AndroidJUnitRunner > "/tmp/$cls.log" 2>&1 || true
-  adb exec-out screencap -p > "app/build/device-coverage/after.png" || true
   echo "== $cls"
   tail -20 "/tmp/$cls.log" || true
   # The app writes the file into its own data dir; /sdcard is not writable for it
