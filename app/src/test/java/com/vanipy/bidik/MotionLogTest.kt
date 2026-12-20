@@ -32,9 +32,16 @@ class MotionLogTest {
 
     private fun addAccelerometer() {
         val manager = context().getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        shadowOf(manager).addSensor(sensor(Sensor.TYPE_ACCELEROMETER))
+    }
+
+    /** A Sensor of the given type; the type field is private, so it is set directly. */
+    private fun sensor(type: Int): Sensor {
         val sensor = Shadow.newInstanceOf(Sensor::class.java)
-        shadowOf(sensor).setType(Sensor.TYPE_ACCELEROMETER)
-        shadowOf(manager).addSensor(sensor)
+        val field = Sensor::class.java.getDeclaredField("mType")
+        field.isAccessible = true
+        field.setInt(sensor, type)
+        return sensor
     }
 
     /** A SensorEvent carrying the given reading, without the hidden constructor. */
