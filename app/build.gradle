@@ -128,6 +128,34 @@ tasks.register('mergedCoverageReport', JacocoReport) {
     }
 }
 
+/**
+ * The gate over the merged report: the same execution data as
+ * mergedCoverageReport (JVM unit tests plus every instrumented class the
+ * device job pulled), at 1.0 lines and branches. It is a separate task so
+ * the measurement can run on a host that has no emulator; the coverage
+ * device workflow is the only place it can pass, because that is the only
+ * place the instrumented .ec files exist.
+ *
+ * Not wired into a workflow yet: see the note in tools/device-coverage.sh.
+ */
+tasks.register('mergedCoverageVerification', JacocoCoverageVerification) {
+    dependsOn 'testDebugUnitTest'
+    dependsOn 'bundleDebugClassesToRuntimeJar'
+    classDirectories.setFrom(files { appClasses(project) })
+    sourceDirectories.setFrom files('src/main/java')
+    executionData.setFrom fileTree("$buildDir") {
+        include "outputs/unit_test_code_coverage/debugUnitTest/**/*.exec"
+        include "device-coverage/**/*.ec"
+        include "device-coverage/**/*.exec"
+    }
+    violationRules {
+        rule {
+            limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 1.0 }
+            limit { counter = 'BRANCH'; value = 'COVEREDRATIO'; minimum = 1.0 }
+        }
+    }
+}
+
 tasks.register('jacocoTestCoverageVerification', JacocoCoverageVerification) {
     dependsOn 'testDebugUnitTest'
     dependsOn 'bundleDebugClassesToRuntimeJar'
