@@ -113,7 +113,7 @@ object LoopFinder {
     private const val DENSITY_STEP = 4
 
     /** Cells moving in fewer steps than this are spikes or codec flicker, not content. */
-    private const val DENSITY_MIN_STEPS = 2
+    private const val DENSITY_MIN_STEPS = 3
 
     /** Smallest luma range that counts as content rather than codec noise. */
     private const val RANGE_MIN = 8
@@ -187,16 +187,20 @@ object LoopFinder {
             if (range < RANGE_MIN) continue
             // Two or more moving steps: ordinary motion, including a slow ramp
             // whose per-step change only accumulates over time.
-            val moves = density[i] >= DENSITY_MIN_STEPS ||
-                // Exactly two moving steps is the shape of a thing that arrives
-                // and leaves - a marker visiting a spot. It counts only when the
-                // two steps are separated, so the middle state lasted at least
-                // two samples; a single-sample spike changes on two ADJACENT
-                // steps and still gets no weight (run 50652287303 needed the
-                // visiting case, LoopFinderTest.slowSmallRegionWinsOverOneOffSpike
-                // needs the spike excluded).
-                (density[i] == 2 && lastChange[i] - firstChange[i] >= 2)
-            if (moves) {
+            // Ordinary motion keeps the weight it always had: the number of
+            // steps it moved, so slow ramps accumulate and one-sample spikes
+            // (density 2 on adjacent steps) stay out.
+            if (density[i] >= DENSITY_MIN_STEPS) {
+                act[i] = density[i].toDouble()
+                total += act[i]
+                continue
+            }
+            // Exactly two moving steps that are SEPARATED is a thing that
+            // arrived and left again - a marker visiting a spot - and the old
+            // bar dropped it entirely, which is how two visibly different
+            // pictures came to score 0.94 (run 50652287303). It gets the
+            // range as its weight, because its step count is a constant.
+            if (density[i] == 2 && lastChange[i] - firstChange[i] >= 2) {
                 act[i] = range.toDouble()
                 total += act[i]
             }
