@@ -37,7 +37,10 @@ jobs:
           root = ET.parse(report).getroot()
           rows = []
           for cls in root.iter("class"):
-              counters = {c.get("type"): (int(c.get("missed")), int(c.get("covered"))) for c in cls}
+              counters = {
+                  c.get("type"): (int(c.get("missed") or 0), int(c.get("covered") or 0))
+                  for c in cls
+              }
               if not counters:
                   continue
               line = counters.get("LINE", (0, 0))
@@ -57,7 +60,8 @@ jobs:
               print(f"{name:<40}{lp:>8.1f}{bp:>10.1f}{missed:>8}")
           for c in root:
               if c.tag == "counter" and c.get("type") in ("LINE", "BRANCH"):
-                  missed, covered = int(c.get("missed")), int(c.get("covered"))
+                  missed = int(c.get("missed") or 0)
+                  covered = int(c.get("covered") or 0)
                   print(f"{c.get('type').lower():<9}{covered}/{missed + covered} = {100.0 * covered / (missed + covered):.2f}%")
           SUMMARY
       - name: Run the coverage gate and show its verdict
