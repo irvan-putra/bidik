@@ -16,6 +16,7 @@ object TestClips {
     const val W = 320
     const val H = 240
     const val FPS = 30
+    const val FRAMES = 30
     const val RATE = 44100
 
     /** Two seconds of AVC + AAC in one file: a real recording's shape. */
