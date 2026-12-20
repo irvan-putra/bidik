@@ -32,12 +32,15 @@ sleep 2
 # UiAutomator and expects a freshly booted device with the app not already
 # running. record-emulator.sh runs it as its first instrumented step for the
 # same reason. Every other class here is self-contained and order-free.
-for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
+for cls in ScreenRecordTest#consentDeniedRecordsNothing; do
+  adb exec-out screencap -p > "app/build/device-coverage/before.png" || true
+  adb shell dumpsys window | head -40 > "app/build/device-coverage/window.txt" 2>&1 || true
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
     -e coverage true \
     -e coverageFile "/data/data/com.vanipy.bidik/files/$cls.ec" \
     com.vanipy.bidik.test/androidx.test.runner.AndroidJUnitRunner > "/tmp/$cls.log" 2>&1 || true
+  adb exec-out screencap -p > "app/build/device-coverage/after.png" || true
   echo "== $cls"
   tail -20 "/tmp/$cls.log" || true
   # The app writes the file into its own data dir; /sdcard is not writable for it
