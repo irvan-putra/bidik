@@ -5,10 +5,15 @@ plugins {
     id 'jacoco'
 }
 
-// Pin the JaCoCo release explicitly. Gradle 8.5's default is 0.8.11, and under
-// it a Robolectric-run class records nothing: the tests pass, the class still
-// shows 0% in the report, so every Robolectric test is invisible to the gate.
-// denyut pins 0.8.12 and records Robolectric coverage; this is the same pin.
+// Pin the JaCoCo release explicitly (denyut's pin). Tried as a candidate fix for
+// the fault below and it did not fix it: 0.8.11 and 0.8.12 report the same 0%
+// for Robolectric-run classes. Kept because the version is then the same across
+// both apps.
+//
+// Open fault in this repo: a class whose only tests run under Robolectric shows
+// 0% even though the tests pass and execute it (RecordOptions, RecordingStore).
+// Every class with coverage here is exercised by a plain JUnit test. Until this
+// is fixed, a Robolectric test cannot move the gate.
 jacoco {
     toolVersion = '0.8.12'
 }
@@ -98,7 +103,7 @@ dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3'
     testImplementation 'junit:junit:4.13.2'
-    testImplementation 'org.robolectric:robolectric:4.14.1' // 4.11.1 records no coverage for sandboxed classes; 4.14.1 is what denyut uses
+    testImplementation 'org.robolectric:robolectric:4.14.1' // 4.14.1 as in denyut; the bump from 4.11.1 was tried for the missing-coverage fault and did not fix it
     testImplementation 'androidx.test:core:1.5.0'
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.test:runner:1.5.2'
