@@ -225,8 +225,26 @@ class RecordingStoreTest {
     @Test
     fun freeSpaceIsMeasuredAgainstTheRecordingsDirectory() {
         val context = context()
-        val dir = File(context.cacheDir, "elsewhere")
+        val missing = File(context.cacheDir, "elsewhere")
+        val existing = RecordingStore.dir(context).apply { mkdirs() }
 
-        assertTrue(RecordingStore.hasFreeSpace(context, dir))
+        assertTrue(RecordingStore.hasFreeSpace(context, missing))
+        assertTrue(RecordingStore.hasFreeSpace(context, existing))
+        // No directory given: the store's own directory is the one measured.
+        assertTrue(RecordingStore.hasFreeSpace(context))
+    }
+
+    @Test
+    fun everyFactoryPicksItsOwnClockWhenNoneIsGiven() {
+        val context = context()
+
+        // The name comes from the device clock when the caller does not pass
+        // a time; each kind keeps its own suffix.
+        assertTrue(RecordingStore.newRecordingFile(context).name.startsWith("bidik-"))
+        assertTrue(RecordingStore.newGifFile(context).name.endsWith(".gif"))
+        assertTrue(RecordingStore.newTrimmedVideoFile(context).name.endsWith("-trim.mp4"))
+        assertTrue(RecordingStore.newCleanedFile(context).name.endsWith("-clean.mp4"))
+        assertTrue(RecordingStore.newLouderFile(context).name.endsWith("-louder.mp4"))
+        assertTrue(RecordingStore.newDubFile(context).name.endsWith("-dub.mp4"))
     }
 }
