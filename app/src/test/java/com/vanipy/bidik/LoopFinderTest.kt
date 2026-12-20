@@ -1,6 +1,7 @@
 package com.vanipy.bidik
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -231,5 +232,24 @@ class LoopFinderTest {
         assertEquals(trueA, ranked[0])
         assertEquals(trueB, ranked[1])
         assertEquals(alias, ranked[2])
+    }
+
+    /**
+     * The seam-continuation check must SEE the frames one step past the seam
+     * before it can say the motion carries across it. This span ends on the
+     * last frame of the sequence, so there is nothing after it: a check that
+     * answers yes there is answering without evidence, and every span that
+     * leaned on it was unproven (run 50663130781: the ping-pong crossing kept
+     * a 1200ms span that way).
+     */
+    @Test
+    fun theSeamContinuationNeedsEvidence() {
+        val frames = (0 until 5).map { k -> frameAt(k * 200L, blockCol = k) }
+        val weights = LoopFinder.activityWeights(frames) ?: error("expected motion to weigh")
+        val seam = LoopFinder.similarity(frames[0], frames[4], weights)
+        assertFalse(
+            "a span with nothing after it cannot show the motion continues",
+            LoopFinder.continuesAcrossSeam(frames, 0, 4, weights, seam)
+        )
     }
 }
