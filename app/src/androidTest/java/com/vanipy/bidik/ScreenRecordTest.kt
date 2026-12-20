@@ -109,12 +109,32 @@ class ScreenRecordTest {
         scenario = null
     }
 
+    /**
+     * A screenshot taken by the test itself, into the app's own evidence dir.
+     * The failure that made this necessary: the class failed at the consent step
+     * and a screencap from outside the test only showed the launcher after the
+     * instrumentation had torn everything down. What the test sees has to come
+     * from inside the test.
+     */
+    private fun diagnosisShot(name: String) {
+        try {
+            val dir = File(context.getExternalFilesDir("recordings-evidence"), "diagnosis")
+            dir.mkdirs()
+            device.takeScreenshot(File(dir, name))
+        } catch (_: Exception) {
+            // a missing screenshot must never be what fails a test
+        }
+    }
+
     @Test
     fun consentDeniedRecordsNothing() {
         launchMain()
+        diagnosisShot("consent-0-main.png")
         clickAppButton("Screen recording")
+        diagnosisShot("consent-1-after-click.png")
         // Dismiss the system consent prompt; labels vary by API level.
         val dismissed = clickFirstSystemOption(30_000, "Don't allow", "Cancel", "CANCEL", "Deny")
+        diagnosisShot("consent-2-after-dismiss.png")
         assertTrue("consent dialog never appeared or had no deny button: " + windowDump(), dismissed)
         Thread.sleep(2_000)
         assertTrue("denied consent must not create a recording", RecordingStore.list(context).isEmpty())

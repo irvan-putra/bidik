@@ -38,7 +38,7 @@ sleep 2
 # only the status bar in the hierarchy dump). Until that is solved, including it
 # would add ten minutes of failing tests to every run and measure nothing.
 # CaptureEngine and ScreenRecordService stay uncovered until it works.
-for cls in TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
+for cls in ScreenRecordTest#consentDeniedRecordsNothing; do
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
     -e coverage true \
@@ -49,6 +49,7 @@ for cls in TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest S
   # The app writes the file into its own data dir; /sdcard is not writable for it
   # on API 34, and the pulled file has to come out through run-as (debuggable build).
   adb exec-out run-as com.vanipy.bidik cat "files/$cls.ec" > "app/build/device-coverage/$cls.ec" 2>/dev/null || true
+  adb pull /sdcard/Android/data/com.vanipy.bidik/files/recordings-evidence/diagnosis "app/build/device-coverage/diagnosis" || true
 done
 
 ls -l app/build/device-coverage || true
