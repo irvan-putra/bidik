@@ -176,10 +176,21 @@ object RecordingStore {
             .edit().remove(KEY_ACTIVE).apply()
     }
 
-    /** Bounded free-space check so a recording cannot fill the phone. */
-    fun hasFreeSpace(context: Context, dir: File = dir(context)): Boolean {
+    /**
+     * Bounded free-space check so a recording cannot fill the phone.
+     *
+     * [usable] is the space reading, taken from the directory by default. It is
+     * a parameter so the "not enough room" answer can be tested: a build host
+     * never has less than [MIN_FREE_BYTES] free, and a refusal that no test has
+     * ever seen is a refusal nobody knows works.
+     */
+    fun hasFreeSpace(
+        context: Context,
+        dir: File = dir(context),
+        usable: (File) -> Long = { it.usableSpace }
+    ): Boolean {
         val target = if (dir.exists()) dir else context.filesDir
-        return target.usableSpace >= MIN_FREE_BYTES
+        return usable(target) >= MIN_FREE_BYTES
     }
 
     /**

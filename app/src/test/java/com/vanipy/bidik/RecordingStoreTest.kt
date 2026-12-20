@@ -235,6 +235,21 @@ class RecordingStoreTest {
     }
 
     @Test
+    fun aPhoneWithNoRoomLeftIsRefused() {
+        val context = context()
+        val dir = RecordingStore.dir(context).apply { mkdirs() }
+
+        assertFalse(
+            "a full phone was allowed to start a recording",
+            RecordingStore.hasFreeSpace(context, dir) { 1L }
+        )
+        assertTrue(
+            "a phone with room was refused",
+            RecordingStore.hasFreeSpace(context, dir) { RecordingStore.MIN_FREE_BYTES }
+        )
+    }
+
+    @Test
     fun everyFactoryPicksItsOwnClockWhenNoneIsGiven() {
         val context = context()
 
