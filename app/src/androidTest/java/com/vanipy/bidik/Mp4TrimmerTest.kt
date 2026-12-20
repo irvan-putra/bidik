@@ -207,16 +207,15 @@ class Mp4TrimmerTest {
         Mp4Trimmer.trim(source, 1000, 1000, File(dir(), "bad.mp4"))
     }
 
-    @Test
-    fun aStopRequestEndsTheCutEarly() {
+    @Test(expected = java.util.concurrent.CancellationException::class)
+    fun aStopRequestCancelsTheCut() {
         val source = File(dir(), "stop-source.mp4")
         val target = File(dir(), "stop.mp4")
         clip(source)
 
-        val result = Mp4Trimmer.trim(source, 0, 1900, target, shouldStop = { true })
-
-        // Whatever it wrote, it must not claim to have finished the whole span.
-        assertTrue("a stopped cut claimed the full span: ${result.durationMs}", result.durationMs < 1900)
+        // A cancelled export must say so rather than hand back a half-written
+        // clip that looks like a finished one.
+        Mp4Trimmer.trim(source, 0, 1900, target, shouldStop = { true })
     }
 
     private companion object {
