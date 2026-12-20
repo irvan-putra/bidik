@@ -62,4 +62,30 @@ class SystemBarsTest {
         assertEquals("landscape cropped a bottom band that is not there", 0, bands.bottomPx)
         assertEquals(even(dimen("status_bar_height")), bands.topPx)
     }
+
+    @Test
+    @Config(sdk = [34])
+    fun aDimensionThePlatformDoesNotHaveIsZero() {
+        // No such system dimen: the crop is nothing rather than a crash.
+        assertEquals(0, SystemBars.resourceDimen(context(), "bidik_no_such_dimen") { 42 })
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun aDimensionReadThatFailsIsZero() {
+        assertEquals(
+            0,
+            SystemBars.resourceDimen(context(), "status_bar_height") {
+                throw IllegalStateException("the platform refused the read")
+            }
+        )
+    }
+
+    @Test
+    fun bandsAreEvenAndNeverNegative() {
+        assertEquals(24, SystemBars.even(25))
+        assertEquals(24, SystemBars.even(24))
+        assertEquals(0, SystemBars.even(-4))
+        assertEquals(0, SystemBars.even(0))
+    }
 }
