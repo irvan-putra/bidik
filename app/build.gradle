@@ -1,4 +1,9 @@
-plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    // Supplies the JaCoCo report and verification task types below.
+    id 'jacoco'
+}
 
 android {
     testOptions { unitTests { includeAndroidResources = true } }
@@ -30,6 +35,45 @@ android {
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+
+    // The unit-test run has to record coverage at all: without this the report is skipped and a
+    // gate built on it verifies nothing.
+    buildTypes { debug { enableUnitTestCoverage true } }
+}
+
+// Every hand-written class in the app's package, from the directories the build actually writes.
+// Kotlin compiles to its own output tree, Java to another, and a report that points at only one of
+// them silently measures half the app.
+def appClasses = files(
+        fileTree("$buildDir/tmp/kotlin-classes/debug") { include "com/vanipy/bidik/**" },
+        fileTree("$buildDir/intermediates/javac/debug/classes") { include "com/vanipy/bidik/**" }
+).asFileTree.matching {
+    exclude "**/R.class", "**/R\$*.class", "**/BuildConfig.class"
+}
+
+tasks.register('jacocoTestReport', JacocoReport) {
+    dependsOn 'testDebugUnitTest'
+    classDirectories.setFrom(appClasses)
+    sourceDirectories.setFrom files('src/main/java')
+    executionData.setFrom fileTree("$buildDir") { include "outputs/unit_test_code_coverage/debugUnitTest/**/*.exec" }
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = true
+    }
+}
+
+tasks.register('jacocoTestCoverageVerification', JacocoCoverageVerification) {
+    dependsOn 'testDebugUnitTest'
+    classDirectories.setFrom(appClasses)
+    sourceDirectories.setFrom files('src/main/java')
+    executionData.setFrom fileTree("$buildDir") { include "outputs/unit_test_code_coverage/debugUnitTest/**/*.exec" }
+    violationRules {
+        rule {
+            limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 1.0 }
+            limit { counter = 'BRANCH'; value = 'COVEREDRATIO'; minimum = 1.0 }
+        }
+    }
 }
 
 dependencies {
