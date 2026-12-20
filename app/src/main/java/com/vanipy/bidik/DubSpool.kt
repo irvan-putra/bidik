@@ -25,10 +25,15 @@ import java.io.RandomAccessFile
 internal class DubSpool(
     val file: File,
     val sampleRate: Int = DubTimeline.SAMPLE_RATE,
-    val channels: Int = DubTimeline.CHANNELS
+    val channels: Int = DubTimeline.CHANNELS,
+    // How the scratch file is opened. A parameter so the two failure paths -
+    // a sync that fails and a close that fails - can be handed a file handle
+    // that does exactly that; on a real phone they are swallowed, and a
+    // swallow nobody has ever executed is a swallow nobody knows works.
+    open: (File) -> RandomAccessFile = { RandomAccessFile(it, "rw") }
 ) : Closeable {
 
-    private var out: RandomAccessFile? = RandomAccessFile(file, "rw")
+    private var out: RandomAccessFile? = open(file)
 
     /** Frames written so far, across every take. */
     var frames: Long = 0L
