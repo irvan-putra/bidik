@@ -1094,9 +1094,16 @@ class ScreenRecordTest {
         // the front; a raw context.startActivity raced the launcher and
         // the activity never became visible (run 44368283083).
         scenario = ActivityScenario.launch(MainActivity::class.java)
+        // The anchor is the screen-recording button, not a fixed phrase: the main
+        // screen's labels have been renamed before (this waited on "run capture",
+        // which the app no longer shows, and every test in the class then failed
+        // on "app did not come to the front" while the app was up and fine).
         assertNotNull(
             "app did not come to the front: " + windowDump(),
-            device.wait(Until.findObject(By.text(Pattern.compile("run capture", Pattern.CASE_INSENSITIVE))), 30_000)
+            device.wait(
+                Until.findObject(By.text(Pattern.compile("screen recording", Pattern.CASE_INSENSITIVE))),
+                30_000
+            )
         )
     }
 
