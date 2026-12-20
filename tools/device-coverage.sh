@@ -38,6 +38,7 @@ sleep 2
 # 50640295311 photographed the untouched options screen from inside the test).
 # It is back in the list, first, as the freshly-booted-device requirement above
 # says.
+failed=""
 for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
@@ -45,6 +46,13 @@ for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4E
     -e coverageFile "/data/data/com.vanipy.bidik/files/$cls.ec" \
     com.vanipy.bidik.test/androidx.test.runner.AndroidJUnitRunner > "/tmp/$cls.log" 2>&1 || true
   echo "== $cls"
+  # A failing class is a failing job. The instrument call and its log are kept
+  # (the .ec files and the evidence still get pulled, and the merged report
+  # still gets built) but the run ends non-zero: a coverage job that stays
+  # green over a class reporting failures is the green nobody should trust.
+  if grep -qE "FAILURES!!!|Tests run: [0-9]+,  Failures: [1-9]" "/tmp/$cls.log"; then
+    failed="$failed $cls"
+  fi
   # Name every failure, not just the last one: a class that gets further than the
   # last run can still fail four tests, and a tail -20 shows only the last.
   grep -E "Tests run:|^OK \(|^[0-9]+\) |INSTRUMENTATION_CODE" "/tmp/$cls.log" | head -40 || true
@@ -60,3 +68,8 @@ done
 
 ls -l app/build/device-coverage || true
 ./gradlew :app:mergedCoverageReport --no-daemon || exit 1
+
+if [ -n "$failed" ]; then
+  echo "instrumented classes failed:$failed" >&2
+  exit 1
+fi
