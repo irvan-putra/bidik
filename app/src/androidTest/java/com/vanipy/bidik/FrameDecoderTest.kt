@@ -1,0 +1,107 @@
+package com.vanipy.bidik
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * FrameDecoder on a device: the app's single decoder session. Every frame the
+ * trim preview, the thumbnail strip, the loop search and the GIF export need
+ * goes through here, so this is where the queue, the scaling and the grid
+ * extraction are proved.
+ */
+@RunWith(AndroidJUnit4::class)
+class FrameDecoderTest {
+
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun dir(): File {
+        val d = File(context.getExternalFilesDir("mp4-evidence"), "frames")
+        d.mkdirs()
+        return d
+    }
+
+    private fun clip(): File {
+        val f = File(dir(), "frames-source.mp4")
+        if (!f.exists() || f.length() == 0L) TestClips.avClip(f)
+        return f
+    }
+
+    @Test
+    fun theDurationOfAClipIsReadable() {
+        FrameDecoder.attach(context)
+
+        val duration = FrameDecoder.durationMs(clip().absolutePath)
+
+        assertTrue("the duration is wrong: $duration", duration in 1500..2500)
+    }
+
+    @Test
+    fun aFrameIsDecodedAndScaledToTheWidthAskedFor() {
+        FrameDecoder.attach(context)
+
+        val frame = FrameDecoder.frameAt(
+            clip().absolutePath, 500_000L, 160, FrameDecoder.PRIORITY_PREVIEW
+        )
+
+        assertNotNull("no frame was decoded", frame)
+        assertTrue("the frame was not scaled: ${frame!!.width}", frame.width <= 160)
+        assertTrue("the frame has no height", frame.height > 0)
+    }
+
+    @Test
+    fun aFileThatIsNotAVideoDecodesToNothing() {
+        FrameDecoder.attach(context)
+        val notAVideo = File(dir(), "not-a-video.mp4")
+        notAVideo.writeBytes(ByteArray(64))
+
+        assertNull(
+            "a junk file produced a frame",
+            FrameDecoder.frameAt(notAVideo.absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+    }
+
+    @Test
+    fun theClipIsReducedToGridsForTheLoopSearch() {
+        FrameDecoder.attach(context)
+        val seen = ArrayList<Int>()
+
+        val grids = FrameDecoder.gridsForAnalysis(
+            path = clip().absolutePath,
+            gridW = 8,
+            gridH = 6,
+            maxGrids = 12,
+            budgetMs = 20_000L,
+            onProgress = { _, total -> seen.add(total) },
+            shouldStop = { false }
+        )
+
+        assertNotNull("no grids came back", grids)
+        assertTrue("no grids were produced", grids!!.isNotEmpty())
+        assertTrue("a grid is not the size asked for", grids.first().luma.size == 8 * 6)
+        assertTrue("grid times do not run forward", grids.last().timeMs >= grids.first().timeMs)
+        assertTrue("progress was never reported", seen.isNotEmpty())
+    }
+
+    @Test
+    fun aStopRequestEndsTheGridExtraction() {
+        FrameDecoder.attach(context)
+
+        val grids = FrameDecoder.gridsForAnalysis(
+            path = clip().absolutePath,
+            gridW = 8,
+            gridH = 6,
+            maxGrids = 12,
+            budgetMs = 20_000L,
+            onProgress = { _, _ -> },
+            shouldStop = { true }
+        )
+
+        assertTrue("a stopped extraction ran to completion: ${grids?.size}", (grids?.size ?: 0) < 12)
+    }
+}
