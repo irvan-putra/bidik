@@ -1,5 +1,6 @@
 package com.vanipy.bidik
 
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,73 +8,130 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+/**
+ * The saved recording options: every default, every round trip, and the
+ * two places where the stored value is not taken at face value - a
+ * negative number is read as zero, and the app-sound toggle reports off
+ * on a phone that cannot capture playback.
+ */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class RecordOptionsTest {
 
-    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private fun context(): Context = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun defaultsMatchTheAnnouncedBehavior() {
-        context.getSharedPreferences("record_options", 0).edit().clear().commit()
-        // A short delay is the default: the feature exists so the app UI
-        // can be left before the clip starts.
+    fun aFreshInstallHasTheDocumentedDefaults() {
+        val context = context()
+
         assertEquals(3, RecordOptions.delaySeconds(context))
-        // Recordings only end on purpose unless a duration is chosen.
         assertEquals(0, RecordOptions.autoStopSeconds(context))
-        // Full-screen output stays the default.
         assertFalse(RecordOptions.barsHidden(context))
-        // Every capture extra starts off: sound only when the user asks.
-        assertFalse(RecordOptions.soundEnabled(context))
         assertFalse(RecordOptions.micEnabled(context))
         assertFalse(RecordOptions.motionEnabled(context))
+        assertFalse(RecordOptions.dotEnabled(context))
+        assertFalse(RecordOptions.shakeEnabled(context))
+        assertFalse(RecordOptions.soundEnabled(context))
+        assertFalse(RecordOptions.dubSoundAudible(context))
+        assertTrue(RecordOptions.dubBoost(context))
     }
 
     @Test
-    fun captureExtrasPersist() {
-        context.getSharedPreferences("record_options", 0).edit().clear().commit()
-        RecordOptions.setSoundEnabled(context, true)
+    fun everyChoiceIsRemembered() {
+        val context = context()
+
+        RecordOptions.setDelaySeconds(context, 10)
+        RecordOptions.setAutoStopSeconds(context, 60)
+        RecordOptions.setBarsHidden(context, true)
         RecordOptions.setMicEnabled(context, true)
         RecordOptions.setMotionEnabled(context, true)
-        // Game sound reports on only where Android 10+ can capture.
-        assertEquals(RecordOptions.soundSupported(), RecordOptions.soundEnabled(context))
+        RecordOptions.setDotEnabled(context, true)
+        RecordOptions.setShakeEnabled(context, true)
+        RecordOptions.setSoundEnabled(context, true)
+        RecordOptions.setDubSoundAudible(context, true)
+        RecordOptions.setDubBoost(context, false)
+
+        assertEquals(10, RecordOptions.delaySeconds(context))
+        assertEquals(60, RecordOptions.autoStopSeconds(context))
+        assertTrue(RecordOptions.barsHidden(context))
         assertTrue(RecordOptions.micEnabled(context))
         assertTrue(RecordOptions.motionEnabled(context))
-        RecordOptions.setSoundEnabled(context, false)
-        RecordOptions.setMicEnabled(context, false)
-        RecordOptions.setMotionEnabled(context, false)
-        assertFalse(RecordOptions.soundEnabled(context))
-        assertFalse(RecordOptions.micEnabled(context))
-        assertFalse(RecordOptions.motionEnabled(context))
+        assertTrue(RecordOptions.dotEnabled(context))
+        assertTrue(RecordOptions.shakeEnabled(context))
+        assertTrue(RecordOptions.soundEnabled(context))
+        assertTrue(RecordOptions.dubSoundAudible(context))
+        assertFalse(RecordOptions.dubBoost(context))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun aNegativeDelayIsRefused() {
+        RecordOptions.setDelaySeconds(context(), -1)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun aNegativeAutoStopIsRefused() {
+        RecordOptions.setAutoStopSeconds(context(), -1)
     }
 
     @Test
-    fun cyclingWrapsThroughEveryChoice() {
-        context.getSharedPreferences("record_options", 0).edit().clear().commit()
-        val seen = mutableListOf<Int>()
-        var current = RecordOptions.delaySeconds(context)
-        repeat(RecordOptions.DELAY_CHOICES.size) {
-            seen.add(current)
-            current = RecordOptions.cycleDelay(context)
-        }
-        assertEquals(RecordOptions.DELAY_CHOICES.toList(), seen.sorted())
-        assertEquals(RecordOptions.DELAY_CHOICES.first().let { seen.first() }, current)
+    fun aStoredNegativeNumberIsReadAsZero() {
+        val context = context()
+        // Older builds allowed any number through the same keys.
+        context.getSharedPreferences("record_options", Context.MODE_PRIVATE)
+            .edit()
+            .putInt("delay_sec", -5)
+            .putInt("autostop_sec", -30)
+            .commit()
+
+        assertEquals(0, RecordOptions.delaySeconds(context))
+        assertEquals(0, RecordOptions.autoStopSeconds(context))
     }
 
     @Test
-    fun persistsChoices() {
-        RecordOptions.setDelaySeconds(context, 10)
-        RecordOptions.setAutoStopSeconds(context, 30)
-        RecordOptions.setBarsHidden(context, true)
-        assertEquals(10, RecordOptions.delaySeconds(context))
-        assertEquals(30, RecordOptions.autoStopSeconds(context))
-        assertTrue(RecordOptions.barsHidden(context))
-        assertEquals("10s", RecordOptions.delayLabel(10))
+    fun aValueOutsideTheChoicesCyclesFromTheFirst() {
+        assertEquals(0, RecordOptions.nextChoice(RecordOptions.DELAY_CHOICES, 7))
+        assertEquals(3, RecordOptions.nextChoice(RecordOptions.DELAY_CHOICES, 0))
+        assertEquals(0, RecordOptions.nextChoice(RecordOptions.DELAY_CHOICES, 10))
+        assertEquals(0, RecordOptions.nextChoice(RecordOptions.AUTOSTOP_CHOICES, 120))
+        assertEquals(15, RecordOptions.nextChoice(RecordOptions.AUTOSTOP_CHOICES, 0))
+    }
+
+    @Test
+    fun cyclingWritesTheNextValueBack() {
+        val context = context()
+
+        assertEquals(5, RecordOptions.cycleDelay(context))
+        assertEquals(5, RecordOptions.delaySeconds(context))
+        assertEquals(15, RecordOptions.cycleAutoStop(context))
+        assertEquals(15, RecordOptions.autoStopSeconds(context))
+    }
+
+    @Test
+    fun theLabelsSayOffAndTheUnitThatFits() {
+        assertEquals("off", RecordOptions.delayLabel(0))
+        assertEquals("5s", RecordOptions.delayLabel(5))
         assertEquals("off", RecordOptions.autoStopLabel(0))
         assertEquals("30s", RecordOptions.autoStopLabel(30))
+        assertEquals("1m", RecordOptions.autoStopLabel(60))
         assertEquals("2m", RecordOptions.autoStopLabel(120))
-        RecordOptions.setBarsHidden(context, false)
-        RecordOptions.setDelaySeconds(context, 3)
-        RecordOptions.setAutoStopSeconds(context, 0)
+        assertEquals("5m", RecordOptions.autoStopLabel(300))
+    }
+
+    @Test
+    fun appSoundIsSupportedOnAndroidTenAndLater() {
+        assertTrue(RecordOptions.soundSupported())
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun appSoundReportsOffOnAPhoneThatCannotCaptureIt() {
+        val context = context()
+        RecordOptions.setSoundEnabled(context, true)
+
+        assertFalse(RecordOptions.soundSupported())
+        assertFalse("the stored yes does not survive an unsupported phone",
+            RecordOptions.soundEnabled(context))
     }
 }
