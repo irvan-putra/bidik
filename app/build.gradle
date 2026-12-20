@@ -44,10 +44,10 @@ android {
 // Every hand-written class in the app's package, from the directories the build actually writes.
 // Kotlin compiles to its own output tree, Java to another, and a report that points at only one of
 // them silently measures half the app.
-def appClasses = files(
-        fileTree("$buildDir/tmp/kotlin-classes/debug") { include "com/vanipy/bidik/**" },
-        fileTree("$buildDir/intermediates/javac/debug/classes") { include "com/vanipy/bidik/**" }
-).asFileTree.matching {
+// The jar the unit tests actually load. Measuring the Kotlin and javac output trees instead
+// reported a tenth of the app as covered while the tests were running: the classes the tests
+// loaded were not the classes the report read.
+def appClasses = zipTree("$buildDir/intermediates/runtime_app_classes_jar/debug/bundleDebugClassesToRuntimeJar/classes.jar").matching {
     exclude "**/R.class", "**/R\$*.class", "**/BuildConfig.class"
 }
 
