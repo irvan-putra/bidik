@@ -29,6 +29,13 @@ the one legitimate case - a source file was deleted or renamed and its
 entry has to go - and it is meant to be used by hand, with the deletion
 in the same commit.
 
+The check also fails when the report is ABOVE the record. A ratchet that
+only refuses to go down is a floor, not a ratchet: it can sit still while
+coverage climbs and then wave through a later drop back to the old floor.
+So a run that covers more lines than the baseline records is red until the
+baseline is raised with `--update` and committed in the same change. That
+is what makes "only ever up" true instead of remembered.
+
 Usage
 -----
     python3 tools/coverage-ratchet.py            # check (CI)
@@ -119,12 +126,33 @@ def main():
     if covered_total < base["total"]:
         problems.append(f"total: {base['total']} -> {covered_total} covered lines")
 
+    behind = []
+    for name in sorted(files):
+        covered = files[name]
+        recorded = base["files"].get(name)
+        if recorded is None:
+            behind.append(f"{name}: not in the baseline ({covered} covered lines)")
+        elif covered > recorded:
+            behind.append(f"{name}: {recorded} -> {covered} covered lines")
+    if covered_total > base["total"]:
+        behind.append(f"total: {base['total']} -> {covered_total} covered lines")
+
     if problems:
         print(f"coverage ratchet FAILED ({covered_total}/{lines_total} lines now, "
               f"{base['total']} recorded)")
         for p in problems:
             print("  " + p)
         print("Nothing may drop and nothing may sit at zero. Raise it, do not lower the gate.")
+        return 1
+
+    if behind:
+        print(f"coverage ratchet did not rise ({covered_total}/{lines_total} lines now, "
+              f"{base['total']} recorded)")
+        for b in behind:
+            print("  " + b)
+        print("Coverage went up and the record did not follow. Run "
+              "tools/coverage-ratchet.py --update and commit tools/coverage-baseline.json "
+              "in the same change.")
         return 1
 
     print(f"coverage ratchet ok: {covered_total}/{lines_total} lines "
