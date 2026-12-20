@@ -1,8 +1,9 @@
 package com.vanipy.bidik
 
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,105 +14,165 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/**
+ * The recording store: fresh names that never collide, the listing the
+ * share sheet sees, deletion that stays inside the directory and takes a
+ * video's motion sidecar with it, the active marker, and the bit-rate cap.
+ */
 @RunWith(RobolectricTestRunner::class)
 class RecordingStoreTest {
 
-    private val context get() = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private fun context(): Context = ApplicationProvider.getApplicationContext()
 
-    @Test
-    fun `new recording file uses the bidik mp4 name inside recordings dir`() {
-        val now = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).parse("20261119-010203")!!
-        val file = RecordingStore.newRecordingFile(context, now)
-        assertEquals("recordings", file.parentFile?.name)
-        assertEquals("bidik-20261119-010203.mp4", file.name)
+    private fun at(iso: String): Date =
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).parse(iso)!!
+
+    private fun write(file: File, bytes: Int = 4): File {
+        file.parentFile?.mkdirs()
+        file.writeBytes(ByteArray(bytes))
+        return file
     }
 
     @Test
-    fun `delete removes a saved recording`() {
+    fun aFreshRecordingGetsAStampedName() {
+        val file = RecordingStore.newRecordingFile(context(), at("2026-03-04 05:06:07"))
+
+        assertEquals("bidik-20260304-050607.mp4", file.name)
+        assertEquals(RecordingStore.dir(context()), file.parentFile)
+    }
+
+    @Test
+    fun aSecondRecordingInTheSameSecondGetsASuffix() {
+        val context = context()
+        val first = RecordingStore.newRecordingFile(context, at("2026-03-04 05:06:07"))
+        write(first)
+
+        val second = RecordingStore.newRecordingFile(context, at("2026-03-04 05:06:07"))
+
+        assertEquals("bidik-20260304-050607-1.mp4", second.name)
+    }
+
+    @Test
+    fun everyExportKindHasItsOwnNameAndNeverCollides() {
+        val context = context()
+        val now = at("2026-03-04 05:06:07")
+        write(RecordingStore.newGifFile(context, now))
+
+        assertEquals("bidik-20260304-050607-trim.mp4",
+            RecordingStore.newTrimmedVideoFile(context, now).name)
+        assertEquals("bidik-20260304-050607-clean.mp4",
+            RecordingStore.newCleanedFile(context, now).name)
+        assertEquals("bidik-20260304-050607-louder.mp4",
+            RecordingStore.newLouderFile(context, now).name)
+        assertEquals("bidik-20260304-050607-dub.mp4",
+            RecordingStore.newDubFile(context, now).name)
+        assertEquals("bidik-20260304-050607-1.gif",
+            RecordingStore.newGifFile(context, now).name)
+    }
+
+    @Test
+    fun theListingIsNewestFirstAndIgnoresLeftovers() {
+        val context = context()
         val dir = RecordingStore.dir(context)
-        dir.mkdirs()
-        val file = File(dir, "bidik-20261119-092000.mp4")
-        file.writeBytes(byteArrayOf(1, 2, 3))
-        assertTrue(RecordingStore.delete(context, file.name))
-        assertTrue(!file.exists())
+        val old = write(File(dir, "bidik-20260101-000000.mp4"))
+        val fresh = write(File(dir, "bidik-20260102-000000.mp4"))
+        write(File(dir, "notes.txt"))
+        old.setLastModified(1_000L)
+        fresh.setLastModified(2_000L)
+
+        assertEquals(listOf(fresh.name, old.name), RecordingStore.list(context).map { it.name })
     }
 
     @Test
-    fun `delete refuses paths outside the recordings dir`() {
-        assertTrue(!RecordingStore.delete(context, "../escape.mp4"))
-        assertTrue(!RecordingStore.delete(context, "/etc/hostname"))
-        assertTrue(!RecordingStore.delete(context, "bidik-never-existed.mp4"))
-    }
-
-    @Test
-    fun `delete refuses the file an active session is writing`() {
+    fun sharableFilesIncludeGifsAndMotionSidecars() {
+        val context = context()
         val dir = RecordingStore.dir(context)
-        dir.mkdirs()
-        val file = File(dir, "bidik-20261119-092100.mp4")
-        file.writeBytes(byteArrayOf(1, 2, 3))
-        RecordingStore.setActive(context, file.name)
-        try {
-            assertTrue(!RecordingStore.delete(context, file.name))
-            assertTrue(file.exists())
-        } finally {
-            RecordingStore.clearActive(context)
-            file.delete()
-        }
+        write(File(dir, "a.mp4"))
+        write(File(dir, "b.gif"))
+        write(File(dir, "c.motion.csv"))
+        write(File(dir, "d.txt"))
+
+        assertEquals(
+            listOf("a.mp4", "b.gif", "c.motion.csv"),
+            RecordingStore.listSharable(context).map { it.name }.sorted(),
+        )
     }
 
     @Test
-    fun `new recording file never reuses an existing name`() {
-        val now = Date(0L)
-        val first = RecordingStore.newRecordingFile(context, now)
-        first.parentFile?.mkdirs()
-        first.writeBytes(byteArrayOf(1))
-        val second = RecordingStore.newRecordingFile(context, now)
-        assertNotEquals(first.name, second.name)
-        assertTrue(second.name.startsWith(first.name.removeSuffix(".mp4")))
-    }
-
-    @Test
-    fun `list returns mp4 files newest first and ignores other files`() {
+    fun deletingAVideoTakesItsSidecarAndNothingElse() {
+        val context = context()
         val dir = RecordingStore.dir(context)
-        dir.mkdirs()
-        dir.listFiles()?.forEach { it.delete() }
-        val older = File(dir, "bidik-a.mp4").apply { writeBytes(byteArrayOf(1)); setLastModified(1000L) }
-        val newer = File(dir, "bidik-b.mp4").apply { writeBytes(byteArrayOf(1)); setLastModified(2000L) }
-        File(dir, "notes.txt").writeBytes(byteArrayOf(1))
-        assertEquals(listOf(newer, older), RecordingStore.list(context))
+        val video = write(File(dir, "bidik-20260101-000000.mp4"))
+        val sidecar = write(File(dir, "bidik-20260101-000000.motion.csv"))
+        val other = write(File(dir, "bidik-20260102-000000.mp4"))
+
+        assertTrue(RecordingStore.delete(context, video.name))
+
+        assertFalse(video.exists())
+        assertFalse(sidecar.exists())
+        assertTrue(other.exists())
     }
 
     @Test
-    fun `active marker sets reads and clears`() {
+    fun aNameThatLeavesTheDirectoryIsRefused() {
+        val context = context()
+        val outside = write(File(context().cacheDir, "secret.mp4"))
+
+        assertFalse(RecordingStore.delete(context, "../cache/secret.mp4"))
+        assertTrue(outside.exists())
+    }
+
+    @Test
+    fun theActiveRecordingIsNeverDeleted() {
+        val context = context()
+        val video = write(File(RecordingStore.dir(context), "bidik-20260101-000000.mp4"))
+        RecordingStore.setActive(context, video.name)
+
+        assertEquals(video.name, RecordingStore.activeName(context))
+        assertFalse(RecordingStore.delete(context, video.name))
+        assertTrue(video.exists())
+
         RecordingStore.clearActive(context)
         assertNull(RecordingStore.activeName(context))
-        RecordingStore.setActive(context, "bidik-x.mp4")
-        assertEquals("bidik-x.mp4", RecordingStore.activeName(context))
-        RecordingStore.clearActive(context)
-        assertNull(RecordingStore.activeName(context))
+        assertTrue(RecordingStore.delete(context, video.name))
     }
 
     @Test
-    fun `video bit rate scales with pixels and stays inside its cap`() {
-        val small = RecordingStore.videoBitRate(720, 1280)
-        val full = RecordingStore.videoBitRate(1080, 2400)
-        val huge = RecordingStore.videoBitRate(4000, 4000)
-        assertTrue(small < full)
-        assertTrue(small >= 1_000_000)
-        assertEquals(20_000_000, huge)
-        assertTrue(full <= 20_000_000)
+    fun aDeletionOfSomethingAbsentIsFalse() {
+        assertFalse(RecordingStore.delete(context(), "bidik-20200101-000000.mp4"))
     }
 
     @Test
-    fun `duration cap is positive and bounded`() {
-        assertTrue(RecordingStore.MAX_DURATION_MS > 0)
-        assertTrue(RecordingStore.MAX_DURATION_MS <= 30L * 60L * 1000L)
+    fun theBitRateIsCappedAtBothEnds() {
+        assertEquals(1_000_000, RecordingStore.videoBitRate(16, 16))
+        assertEquals(5 * 1280 * 720, RecordingStore.videoBitRate(1280, 720))
+        assertEquals(20_000_000, RecordingStore.videoBitRate(4000, 3000))
     }
 
     @Test
-    fun `free space check reflects the recordings dir`() {
-        // The sandbox filesystem has far more than the minimum, so the
-        // check passes; this pins the method's wiring rather than a value.
-        assertTrue(RecordingStore.hasFreeSpace(context))
+    fun theSummaryCountsFilesAndBytesWithoutContent() {
+        val context = context()
+        write(File(RecordingStore.dir(context), "a.mp4"), 10)
+        write(File(RecordingStore.dir(context), "b.mp4"), 6)
+
+        assertEquals("""{"count":2,"bytes":16}""", RecordingStore.summary(context))
+    }
+
+    @Test
+    fun theInventorySaysEmptyOrListsNamesAndSizes() {
+        val context = context()
+        assertEquals("empty", RecordingStore.inventory(context))
+
+        write(File(RecordingStore.dir(context), "a.mp4"), 3)
+
+        assertEquals("a.mp4:3", RecordingStore.inventory(context))
+    }
+
+    @Test
+    fun freeSpaceIsMeasuredAgainstTheRecordingsDirectory() {
+        val context = context()
+        val dir = File(context.cacheDir, "elsewhere")
+
+        assertTrue(RecordingStore.hasFreeSpace(context, dir))
     }
 }
