@@ -18,6 +18,16 @@ adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm grant com.vanipy.bidik android.permission.RECORD_AUDIO || true
 
 mkdir -p app/build/device-coverage
+# The device state the screen-record suite expects: awake, unlocked, screen on,
+# and the app brought to the front once. Without this, ActivityScenario launches
+# MainActivity but the window never comes forward and every test in the class
+# fails on "app did not come to the front".
+adb shell input keyevent KEYCODE_WAKEUP || true
+adb shell wm dismiss-keyguard || true
+adb shell svc power stayon true || true
+adb shell am start -W -n com.vanipy.bidik/.MainActivity || true
+sleep 2
+
 # ScreenRecordTest runs FIRST: it drives the system consent dialog through
 # UiAutomator and expects a freshly booted device with the app not already
 # running. record-emulator.sh runs it as its first instrumented step for the
