@@ -156,4 +156,37 @@ class DubSpoolTest {
         assertEquals(8, spool.read(0, pcm, frames = 8))
         assertEquals(chunk(8).toList(), pcm.toList())
     }
+
+    /** A scratch file whose close fails, the way a full or dying filesystem would. */
+    private class UnclosableRaf(file: File) : java.io.RandomAccessFile(file, "rw") {
+        override fun close() {
+            throw java.io.IOException("the filesystem refused the close")
+        }
+    }
+
+    @Test
+    fun aSyncThatFailsIsSwallowed() {
+        lateinit var handle: java.io.RandomAccessFile
+        val spool = DubSpool(File(tmp.root, "sync.pcm"), open = { f ->
+            java.io.RandomAccessFile(f, "rw").also { handle = it }
+        })
+        spool.writeAtBytes(0, chunk(8), 8)
+        // The handle goes away underneath the spool: flushing must not throw,
+        // the data is already in the file.
+        handle.close()
+
+        spool.flush()
+
+        assertFalse(spool.closed)
+    }
+
+    @Test
+    fun aCloseThatFailsStillMarksTheSpoolClosed() {
+        val spool = DubSpool(File(tmp.root, "close.pcm"), open = { UnclosableRaf(it) })
+        spool.writeAtBytes(0, chunk(8), 8)
+
+        spool.close()
+
+        assertTrue("a failed close left the spool open", spool.closed)
+    }
 }
