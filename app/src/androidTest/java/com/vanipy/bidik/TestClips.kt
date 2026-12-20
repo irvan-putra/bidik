@@ -144,4 +144,70 @@ object TestClips {
         muxer.release()
     }
 
+
+    /** A video-only MP4: one second of AVC, no audio track. */
+    fun videoOnly(out: File) {
+        out.parentFile?.mkdirs()
+        out.delete()
+        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, W, H).apply {
+            setInteger(
+                MediaFormat.KEY_COLOR_FORMAT,
+                MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible
+            )
+            setInteger(MediaFormat.KEY_BIT_RATE, 512000)
+            setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+        }
+        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        encoder.start()
+        val muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var track = -1
+        var started = false
+        val info = MediaCodec.BufferInfo()
+        var frames = 0
+        var inputDone = false
+        var outputDone = false
+        while (!outputDone) {
+            if (!inputDone) {
+                val idx = encoder.dequeueInputBuffer(10000)
+                if (idx >= 0) {
+                    if (frames >= FRAMES) {
+                        encoder.queueInputBuffer(
+                            idx, 0, 0, frames * 1000000L / FPS,
+                            MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                        )
+                        inputDone = true
+                    } else {
+                        val image = encoder.getInputImage(idx)!!
+                        val plane = image.planes[0]
+                        val buffer = plane.buffer
+                        for (i in 0 until buffer.capacity()) {
+                            buffer.put(i, ((frames * 8) % 255).toByte())
+                        }
+                        encoder.queueInputBuffer(idx, 0, W * H * 3 / 2, frames * 1000000L / FPS, 0)
+                        frames++
+                    }
+                }
+            }
+            val i = encoder.dequeueOutputBuffer(info, 10000)
+            if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                track = muxer.addTrack(encoder.outputFormat)
+                muxer.start()
+                started = true
+            } else if (i >= 0) {
+                if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                    outputDone = true
+                } else if (started && info.size > 0) {
+                    muxer.writeSampleData(track, encoder.getOutputBuffer(i)!!, info)
+                }
+                encoder.releaseOutputBuffer(i, false)
+            }
+        }
+        encoder.stop()
+        encoder.release()
+        muxer.stop()
+        muxer.release()
+    }
+
 }
