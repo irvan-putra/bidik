@@ -1,5 +1,5 @@
 {
- "total": 5644,
+ "total": 5713,
  "files": {
   "com/vanipy/bidik/AppAudioRecorder.kt": 166,
   "com/vanipy/bidik/AudioGain.kt": 46,
@@ -10,7 +10,7 @@
   "com/vanipy/bidik/CaptureEngine.kt": 356,
   "com/vanipy/bidik/Comparisons.kt": 6,
   "com/vanipy/bidik/DiagLog.kt": 147,
-  "com/vanipy/bidik/DubActivity.kt": 566,
+  "com/vanipy/bidik/DubActivity.kt": 567,
   "com/vanipy/bidik/DubAudio.kt": 1,
   "com/vanipy/bidik/DubMuxer.kt": 121,
   "com/vanipy/bidik/DubRecorder.kt": 108,
@@ -26,7 +26,7 @@
   "com/vanipy/bidik/LevelMeter.kt": 48,
   "com/vanipy/bidik/LevelMeterView.kt": 47,
   "com/vanipy/bidik/LoopAnalyzer.kt": 144,
-  "com/vanipy/bidik/LoopFinder.kt": 150,
+  "com/vanipy/bidik/LoopFinder.kt": 218,
   "com/vanipy/bidik/MainActivity.kt": 361,
   "com/vanipy/bidik/MicCapture.kt": 49,
   "com/vanipy/bidik/MicDeviceProbe.kt": 69,
