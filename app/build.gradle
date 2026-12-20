@@ -67,7 +67,15 @@ android {
 
     // The unit-test run has to record coverage at all: without this the report is skipped and a
     // gate built on it verifies nothing.
-    buildTypes { debug { enableUnitTestCoverage true } }
+    buildTypes {
+        debug {
+            enableUnitTestCoverage true
+            // The device half of the same measurement. Only on when asked for, because
+            // it instruments the APK: the emulator coverage job passes -PdeviceCoverage,
+            // every other build stays as it was.
+            testCoverageEnabled = project.hasProperty('deviceCoverage')
+        }
+    }
 }
 
 // Every hand-written class in the app's package, from the directories the build actually writes.
@@ -93,6 +101,26 @@ tasks.register('jacocoTestReport', JacocoReport) {
     classDirectories.setFrom(files { appClasses(project) })
     sourceDirectories.setFrom files('src/main/java')
     executionData.setFrom fileTree("$buildDir") { include "outputs/unit_test_code_coverage/debugUnitTest/**/*.exec" }
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = true
+    }
+}
+
+// One number for the whole app: the JVM tests' coverage plus the instrumented run's.
+// The codec, muxer, MediaProjection and JNI classes cannot be reached from a JVM test,
+// so the emulator job writes its .ec here and this report is what the gate is read from.
+tasks.register('mergedCoverageReport', JacocoReport) {
+    dependsOn 'testDebugUnitTest'
+    dependsOn 'bundleDebugClassesToRuntimeJar'
+    classDirectories.setFrom(files { appClasses(project) })
+    sourceDirectories.setFrom files('src/main/java')
+    executionData.setFrom fileTree("$buildDir") {
+        include "outputs/unit_test_code_coverage/debugUnitTest/**/*.exec"
+        include "device-coverage/**/*.ec"
+        include "device-coverage/**/*.exec"
+    }
     reports {
         xml.required = true
         html.required = true

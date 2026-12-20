@@ -1,0 +1,106 @@
+# Instrumented coverage: the half of the app no JVM test can reach.
+# Mp4Trimmer, Mp4ExactTrimmer, Mp4VideoAudio, SoundCleaner, AppAudioRecorder,
+# FrameDecoder, CaptureEngine, DubMuxer, ScreenRecordService and Rnnoise all run
+# through a media codec, a muxer, MediaProjection or JNI, so they are measured
+# here and merged with the unit-test run by :app:mergedCoverageReport.
+# Manual trigger only. No secrets, no signing, contents: read.
+name: coverage-device
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-device
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Enable KVM (hardware acceleration) or stop
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+          test -w /dev/kvm || { echo 'KVM unavailable to this job; refusing a silent TCG run' >&2; exit 1; }
+      - name: Instrumented run under coverage, then the merged report
+        uses: reactivecircus/android-emulator-runner@9b78b339fcface67c267bcf3f3af3fd5430c6401 # v2.33.0
+        with:
+          api-level: 34
+          cores: 4
+          ram-size: 4096
+          target: default
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -dns-server 8.8.8.8,1.1.1.1
+          script: |
+            set -eu
+            ./gradlew -PciEmulator -PdeviceCoverage assembleDebug assembleDebugAndroidTest --no-daemon
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            mkdir -p app/build/device-coverage
+            adb shell am instrument -w -e coverage true -e coverageFile /sdcard/coverage.ec com.vanipy.bidik.test/androidx.test.runner.AndroidJUnitRunner > /tmp/instrument.log 2>&1 || true
+            tail -40 /tmp/instrument.log
+            adb pull /sdcard/coverage.ec app/build/device-coverage/coverage.ec
+            ls -l app/build/device-coverage
+            ./gradlew :app:mergedCoverageReport --no-daemon
+      - name: Merged coverage by class
+        if: always()
+        run: |
+          python3 - <<'SUMMARY'
+          import xml.etree.ElementTree as ET
+
+          report = "app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml"
+          root = ET.parse(report).getroot()
+          rows = []
+          for cls in root.iter("class"):
+              counters = {
+                  c.get("type"): (int(c.get("missed") or 0), int(c.get("covered") or 0))
+                  for c in cls
+              }
+              if not counters:
+                  continue
+              line = counters.get("LINE", (0, 0))
+              branch = counters.get("BRANCH", (0, 0))
+              total = line[0] + line[1]
+              rows.append(
+                  (
+                      cls.get("name", "").split("/")[-1],
+                      100.0 * line[1] / total if total else 100.0,
+                      100.0 * branch[1] / (branch[0] + branch[1]) if sum(branch) else 100.0,
+                      line[0],
+                  )
+              )
+          rows.sort()
+          print(f"{'class':<40}{'line %':>8}{'branch %':>10}{'missed':>8}")
+          for name, lp, bp, missed in rows:
+              print(f"{name:<40}{lp:>8.1f}{bp:>10.1f}{missed:>8}")
+          for c in root:
+              if c.tag == "counter" and c.get("type") in ("LINE", "BRANCH"):
+                  missed = int(c.get("missed") or 0)
+                  covered = int(c.get("covered") or 0)
+                  print(f"{c.get('type').lower():<9}{covered}/{missed + covered} = {100.0 * covered / (missed + covered):.2f}%")
+          print()
+          print("missed lines, by file:")
+          for pkg in root.iter("package"):
+              for sf in pkg.iter("sourcefile"):
+                  missed = [l.get("nr") for l in sf.iter("line") if int(l.get("mi") or 0) > 0]
+                  if missed:
+                      print(f"  {sf.get('name')}: {', '.join(missed)}")
+          SUMMARY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: device-coverage
+          path: |
+            app/build/device-coverage/
+            app/build/reports/jacoco/mergedCoverageReport/
+          if-no-files-found: warn
