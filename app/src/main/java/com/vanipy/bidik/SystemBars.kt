@@ -59,15 +59,26 @@ object SystemBars {
         }
     }
 
-    private fun resourceDimen(context: Context, name: String): Int {
+    /**
+     * A system dimension in pixels, or 0 when the platform has no such
+     * dimension or cannot read it. [read] is the read itself, a parameter so a
+     * test can hand in a failing one: a platform that refuses the read must
+     * crop nothing, and that path has to be provable.
+     */
+    internal fun resourceDimen(
+        context: Context,
+        name: String,
+        read: (Int) -> Int = { context.resources.getDimensionPixelSize(it) }
+    ): Int {
         val id = context.resources.getIdentifier(name, "dimen", "android")
         if (id == 0) return 0
         return try {
-            context.resources.getDimensionPixelSize(id)
+            read(id)
         } catch (_: Exception) {
             0
         }
     }
 
-    private fun even(v: Int): Int = if (v < 0) 0 else v - (v % 2)
+    /** Even pixels, because the encoder needs an even frame height. */
+    internal fun even(v: Int): Int = if (v < 0) 0 else v - (v % 2)
 }
