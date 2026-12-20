@@ -210,6 +210,89 @@ object LoopFinder {
         return act
     }
 
+    /**
+     * Weights for the SEAM question only: what looks different between two
+     * pictures. Every cell whose luma range across the window reaches
+     * [RANGE_MIN] counts, weighted by that range, with no requirement that it
+     * moved more than once.
+     *
+     * Two recorded clips forced this apart from [activityWeights]. A marker
+     * that visits a spot once and moves on leaves every cell it covered with a
+     * single change and a 255-luma range; the content weights call that
+     * flicker and drop it, which made two visibly different pictures score
+     * 0.995 (runs 50652287303 and 50660519213). The seam is not asking
+     * whether the cell is content, it is asking whether it looks the same, so
+     * it takes the range. Motion and ranking keep [activityWeights], because
+     * there the density question is the right one: a one-sample spike must not
+     * count as a journey.
+     */
+    fun seamWeights(frames: List<Frame>): DoubleArray? {
+        if (frames.size < 2) return null
+        val first = frames[0]
+        val top = first.skipTopRows
+        val bottom = first.gridH - first.skipBottomRows
+        if (bottom <= top) return null
+        val lo = IntArray(first.luma.size) { 255 }
+        val hi = IntArray(first.luma.size) { 0 }
+        for (f in frames) {
+            for (row in top until bottom) {
+                val base = row * first.gridW
+                for (col in 0 until first.gridW) {
+                    val i = base + col
+                    val v = f.luma[i].toInt() and 0xFF
+                    if (v < lo[i]) lo[i] = v
+                    if (v > hi[i]) hi[i] = v
+                }
+            }
+        }
+        // A cell that merely flickers for one sample is not something the eye
+        // sees as different, so it must not decide a seam: the one-sample
+        // spike in LoopFinderTest.slowSmallRegionWinsOverOneOffSpike has a
+        // 180-luma range and changes on two ADJACENT steps. What counts is a
+        // change that persists (the cell ends somewhere else than it started)
+        // or ordinary motion (three or more moving steps) or a visit that
+        // leaves again after at least two samples.
+        val density = IntArray(first.luma.size)
+        val firstChange = IntArray(first.luma.size) { -1 }
+        val lastChange = IntArray(first.luma.size) { -1 }
+        for (k in 0 until frames.size - 1) {
+            val a = frames[k]
+            val b = frames[k + 1]
+            for (row in top until bottom) {
+                val base = row * first.gridW
+                for (col in 0 until first.gridW) {
+                    val i = base + col
+                    if (kotlin.math.abs(
+                            (a.luma[i].toInt() and 0xFF) - (b.luma[i].toInt() and 0xFF)
+                        ) >= DENSITY_STEP
+                    ) {
+                        density[i]++
+                        if (firstChange[i] < 0) firstChange[i] = k
+                        lastChange[i] = k
+                    }
+                }
+            }
+        }
+        val act = DoubleArray(first.luma.size)
+        var total = 0.0
+        for (i in act.indices) {
+            val range = hi[i] - lo[i]
+            if (range < RANGE_MIN) continue
+            val last = frames[frames.size - 1].luma[i].toInt() and 0xFF
+            val firstValue = first.luma[i].toInt() and 0xFF
+            val persistent = kotlin.math.abs(last - firstValue) >= RANGE_MIN
+            val ordinaryMotion = density[i] >= DENSITY_MIN_STEPS
+            val visited = density[i] == 2 && lastChange[i] - firstChange[i] >= 2
+            if (persistent || ordinaryMotion || visited) {
+                act[i] = range.toDouble()
+                total += act[i]
+            }
+        }
+        if (total <= 0.0) return null
+        for (i in act.indices) act[i] /= total
+        return act
+    }
+
     /** Similarity where only the active cells count (see [activityWeights]). */
     fun similarity(a: Frame, b: Frame, weights: DoubleArray): Double {
         require(a.gridW == b.gridW && a.gridH == b.gridH)
@@ -298,6 +381,10 @@ object LoopFinder {
         if (frames.size < 3) return Result(emptyList(), null)
         // No motion anywhere means no loop, whatever the seams say.
         val weights = activityWeights(frames) ?: return Result(emptyList(), null)
+        // The seam asks what looks the same; motion and ranking ask what is
+        // content. They are different questions and get different weights
+        // (see seamWeights).
+        val seamCells = seamWeights(frames) ?: weights
         val found = ArrayList<Candidate>()
         val foundDeparture = ArrayList<Double>()
         var best: Candidate? = null
@@ -307,7 +394,7 @@ object LoopFinder {
             while (j < frames.size && frames[j].timeMs - t0 <= maxLoopMs) {
                 val span = frames[j].timeMs - t0
                 if (span >= minLoopMs) {
-                    val seam = similarity(frames[i], frames[j], weights)
+                    val seam = similarity(frames[i], frames[j], seamCells)
                     val current = best
                     if (current == null || seam > current.seam ||
                         (seam == current.seam && span < current.endMs - current.startMs)
@@ -315,7 +402,7 @@ object LoopFinder {
                         best = Candidate(t0, frames[j].timeMs, seam)
                     }
                     if (seam >= seamThreshold &&
-                        continuesAcrossSeam(frames, i, j, weights, seam) &&
+                        continuesAcrossSeam(frames, i, j, seamCells, seam) &&
                         hasCycleMotion(frames, i, j, motionMin, weights) &&
                         returnsToStart(frames, i, j, weights, seam)
                     ) {
