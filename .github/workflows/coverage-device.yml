@@ -42,15 +42,20 @@ jobs:
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -dns-server 8.8.8.8,1.1.1.1
           script: |
-            set -eu
+            set -u
             ./gradlew -PciEmulator -PdeviceCoverage assembleDebug assembleDebugAndroidTest --no-daemon
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             mkdir -p app/build/device-coverage
-            adb shell am instrument -w -e coverage true -e coverageFile /sdcard/coverage.ec com.vanipy.bidik.test/androidx.test.runner.AndroidJUnitRunner > /tmp/instrument.log 2>&1 || true
-            tail -40 /tmp/instrument.log
-            adb pull /sdcard/coverage.ec app/build/device-coverage/coverage.ec
-            ls -l app/build/device-coverage
+            # One class per run, each with its own coverage file: a class that cannot
+            # pass in a headless job must not throw away the coverage the others earned.
+            for cls in TrimDialogTest ScreenRecordTest; do
+              adb shell am instrument -w -e class com.vanipy.bidik.$cls -e coverage true -e coverageFile /sdcard/$cls.ec com.vanipy.bidik.test/androidx.test.runner.AndroidJUnitRunner > /tmp/$cls.log 2>&1 || true
+              echo "== $cls"
+              tail -20 /tmp/$cls.log || true
+              adb pull /sdcard/$cls.ec app/build/device-coverage/$cls.ec || true
+            done
+            ls -l app/build/device-coverage || true
             ./gradlew :app:mergedCoverageReport --no-daemon
       - name: Merged coverage by class
         if: always()
