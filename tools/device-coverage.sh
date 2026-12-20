@@ -45,7 +45,10 @@ for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4E
     -e coverageFile "/data/data/com.vanipy.bidik/files/$cls.ec" \
     com.vanipy.bidik.test/androidx.test.runner.AndroidJUnitRunner > "/tmp/$cls.log" 2>&1 || true
   echo "== $cls"
-  tail -20 "/tmp/$cls.log" || true
+  # Name every failure, not just the last one: a class that gets further than the
+  # last run can still fail four tests, and a tail -20 shows only the last.
+  grep -E "Tests run:|^OK \(|^[0-9]+\) |INSTRUMENTATION_CODE" "/tmp/$cls.log" | head -40 || true
+  tail -60 "/tmp/$cls.log" || true
   # The app writes the file into its own data dir; /sdcard is not writable for it
   # on API 34, and the pulled file has to come out through run-as (debuggable build).
   adb exec-out run-as com.vanipy.bidik cat "files/$cls.ec" > "app/build/device-coverage/$cls.ec" 2>/dev/null || true
