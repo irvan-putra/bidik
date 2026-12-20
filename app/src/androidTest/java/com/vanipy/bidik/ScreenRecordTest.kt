@@ -546,41 +546,64 @@ class ScreenRecordTest {
 
     @Test
     fun noLoopInNonRepeatingRecording() {
-        launchMain()
-        // Six grays, pairwise 51 luma apart (seam <= 0.80, under the
-        // 0.90 bar): real motion, but the screen never returns to an
-        // earlier state, so a clean loop must NOT be reported. The first
-        // gray goes up before consent so the recording contains only the
-        // non-repeating sequence. bestEffort (below the bar) is allowed;
-        // a confident candidate is not.
-        val colors = intArrayOf(
-            0xFF000000.toInt(), 0xFF333333.toInt(), 0xFF666666.toInt(),
-            0xFF999999.toInt(), 0xFFCCCCCC.toInt(), 0xFFFFFFFF.toInt()
-        )
-        scenario!!.onActivity {
-            it.window.decorView.setBackgroundColor(colors[0])
-            it.status.setBackgroundColor(colors[0])
+        // A marker steps through six positions that never repeat, so the
+        // screen really moves and never returns to an earlier state: a clean
+        // loop must NOT be reported. bestEffort (below the bar) is allowed; a
+        // confident candidate is not.
+        //
+        // The marker goes on ScreenRecordActivity's decor view, the window the
+        // recorder captures. This test used to paint six greys into
+        // MainActivity's content, which the options page covers - so the clip
+        // was a static screen and "no loop" was true of a picture that never
+        // moved. It passed without testing anything (found 20 Dec, run
+        // 50648393837).
+        val markerColor = 0xFFFFFF00.toInt()
+        val sizePx = 120
+        val phaseMs = 400L
+        val laidOut = java.util.concurrent.CountDownLatch(1)
+        lateinit var marker: android.widget.ImageView
+        var spots: List<Pair<Float, Float>> = emptyList()
+        recScenario = ActivityScenario.launch(ScreenRecordActivity::class.java)
+        recScenario!!.onActivity {
+            marker = android.widget.ImageView(it)
+            marker.setBackgroundColor(markerColor)
+            val root = it.window.decorView as android.widget.FrameLayout
+            root.addView(marker, android.widget.FrameLayout.LayoutParams(sizePx, sizePx))
+            marker.post {
+                val w = root.width.toFloat()
+                val h = root.height.toFloat()
+                spots = listOf(
+                    Pair(4f, 4f),
+                    Pair(w - sizePx - 4f, 4f),
+                    Pair(w - sizePx - 4f, h / 2f),
+                    Pair(4f, h / 2f),
+                    Pair(w / 2f - sizePx / 2f, h - sizePx - 160f),
+                    Pair(w / 2f - sizePx / 2f, h / 3f)
+                )
+                marker.x = spots[0].first
+                marker.y = spots[0].second
+                laidOut.countDown()
+            }
         }
+        assertTrue("marker view never laid out", laidOut.await(5, java.util.concurrent.TimeUnit.SECONDS))
+
         val before = recordingsPresent()
-        clickAppButton("Screen recording")
-        // Same missing press as the rest of the class: the consent intent is
-        // created by RECORD SCREEN, not by the navigation to the options page.
         startCapture()
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
         assertTrue("consent dialog never appeared: " + windowDump(), accepted)
         waitForStopControl()
 
-        for (color in colors) {
-            scenario!!.onActivity {
-                it.window.decorView.setBackgroundColor(color)
-                it.status.setBackgroundColor(color)
+        for (spot in spots) {
+            recScenario!!.onActivity {
+                marker.x = spot.first
+                marker.y = spot.second
             }
-            Thread.sleep(400)
+            Thread.sleep(phaseMs)
         }
         waitForStopControl().click()
         val recording = waitForRecording(30_000, before)
-        assertNotNull(recording)
+        assertNotNull("no saved recording for the non-repeating screen", recording)
 
         val result = LoopAnalyzer.analyze(recording!!).result
         assertTrue(
