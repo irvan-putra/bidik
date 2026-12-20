@@ -45,15 +45,23 @@ android {
 // Kotlin compiles to its own output tree, Java to another, and a report that points at only one of
 // them silently measures half the app.
 // The jar the unit tests actually load. Measuring the Kotlin and javac output trees instead
-// reported a tenth of the app as covered while the tests were running: the classes the tests
-// loaded were not the classes the report read.
-def appClasses = zipTree("$buildDir/intermediates/runtime_app_classes_jar/debug/bundleDebugClassesToRuntimeJar/classes.jar").matching {
-    exclude "**/R.class", "**/R\$*.class", "**/BuildConfig.class"
+// reported a tenth of the app as covered while 44 test classes ran: the classes the tests loaded
+// were not the classes the report read. Read lazily, because the jar does not exist until the
+// bundle task has run.
+def appClasses = { project ->
+    def jar = project.file(
+            "$project.buildDir/intermediates/runtime_app_classes_jar/debug/bundleDebugClassesToRuntimeJar/classes.jar")
+    def tree = jar.exists() ? project.zipTree(jar) : project.fileTree("$project.buildDir/tmp/kotlin-classes/debug")
+    tree.matching {
+        include "com/vanipy/bidik/**"
+        exclude "**/R.class", "**/R\$*.class", "**/BuildConfig.class"
+    }
 }
 
 tasks.register('jacocoTestReport', JacocoReport) {
     dependsOn 'testDebugUnitTest'
-    classDirectories.setFrom(appClasses)
+    dependsOn 'bundleDebugClassesToRuntimeJar'
+    classDirectories.setFrom(files { appClasses(project) })
     sourceDirectories.setFrom files('src/main/java')
     executionData.setFrom fileTree("$buildDir") { include "outputs/unit_test_code_coverage/debugUnitTest/**/*.exec" }
     reports {
@@ -65,7 +73,8 @@ tasks.register('jacocoTestReport', JacocoReport) {
 
 tasks.register('jacocoTestCoverageVerification', JacocoCoverageVerification) {
     dependsOn 'testDebugUnitTest'
-    classDirectories.setFrom(appClasses)
+    dependsOn 'bundleDebugClassesToRuntimeJar'
+    classDirectories.setFrom(files { appClasses(project) })
     sourceDirectories.setFrom files('src/main/java')
     executionData.setFrom fileTree("$buildDir") { include "outputs/unit_test_code_coverage/debugUnitTest/**/*.exec" }
     violationRules {
