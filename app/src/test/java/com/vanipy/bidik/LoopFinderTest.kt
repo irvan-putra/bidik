@@ -256,4 +256,5 @@ class LoopFinderTest {
             LoopFinder.continuesAcrossSeam(frames, 0, 4, weights, seam)
         )
     }
+
 }

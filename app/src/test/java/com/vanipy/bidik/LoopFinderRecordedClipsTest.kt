@@ -62,6 +62,22 @@ class LoopFinderRecordedClipsTest {
         )
     }
 
+    /**
+     * Run 50660519213, the shape that caught the first fix out: the marker
+     * visits each position once and moves on, so every cell it covers changes
+     * exactly once. A bar that wants two moving steps gives the whole marker
+     * zero weight, the screen looks static, and two different pictures scored
+     * 0.995.
+     */
+    @Test
+    fun aMarkerThatMovesOnOncePerSpotIsStillNotALoop() {
+        val result = LoopFinder.find(frames("loopfinder/nonrepeating-2-64x36.raw"))
+        assertTrue(
+            "confident loop reported for a screen that never repeats: ${result.candidates}",
+            result.candidates.isEmpty()
+        )
+    }
+
     @Test
     fun aPeriodicScreenStillFindsItsLoop() {
         val result = LoopFinder.find(frames("loopfinder/periodic-64x36.raw"))
