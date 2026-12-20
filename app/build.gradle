@@ -19,7 +19,23 @@ jacoco {
 }
 
 android {
-    testOptions { unitTests { includeAndroidResources = true } }
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            // Robolectric defines the app's classes in its own sandbox classloader,
+            // which reports no source location. JaCoCo's agent skips such classes by
+            // default (inclnolocationclasses=false), so every class a Robolectric test
+            // exercises is measured as if it never ran: 0% with the tests green.
+            // jdk.internal.* is excluded because turning this on also walks the JDK's
+            // own loader, which is not the app's code.
+            all {
+                jacoco {
+                    includeNoLocationClasses = true
+                    excludes = ['jdk.internal.*']
+                }
+            }
+        }
+    }
     // rnnoise is compiled from the vendored C under src/main/cpp.
     ndkVersion '27.0.12077973'
     externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
