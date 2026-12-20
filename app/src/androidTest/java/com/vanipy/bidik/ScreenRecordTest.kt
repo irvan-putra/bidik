@@ -557,7 +557,13 @@ class ScreenRecordTest {
         // was a static screen and "no loop" was true of a picture that never
         // moved. It passed without testing anything (found 20 Dec, run
         // 50648393837).
-        val markerColor = 0xFFFFFF00.toInt()
+        // Black on the light options page, not yellow: a yellow patch on a
+        // near-white page differs by about 14 luma, so two frames with the
+        // marker in different places still score ~0.98 and the search is right
+        // to call that a seamless loop - run 50649238561 reported seam 0.9298
+        // on this motion. The test wants motion the eye can see, so the marker
+        // has to be visible: 120px of black, ~200 luma away from the page.
+        val markerColor = 0xFF000000.toInt()
         val sizePx = 120
         val phaseMs = 400L
         val laidOut = java.util.concurrent.CountDownLatch(1)
@@ -606,6 +612,16 @@ class ScreenRecordTest {
         assertNotNull("no saved recording for the non-repeating screen", recording)
 
         val result = LoopAnalyzer.analyze(recording!!).result
+        // Evidence first: without the clip and the search's own numbers this
+        // failure cannot be read (run 50649238561 had no clip to look at).
+        recording.copyTo(java.io.File(evidenceDir(), "noloop-source-" + recording.name), overwrite = true)
+        java.io.File(evidenceDir(), "noloop-analysis.txt").writeText(
+            "duration recording=${recording.name} size=${recording.length()}\n" +
+            "candidates:\n" +
+            result.candidates.joinToString("\n") {
+                "  span=${it.startMs}-${it.endMs} seam=${it.seam}"
+            } + "\nbestEffort=${result.bestEffort}\n"
+        )
         assertTrue(
             "confident loop reported for a screen that never repeats: ${result.candidates}",
             result.candidates.isEmpty()
