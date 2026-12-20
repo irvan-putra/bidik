@@ -5,6 +5,14 @@ plugins {
     id 'jacoco'
 }
 
+// Pin the JaCoCo release explicitly. Gradle 8.5's default is 0.8.11, and under
+// it a Robolectric-run class records nothing: the tests pass, the class still
+// shows 0% in the report, so every Robolectric test is invisible to the gate.
+// denyut pins 0.8.12 and records Robolectric coverage; this is the same pin.
+jacoco {
+    toolVersion = '0.8.12'
+}
+
 android {
     testOptions { unitTests { includeAndroidResources = true } }
     // rnnoise is compiled from the vendored C under src/main/cpp.
