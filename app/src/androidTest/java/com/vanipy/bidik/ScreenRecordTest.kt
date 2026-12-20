@@ -57,6 +57,15 @@ class ScreenRecordTest {
     private lateinit var device: UiDevice
     private var scenario: ActivityScenario<MainActivity>? = null
 
+    /**
+     * The recording options live in their own activity (ScreenRecordActivity),
+     * so a target painted into MainActivity's content is behind the window the
+     * recorder actually captures. Run 50647273146 recorded 7.5s of the options
+     * page with the test's marker absent and every sampled frame identical: the
+     * loop search correctly found no motion, and the test blamed the search.
+     */
+    private var recScenario: ActivityScenario<ScreenRecordActivity>? = null
+
     companion object {
         /**
          * Evidence is cleared once per run, not per test: clearing in
@@ -107,6 +116,8 @@ class ScreenRecordTest {
         }
         scenario?.close()
         scenario = null
+        recScenario?.close()
+        recScenario = null
     }
 
     /**
@@ -329,7 +340,6 @@ class ScreenRecordTest {
      */
     @Test
     fun loopFoundAndGifExported() {
-        launchMain()
         val bg = 0xFF334455.toInt()
         val markerColor = 0xFFFFFF00.toInt()
         val sizePx = 120
@@ -342,13 +352,15 @@ class ScreenRecordTest {
         var stepY = 0f
         // Phase 0 goes up BEFORE consent so every sampled frame is part
         // of the cycle.
-        scenario!!.onActivity {
+        recScenario = ActivityScenario.launch(ScreenRecordActivity::class.java)
+        recScenario!!.onActivity {
             it.window.decorView.setBackgroundColor(bg)
-            it.status.setBackgroundColor(bg)
             marker = android.widget.ImageView(it)
             marker.setBackgroundColor(markerColor)
-            val root = it.window.decorView
-                .findViewById<android.widget.FrameLayout>(android.R.id.content)
+            // The decor view, not android.R.id.content: this is the window the
+            // recorder captures, and a marker inside the activity's own content
+            // gets swapped out when the options page re-renders.
+            val root = it.window.decorView as android.widget.FrameLayout
             root.addView(marker, android.widget.FrameLayout.LayoutParams(sizePx, sizePx))
             marker.post {
                 stepX = root.width / 4f
@@ -362,9 +374,6 @@ class ScreenRecordTest {
         }
         assertTrue("marker view never laid out", laidOut.await(5, java.util.concurrent.TimeUnit.SECONDS))
         val before = recordingsPresent()
-        clickAppButton("Screen recording")
-        // Same missing press as the rest of the class: the consent intent is
-        // created by RECORD SCREEN, not by the navigation to the options page.
         startCapture()
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
@@ -376,7 +385,7 @@ class ScreenRecordTest {
         while (System.currentTimeMillis() < deadline) {
             phase = (phase + 1) % 4
             val p = phase
-            scenario!!.onActivity {
+            recScenario!!.onActivity {
                 marker.x = baseX + (if (p == 1 || p == 2) stepX else -stepX)
                 marker.y = baseY + (if (p >= 2) stepY else -stepY)
             }
