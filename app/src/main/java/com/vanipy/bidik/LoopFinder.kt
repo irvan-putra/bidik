@@ -147,6 +147,8 @@ object LoopFinder {
         val bottom = first.gridH - first.skipBottomRows
         if (bottom <= top) return null
         val density = IntArray(first.luma.size)
+        val firstChange = IntArray(first.luma.size) { -1 }
+        val lastChange = IntArray(first.luma.size) { -1 }
         for (k in 0 until frames.size - 1) {
             val a = frames[k]
             val b = frames[k + 1]
@@ -159,6 +161,8 @@ object LoopFinder {
                         ) >= DENSITY_STEP
                     ) {
                         density[i]++
+                        if (firstChange[i] < 0) firstChange[i] = k
+                        lastChange[i] = k
                     }
                 }
             }
@@ -179,12 +183,22 @@ object LoopFinder {
         val act = DoubleArray(first.luma.size)
         var total = 0.0
         for (i in act.indices) {
-            if (density[i] >= DENSITY_MIN_STEPS) {
-                val range = hi[i] - lo[i]
-                if (range >= RANGE_MIN) {
-                    act[i] = range.toDouble()
-                    total += act[i]
-                }
+            val range = hi[i] - lo[i]
+            if (range < RANGE_MIN) continue
+            // Two or more moving steps: ordinary motion, including a slow ramp
+            // whose per-step change only accumulates over time.
+            val moves = density[i] >= DENSITY_MIN_STEPS ||
+                // Exactly two moving steps is the shape of a thing that arrives
+                // and leaves - a marker visiting a spot. It counts only when the
+                // two steps are separated, so the middle state lasted at least
+                // two samples; a single-sample spike changes on two ADJACENT
+                // steps and still gets no weight (run 50652287303 needed the
+                // visiting case, LoopFinderTest.slowSmallRegionWinsOverOneOffSpike
+                // needs the spike excluded).
+                (density[i] == 2 && lastChange[i] - firstChange[i] >= 2)
+            if (moves) {
+                act[i] = range.toDouble()
+                total += act[i]
             }
         }
         if (total <= 0.0) return null
