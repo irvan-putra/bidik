@@ -205,6 +205,9 @@ class ScreenRecordTest {
         launchMain()
         val before = recordingsPresent()
         clickAppButton("Screen recording")
+        // Same missing press as the rest of the class: the consent intent is
+        // created by RECORD SCREEN, not by the navigation to the options page.
+        startCapture()
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
         assertTrue("consent dialog never appeared: " + windowDump(), accepted)
@@ -243,6 +246,9 @@ class ScreenRecordTest {
         launchMain()
         val before = recordingsPresent()
         clickAppButton("Screen recording")
+        // Same missing press as the rest of the class: the consent intent is
+        // created by RECORD SCREEN, not by the navigation to the options page.
+        startCapture()
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
         assertTrue("consent dialog never appeared: " + windowDump(), accepted)
@@ -357,6 +363,9 @@ class ScreenRecordTest {
         assertTrue("marker view never laid out", laidOut.await(5, java.util.concurrent.TimeUnit.SECONDS))
         val before = recordingsPresent()
         clickAppButton("Screen recording")
+        // Same missing press as the rest of the class: the consent intent is
+        // created by RECORD SCREEN, not by the navigation to the options page.
+        startCapture()
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
         assertTrue("consent dialog never appeared: " + windowDump(), accepted)
@@ -545,6 +554,9 @@ class ScreenRecordTest {
         }
         val before = recordingsPresent()
         clickAppButton("Screen recording")
+        // Same missing press as the rest of the class: the consent intent is
+        // created by RECORD SCREEN, not by the navigation to the options page.
+        startCapture()
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
         assertTrue("consent dialog never appeared: " + windowDump(), accepted)
