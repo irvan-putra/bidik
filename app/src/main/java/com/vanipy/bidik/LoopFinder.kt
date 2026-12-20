@@ -113,18 +113,32 @@ object LoopFinder {
     private const val DENSITY_STEP = 4
 
     /** Cells moving in fewer steps than this are spikes or codec flicker, not content. */
-    private const val DENSITY_MIN_STEPS = 3
+    private const val DENSITY_MIN_STEPS = 2
+
+    /** Smallest luma range that counts as content rather than codec noise. */
+    private const val RANGE_MIN = 8
 
     /**
-     * Per-cell activity over the whole sequence: in how many steps each
-     * cell actually moved (by [DENSITY_STEP] luma units or more), so
-     * slow steady motion accumulates instead of vanishing between
-     * adjacent samples, and one-off spikes - including codec flicker
-     * near video edges - stay below [DENSITY_MIN_STEPS] and get zero
-     * weight. Masked rows get zero weight. Survivors are normalized to
-     * sum to 1. Returns null when nothing moves (a static window has no
-     * loop to find). Uniform density reduces weighted scores to the
-     * plain mean.
+     * Per-cell activity over the whole sequence. A cell counts when it
+     * moved by [DENSITY_STEP] or more in at least [DENSITY_MIN_STEPS]
+     * steps - a single-step spike, including codec flicker near video
+     * edges, still gets no weight - and its weight is the cell's luma
+     * RANGE across the sequence, not how many steps it moved.
+     *
+     * Why range and not the step count (run 50652287303, reproduced on
+     * the host): a count weights compression noise, which flickers on
+     * every sample, above the content. On a screen where a dark marker
+     * steps through six positions, the marker's cells change exactly
+     * twice per visit while noise cells change at every step, so the
+     * seam was computed almost entirely on cells that look the same in
+     * both frames: two visibly different pictures scored 0.94 and the
+     * search called it a loop. Range puts the weight on what actually
+     * moved far - the marker - and that pair scores 0.72.
+     *
+     * Masked rows get zero weight. Survivors are normalized to sum to 1.
+     * Returns null when nothing moves (a static window has no loop to
+     * find). Uniform weights reduce the weighted scores to the plain
+     * mean.
      */
     fun activityWeights(frames: List<Frame>): DoubleArray? {
         if (frames.size < 2) return null
@@ -149,12 +163,28 @@ object LoopFinder {
                 }
             }
         }
+        val lo = IntArray(first.luma.size) { 255 }
+        val hi = IntArray(first.luma.size) { 0 }
+        for (f in frames) {
+            for (row in top until bottom) {
+                val base = row * first.gridW
+                for (col in 0 until first.gridW) {
+                    val i = base + col
+                    val v = f.luma[i].toInt() and 0xFF
+                    if (v < lo[i]) lo[i] = v
+                    if (v > hi[i]) hi[i] = v
+                }
+            }
+        }
         val act = DoubleArray(first.luma.size)
         var total = 0.0
         for (i in act.indices) {
             if (density[i] >= DENSITY_MIN_STEPS) {
-                act[i] = density[i].toDouble()
-                total += act[i]
+                val range = hi[i] - lo[i]
+                if (range >= RANGE_MIN) {
+                    act[i] = range.toDouble()
+                    total += act[i]
+                }
             }
         }
         if (total <= 0.0) return null
