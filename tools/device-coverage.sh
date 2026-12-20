@@ -38,7 +38,7 @@ sleep 2
 # 50640295311 photographed the untouched options screen from inside the test).
 # It is back in the list, first, as the freshly-booted-device requirement above
 # says.
-for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
+for cls in ScreenRecordTest#loopFoundAndGifExported TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
     -e coverage true \
@@ -52,7 +52,10 @@ for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4E
   # The app writes the file into its own data dir; /sdcard is not writable for it
   # on API 34, and the pulled file has to come out through run-as (debuggable build).
   adb exec-out run-as com.vanipy.bidik cat "files/$cls.ec" > "app/build/device-coverage/$cls.ec" 2>/dev/null || true
-  adb pull /sdcard/Android/data/com.vanipy.bidik/files/recordings-evidence/diagnosis "app/build/device-coverage/diagnosis" || true
+  # The whole evidence dir, not just the diagnosis shots: the loop test writes
+  # loop-analysis.txt (the search's own candidates and bestEffort) and the clip it
+  # analyzed, and a failure there cannot be read without them.
+  adb pull /sdcard/Android/data/com.vanipy.bidik/files/recordings-evidence "app/build/device-coverage/evidence" || true
 done
 
 ls -l app/build/device-coverage || true
