@@ -86,6 +86,13 @@ jobs:
                   if missed:
                       print(f"  {sf.get('name')}: {', '.join(missed)}")
           SUMMARY
+      # The ratchet, not a fixed number: see tools/coverage-ratchet.py for why.
+      # Every file's covered lines are recorded in tools/coverage-baseline.json;
+      # a run fails when any file drops below its record or sits at zero. The
+      # end state is still 1.0, and nothing is excluded to get there.
+      - name: Coverage ratchet
+        if: always()
+        run: python3 tools/coverage-ratchet.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
