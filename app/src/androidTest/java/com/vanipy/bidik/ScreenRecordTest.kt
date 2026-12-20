@@ -131,7 +131,8 @@ class ScreenRecordTest {
         launchMain()
         diagnosisShot("consent-0-main.png")
         clickAppButton("Screen recording")
-        diagnosisShot("consent-1-after-click.png")
+        startCapture()
+        diagnosisShot("consent-1-after-start.png")
         // Dismiss the system consent prompt; labels vary by API level.
         val dismissed = clickFirstSystemOption(30_000, "Don't allow", "Cancel", "CANCEL", "Deny")
         diagnosisShot("consent-2-after-dismiss.png")
@@ -1031,10 +1032,23 @@ class ScreenRecordTest {
     private fun startConsentedRecording() {
         launchMain()
         clickAppButton("Screen recording")
+        startCapture()
         // Prefer whole-screen capture when the picker offers it, then accept.
         clickFirstSystemOption(10_000, "Entire screen")
         val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
         assertTrue("consent dialog never appeared or had no accept button: " + windowDump(), accepted)
+    }
+
+    /**
+     * The third stale anchor in this class. "Screen recording" only opens the
+     * options screen; the system consent intent is created when RECORD SCREEN
+     * is pressed. Without this click every test here waited 30s for a dialog
+     * the app had never asked for, and the failure read like a harness problem.
+     * Run 50640295311 photographed it from inside the test: the options screen
+     * with RECORD SCREEN untouched, 30s later.
+     */
+    private fun startCapture() {
+        clickAppButton("Record screen")
     }
 
     private fun waitForStopControl(): androidx.test.uiautomator.UiObject2 {
