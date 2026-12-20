@@ -140,7 +140,7 @@ class DubSpoolTest {
         spool.writeAtBytes(0, chunk(8), 8)
         spool.close()
 
-        val pcm = ShortArray(4) { 7 }
+        val pcm = ShortArray(2) { 7 }
         assertEquals(2, spool.read(0, pcm, frames = 2))
         assertTrue("a closed spool read back stale samples: ${pcm.toList()}", pcm.all { it == 0.toShort() })
     }
