@@ -1,0 +1,66 @@
+name: Robolectric offline proof
+
+# Dispatch-only proof that the unit tests run with no network at all. It restores no cache, so
+# it starts from nothing: it warms the artifacts through the Maven Central mirror, builds the
+# offline bundle from what that resolved, deletes the local Maven copy of the framework jars,
+# and runs the tests inside a network namespace with no interfaces.
+#
+# Why this exists: Robolectric fetches Android framework jars at test time. A flaky origin can
+# fail tests before assertions run. The build points Robolectric at Google's mirror, and this
+# job proves that tests need no network once the bundle is built.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Show the Robolectric repository in use
+        run: grep -n "robolectric.dependency" app/build.gradle
+      - name: Warm the Robolectric artifacts (online)
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+      - name: Build the offline bundle
+        run: python3 tools/bundle_robolectric.py --out build/robolectric-bundle
+      - name: Drop the local Maven copy of the framework jars
+        run: rm -rf ~/.m2/repository/org/robolectric
+      - name: Run all tests with no network
+        run: |
+          # sudo resets HOME, so hand Gradle its user home explicitly: the warm-up filled it
+          # and the plugin marker has to be resolvable with --offline.
+          export GRADLE_USER_HOME="$HOME/.gradle"
+          if sudo -n unshare -n true 2>/dev/null; then
+            echo "network namespace: sudo unshare -n"
+            NET="sudo -E unshare -n"
+          elif unshare -rn true 2>/dev/null; then
+            echo "network namespace: unshare -rn"
+            NET="unshare -rn"
+          else
+            echo "no network namespace available: running with Gradle --offline only"
+            NET=""
+          fi
+          # Inside a network namespace the only interface is loopback, which has to be brought
+          # up for Gradle to bind its daemon socket. Nothing routes out.
+          $NET sh -c 'ip link set lo up 2>/dev/null; echo "interfaces:"; cat /proc/net/dev; ./gradlew --no-daemon --offline -g "$GRADLE_USER_HOME" -ProbolectricBundleDir=build/robolectric-bundle :app:testDebugUnitTest'
+      - name: Summarise the test results
+        run: |
+          grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' \
+            app/build/test-results/testDebugUnitTest/*.xml \
+            | awk -F'"' '{t+=$2; s+=$4; f+=$6; e+=$8} END {print "tests=" t, "skipped=" s, "failures=" f, "errors=" e}'
+      - name: Prove nothing was fetched
+        if: always()
+        run: |
+          left=$(find ~/.m2/repository/org/robolectric -name '*.jar' 2>/dev/null | wc -l)
+          echo "jars in ~/.m2/repository/org/robolectric after the offline run: $left"
+          test "$left" -eq 0
+      - name: List the bundle
+        if: always()
+        run: cat build/robolectric-bundle.manifest.txt

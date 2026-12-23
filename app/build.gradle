@@ -33,6 +33,14 @@ android {
                     includeNoLocationClasses = true
                     excludes = ['jdk.internal.*']
                 }
+                // Keep Robolectric's runtime framework download on Google's Maven Central mirror.
+                systemProperty 'robolectric.dependency.repo.id', 'central-mirror'
+                systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
+                // When supplied, use the bundle built from this repo's resolved artifacts instead.
+                def bundle = project.findProperty('robolectricBundleDir')
+                if (bundle != null) {
+                    systemProperty 'robolectric.dependency.dir', rootProject.file(bundle).absolutePath
+                }
             }
         }
     }
