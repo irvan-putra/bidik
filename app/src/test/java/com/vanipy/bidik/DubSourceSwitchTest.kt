@@ -43,7 +43,10 @@ class DubSourceSwitchTest {
     }
 
     private fun spool(): DubSpool =
-        DubSpool(DubSpool.newFile(File(System.getProperty("java.io.tmpdir") ?: "/tmp")))
+        // the spool goes to the JVM's temp dir; the fallback is relative to the
+        // build, not a fixed /tmp path, so the test does not depend on the
+        // machine it runs on
+        DubSpool(DubSpool.newFile(File(System.getProperty("java.io.tmpdir") ?: "build/tmp")))
 
     @Test
     fun aSilentTakeMovesToTheSourceThatAnswers() {
