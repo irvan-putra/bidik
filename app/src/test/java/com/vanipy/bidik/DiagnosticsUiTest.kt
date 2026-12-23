@@ -51,7 +51,11 @@ class DiagnosticsUiTest {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         bmp.eraseColor(android.graphics.Color.WHITE)
         root.draw(Canvas(bmp))
-        val out = File("/tmp/bidik-diagnostics-dialog.png")
+        // Keep the render under the Gradle build directory so a cold runner has a writable
+        // parent and the workflow can collect the PNG as an artifact.
+        val outputDir = File(System.getProperty("user.dir"), "build")
+        check(outputDir.mkdirs() || outputDir.isDirectory) { "could not create render output directory: $outputDir" }
+        val out = File(outputDir, "bidik-diagnostics-dialog.png")
         FileOutputStream(out).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("render missing: $out", out.exists() && out.length() > 5_000)
     }
