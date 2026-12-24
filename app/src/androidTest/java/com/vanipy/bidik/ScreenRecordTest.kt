@@ -395,7 +395,7 @@ class ScreenRecordTest {
         val recording = waitForRecording(30_000, before)
         assertNotNull(recording)
 
-        val result = LoopAnalyzer.analyze(recording!!).result
+        val result = LoopSampler.analyzeClip(recording!!).result
         // Evidence first: whatever the assertions decide, the analyzed
         // clip and the search's own numbers land in the artifact.
         recording.copyTo(java.io.File(evidenceDir(), "loop-source-" + recording.name), overwrite = true)
@@ -611,7 +611,7 @@ class ScreenRecordTest {
         val recording = waitForRecording(30_000, before)
         assertNotNull("no saved recording for the non-repeating screen", recording)
 
-        val result = LoopAnalyzer.analyze(recording!!).result
+        val result = LoopSampler.analyzeClip(recording!!).result
         // Evidence first: without the clip and the search's own numbers this
         // failure cannot be read (run 50649238561 had no clip to look at).
         recording.copyTo(java.io.File(evidenceDir(), "noloop-source-" + recording.name), overwrite = true)

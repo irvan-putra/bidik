@@ -150,78 +150,99 @@ def summary(total):
 
 
 def check_merged(args):
+    """The merged gate: every file, JVM and device, at 100% of what it contains.
+
+    Like the JVM gate it records covered and total per counter and compares the
+    ratio, so a file that is split or shrinks does not read as coverage falling.
+    A file at zero covered lines still fails: nothing may sit at zero.
+    """
     if not os.path.exists(args.report):
         print(f"no merged report at {args.report}: the device step produced nothing to check")
         return 1
     files, total = read_report(args.report)
-    covered = {n: c["LINE"][1] for n, c in files.items()}
-    covered_total = total["LINE"][1]
-    lines_total = sum(total["LINE"])
 
     if args.update:
         try:
             with open(args.baseline) as fh:
                 old = json.load(fh)
         except FileNotFoundError:
-            old = {"files": {}, "total": 0}
-        lowered = [n for n, c in covered.items() if c < old["files"].get(n, 0)]
-        gone = [n for n in old["files"] if n not in covered]
-        if (lowered or covered_total < old["total"] or gone) and not args.force:
+            old = {"files": {}}
+        lowered = []
+        for n, c in sorted(files.items()):
+            for t in COUNTERS:
+                entry = old["files"].get(n)
+                # A baseline written before the ratio change holds a plain
+                # covered-line count, which has no total to compare against.
+                was = entry.get(t) if isinstance(entry, dict) else None
+                if isinstance(was, dict) and (
+                        (was["covered"] / was["total"] if was["total"] else 1.0)
+                        > ratio(c[t]) + 1e-12):
+                    lowered.append(f"{n} {LABEL[t]}: "
+                                   f"{was['covered']}/{was['total']} -> {c[t][1]}/{sum(c[t])}")
+        if lowered and not args.force:
+            print("refusing to lower the merged baseline:")
             for n in lowered:
-                print(f"refusing to lower {n}: {old['files'][n]} -> {covered[n]}")
-            if covered_total < old["total"]:
-                print(f"refusing to lower the total: {old['total']} -> {covered_total}")
-            for n in gone:
-                print(f"{n} is gone from the report; --force if it was deleted on purpose")
-            print("A ratchet only goes up. Fix the regression, or use --force for a deletion.")
+                print("  " + n)
+            print("A ratchet only goes up. Cover the lines, or use --force for a split or a "
+                  "deletion, naming the file and the reason in the commit.")
             return 1
+        if lowered:
+            print("--force lowered the merged baseline, and this is what it lowered:")
+            for n in lowered:
+                print("  " + n)
         with open(args.baseline, "w") as fh:
-            json.dump({"total": covered_total, "files": dict(sorted(covered.items()))},
-                      fh, indent=1)
+            json.dump({"files": {n: {t: {"covered": c[t][1], "total": sum(c[t])}
+                                     for t in COUNTERS}
+                                 for n, c in sorted(files.items())}}, fh, indent=1)
             fh.write("\n")
-        print(f"baseline written: {covered_total}/{lines_total} lines, {len(covered)} files")
+        print(f"merged baseline written: {len(files)} files, "
+              f"{total['LINE'][1]}/{sum(total['LINE'])} lines")
         return 0
 
     try:
         with open(args.baseline) as fh:
             base = json.load(fh)
     except FileNotFoundError:
-        print(f"no baseline at {args.baseline}: run with --update once, deliberately")
+        print(f"no merged baseline at {args.baseline}: run with --update once, deliberately")
         return 1
 
-    problems, behind = [], []
-    for name in sorted(covered):
-        c = covered[name]
-        recorded = base["files"].get(name)
-        if c == 0:
-            problems.append(f"{name}: 0 covered lines")
-        elif recorded is not None and c < recorded:
-            problems.append(f"{name}: {recorded} -> {c} covered lines")
-        if recorded is None:
-            behind.append(f"{name}: not in the baseline ({c} covered lines)")
-        elif c > recorded:
-            behind.append(f"{name}: {recorded} -> {c} covered lines")
-    if covered_total < base["total"]:
-        problems.append(f"total: {base['total']} -> {covered_total} covered lines")
-    if covered_total > base["total"]:
-        behind.append(f"total: {base['total']} -> {covered_total} covered lines")
+    zero, dropped, behind = [], [], []
+    for n in sorted(files):
+        c = files[n]
+        for t in COUNTERS:
+            if sum(c[t]) and c[t][1] == 0:
+                zero.append(f"{n} {LABEL[t]}: 0 covered")
+            entry = base["files"].get(n)
+            was = entry.get(t) if isinstance(entry, dict) else None
+            if isinstance(was, dict):
+                was_ratio = was["covered"] / was["total"] if was["total"] else 1.0
+                now_ratio = ratio(c[t])
+                if now_ratio < was_ratio - 1e-12:
+                    dropped.append(f"{n} {LABEL[t]}: {100.0 * was_ratio:.2f}% -> "
+                                   f"{100.0 * now_ratio:.2f}%")
+                elif now_ratio > was_ratio + 1e-12:
+                    behind.append(f"{n} {LABEL[t]}: {100.0 * was_ratio:.2f}% -> "
+                                  f"{100.0 * now_ratio:.2f}%")
+    for n in sorted(base["files"]):
+        if n not in files:
+            dropped.append(f"{n}: gone from the report")
 
-    if problems:
-        print(f"coverage ratchet FAILED ({covered_total}/{lines_total} lines now, "
-              f"{base['total']} recorded)")
-        for p in problems:
-            print("  " + p)
+    if zero or dropped:
+        print(f"coverage ratchet FAILED ({summary(total)})")
+        for z in zero:
+            print("  " + z)
+        for d in dropped:
+            print("  " + d)
         print("Nothing may drop and nothing may sit at zero. Raise it, do not lower the gate.")
         return 1
     if behind:
-        print(f"coverage ratchet did not rise ({covered_total}/{lines_total} lines now, "
-              f"{base['total']} recorded)")
+        print(f"coverage ratchet did not rise ({summary(total)})")
         for b in behind:
             print("  " + b)
         print("Coverage went up and the record did not follow. Run "
               "tools/coverage-ratchet.py --update and commit the baseline in the same change.")
         return 1
-    print(f"coverage ratchet ok: {covered_total}/{lines_total} lines, {len(covered)} files, "
+    print(f"coverage ratchet ok: {summary(total)}, {len(files)} files, "
           f"every file at or above its record")
     return 0
 

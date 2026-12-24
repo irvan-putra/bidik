@@ -1,52 +1,868 @@
 {
- "total": 5713,
  "files": {
-  "com/vanipy/bidik/AppAudioRecorder.kt": 166,
-  "com/vanipy/bidik/AudioGain.kt": 46,
-  "com/vanipy/bidik/AudioLoudness.kt": 216,
-  "com/vanipy/bidik/AudioRoute.kt": 63,
-  "com/vanipy/bidik/CameraSizes.kt": 9,
-  "com/vanipy/bidik/CaptureDiagnosis.kt": 27,
-  "com/vanipy/bidik/CaptureEngine.kt": 356,
-  "com/vanipy/bidik/Comparisons.kt": 6,
-  "com/vanipy/bidik/DiagLog.kt": 147,
-  "com/vanipy/bidik/DubActivity.kt": 567,
-  "com/vanipy/bidik/DubAudio.kt": 1,
-  "com/vanipy/bidik/DubMuxer.kt": 121,
-  "com/vanipy/bidik/DubRecorder.kt": 108,
-  "com/vanipy/bidik/DubSpool.kt": 64,
-  "com/vanipy/bidik/DubTimeline.kt": 44,
-  "com/vanipy/bidik/ExportProgress.kt": 68,
-  "com/vanipy/bidik/ExportProgressPanel.kt": 43,
-  "com/vanipy/bidik/ExportService.kt": 52,
-  "com/vanipy/bidik/ForegroundGate.kt": 6,
-  "com/vanipy/bidik/FrameDecoder.kt": 172,
-  "com/vanipy/bidik/GifEncoder.kt": 142,
-  "com/vanipy/bidik/GifExporter.kt": 62,
-  "com/vanipy/bidik/LevelMeter.kt": 48,
-  "com/vanipy/bidik/LevelMeterView.kt": 47,
-  "com/vanipy/bidik/LoopAnalyzer.kt": 144,
-  "com/vanipy/bidik/LoopFinder.kt": 218,
-  "com/vanipy/bidik/MainActivity.kt": 361,
-  "com/vanipy/bidik/MicCapture.kt": 49,
-  "com/vanipy/bidik/MicDeviceProbe.kt": 69,
-  "com/vanipy/bidik/MicLevelRunner.kt": 28,
-  "com/vanipy/bidik/MicProbe.kt": 24,
-  "com/vanipy/bidik/MotionLog.kt": 63,
-  "com/vanipy/bidik/Mp4ExactTrimmer.kt": 211,
-  "com/vanipy/bidik/Mp4Trimmer.kt": 149,
-  "com/vanipy/bidik/Mp4VideoAudio.kt": 91,
-  "com/vanipy/bidik/RecordOptions.kt": 50,
-  "com/vanipy/bidik/RecordingStore.kt": 100,
-  "com/vanipy/bidik/Rnnoise.kt": 9,
-  "com/vanipy/bidik/ScreenRecordActivity.kt": 226,
-  "com/vanipy/bidik/ScreenRecordService.kt": 217,
-  "com/vanipy/bidik/ShakeModel.kt": 36,
-  "com/vanipy/bidik/SoundCleaner.kt": 294,
-  "com/vanipy/bidik/SystemBars.kt": 25,
-  "com/vanipy/bidik/TeleprompterActivity.kt": 500,
-  "com/vanipy/bidik/TeleprompterLayout.kt": 17,
-  "com/vanipy/bidik/TeleprompterScript.kt": 53,
-  "com/vanipy/bidik/TrimTimeline.kt": 198
+  "com/vanipy/bidik/AppAudioRecorder.kt": {
+   "INSTRUCTION": {
+    "covered": 771,
+    "total": 882
+   },
+   "BRANCH": {
+    "covered": 100,
+    "total": 134
+   },
+   "METHOD": {
+    "covered": 16,
+    "total": 16
+   },
+   "LINE": {
+    "covered": 166,
+    "total": 196
+   }
+  },
+  "com/vanipy/bidik/AudioGain.kt": {
+   "INSTRUCTION": {
+    "covered": 265,
+    "total": 288
+   },
+   "BRANCH": {
+    "covered": 28,
+    "total": 30
+   },
+   "METHOD": {
+    "covered": 13,
+    "total": 15
+   },
+   "LINE": {
+    "covered": 46,
+    "total": 48
+   }
+  },
+  "com/vanipy/bidik/AudioLoudness.kt": {
+   "INSTRUCTION": {
+    "covered": 1052,
+    "total": 1218
+   },
+   "BRANCH": {
+    "covered": 71,
+    "total": 108
+   },
+   "METHOD": {
+    "covered": 29,
+    "total": 33
+   },
+   "LINE": {
+    "covered": 216,
+    "total": 235
+   }
+  },
+  "com/vanipy/bidik/AudioRoute.kt": {
+   "INSTRUCTION": {
+    "covered": 358,
+    "total": 532
+   },
+   "BRANCH": {
+    "covered": 21,
+    "total": 51
+   },
+   "METHOD": {
+    "covered": 17,
+    "total": 19
+   },
+   "LINE": {
+    "covered": 63,
+    "total": 90
+   }
+  },
+  "com/vanipy/bidik/CameraSizes.kt": {
+   "INSTRUCTION": {
+    "covered": 94,
+    "total": 108
+   },
+   "BRANCH": {
+    "covered": 8,
+    "total": 8
+   },
+   "METHOD": {
+    "covered": 6,
+    "total": 9
+   },
+   "LINE": {
+    "covered": 9,
+    "total": 9
+   }
+  },
+  "com/vanipy/bidik/CaptureDiagnosis.kt": {
+   "INSTRUCTION": {
+    "covered": 106,
+    "total": 106
+   },
+   "BRANCH": {
+    "covered": 18,
+    "total": 18
+   },
+   "METHOD": {
+    "covered": 9,
+    "total": 9
+   },
+   "LINE": {
+    "covered": 27,
+    "total": 27
+   }
+  },
+  "com/vanipy/bidik/CaptureEngine.kt": {
+   "INSTRUCTION": {
+    "covered": 1892,
+    "total": 2122
+   },
+   "BRANCH": {
+    "covered": 103,
+    "total": 170
+   },
+   "METHOD": {
+    "covered": 42,
+    "total": 46
+   },
+   "LINE": {
+    "covered": 356,
+    "total": 384
+   }
+  },
+  "com/vanipy/bidik/Comparisons.kt": {
+   "INSTRUCTION": {
+    "covered": 89,
+    "total": 89
+   },
+   "BRANCH": {
+    "covered": 4,
+    "total": 4
+   },
+   "METHOD": {
+    "covered": 5,
+    "total": 5
+   },
+   "LINE": {
+    "covered": 6,
+    "total": 6
+   }
+  },
+  "com/vanipy/bidik/DiagLog.kt": {
+   "INSTRUCTION": {
+    "covered": 987,
+    "total": 1059
+   },
+   "BRANCH": {
+    "covered": 32,
+    "total": 60
+   },
+   "METHOD": {
+    "covered": 18,
+    "total": 18
+   },
+   "LINE": {
+    "covered": 147,
+    "total": 156
+   }
+  },
+  "com/vanipy/bidik/DubActivity.kt": {
+   "INSTRUCTION": {
+    "covered": 2953,
+    "total": 4429
+   },
+   "BRANCH": {
+    "covered": 131,
+    "total": 284
+   },
+   "METHOD": {
+    "covered": 77,
+    "total": 118
+   },
+   "LINE": {
+    "covered": 567,
+    "total": 839
+   }
+  },
+  "com/vanipy/bidik/DubAudio.kt": {
+   "INSTRUCTION": {
+    "covered": 8,
+    "total": 8
+   },
+   "BRANCH": {
+    "covered": 4,
+    "total": 4
+   },
+   "METHOD": {
+    "covered": 1,
+    "total": 1
+   },
+   "LINE": {
+    "covered": 1,
+    "total": 1
+   }
+  },
+  "com/vanipy/bidik/DubMuxer.kt": {
+   "INSTRUCTION": {
+    "covered": 626,
+    "total": 750
+   },
+   "BRANCH": {
+    "covered": 50,
+    "total": 74
+   },
+   "METHOD": {
+    "covered": 14,
+    "total": 16
+   },
+   "LINE": {
+    "covered": 121,
+    "total": 134
+   }
+  },
+  "com/vanipy/bidik/DubRecorder.kt": {
+   "INSTRUCTION": {
+    "covered": 559,
+    "total": 616
+   },
+   "BRANCH": {
+    "covered": 55,
+    "total": 68
+   },
+   "METHOD": {
+    "covered": 26,
+    "total": 27
+   },
+   "LINE": {
+    "covered": 108,
+    "total": 117
+   }
+  },
+  "com/vanipy/bidik/DubSpool.kt": {
+   "INSTRUCTION": {
+    "covered": 394,
+    "total": 397
+   },
+   "BRANCH": {
+    "covered": 35,
+    "total": 36
+   },
+   "METHOD": {
+    "covered": 17,
+    "total": 18
+   },
+   "LINE": {
+    "covered": 64,
+    "total": 64
+   }
+  },
+  "com/vanipy/bidik/DubTimeline.kt": {
+   "INSTRUCTION": {
+    "covered": 318,
+    "total": 372
+   },
+   "BRANCH": {
+    "covered": 8,
+    "total": 12
+   },
+   "METHOD": {
+    "covered": 20,
+    "total": 25
+   },
+   "LINE": {
+    "covered": 44,
+    "total": 50
+   }
+  },
+  "com/vanipy/bidik/ExportProgress.kt": {
+   "INSTRUCTION": {
+    "covered": 531,
+    "total": 531
+   },
+   "BRANCH": {
+    "covered": 38,
+    "total": 40
+   },
+   "METHOD": {
+    "covered": 18,
+    "total": 18
+   },
+   "LINE": {
+    "covered": 68,
+    "total": 68
+   }
+  },
+  "com/vanipy/bidik/ExportProgressPanel.kt": {
+   "INSTRUCTION": {
+    "covered": 301,
+    "total": 346
+   },
+   "BRANCH": {
+    "covered": 11,
+    "total": 16
+   },
+   "METHOD": {
+    "covered": 5,
+    "total": 7
+   },
+   "LINE": {
+    "covered": 43,
+    "total": 54
+   }
+  },
+  "com/vanipy/bidik/ExportService.kt": {
+   "INSTRUCTION": {
+    "covered": 274,
+    "total": 324
+   },
+   "BRANCH": {
+    "covered": 15,
+    "total": 18
+   },
+   "METHOD": {
+    "covered": 11,
+    "total": 13
+   },
+   "LINE": {
+    "covered": 52,
+    "total": 63
+   }
+  },
+  "com/vanipy/bidik/ForegroundGate.kt": {
+   "INSTRUCTION": {
+    "covered": 29,
+    "total": 35
+   },
+   "BRANCH": {
+    "covered": 4,
+    "total": 4
+   },
+   "METHOD": {
+    "covered": 4,
+    "total": 5
+   },
+   "LINE": {
+    "covered": 6,
+    "total": 9
+   }
+  },
+  "com/vanipy/bidik/FrameDecoder.kt": {
+   "INSTRUCTION": {
+    "covered": 801,
+    "total": 953
+   },
+   "BRANCH": {
+    "covered": 59,
+    "total": 94
+   },
+   "METHOD": {
+    "covered": 23,
+    "total": 26
+   },
+   "LINE": {
+    "covered": 172,
+    "total": 192
+   }
+  },
+  "com/vanipy/bidik/GifEncoder.kt": {
+   "INSTRUCTION": {
+    "covered": 1072,
+    "total": 1138
+   },
+   "BRANCH": {
+    "covered": 61,
+    "total": 76
+   },
+   "METHOD": {
+    "covered": 14,
+    "total": 16
+   },
+   "LINE": {
+    "covered": 142,
+    "total": 146
+   }
+  },
+  "com/vanipy/bidik/GifExporter.kt": {
+   "INSTRUCTION": {
+    "covered": 361,
+    "total": 519
+   },
+   "BRANCH": {
+    "covered": 29,
+    "total": 58
+   },
+   "METHOD": {
+    "covered": 7,
+    "total": 8
+   },
+   "LINE": {
+    "covered": 62,
+    "total": 72
+   }
+  },
+  "com/vanipy/bidik/LevelMeter.kt": {
+   "INSTRUCTION": {
+    "covered": 229,
+    "total": 235
+   },
+   "BRANCH": {
+    "covered": 25,
+    "total": 28
+   },
+   "METHOD": {
+    "covered": 14,
+    "total": 14
+   },
+   "LINE": {
+    "covered": 48,
+    "total": 50
+   }
+  },
+  "com/vanipy/bidik/LevelMeterView.kt": {
+   "INSTRUCTION": {
+    "covered": 274,
+    "total": 274
+   },
+   "BRANCH": {
+    "covered": 10,
+    "total": 10
+   },
+   "METHOD": {
+    "covered": 9,
+    "total": 9
+   },
+   "LINE": {
+    "covered": 47,
+    "total": 47
+   }
+  },
+  "com/vanipy/bidik/LoopAnalyzer.kt": {
+   "INSTRUCTION": {
+    "covered": 953,
+    "total": 1048
+   },
+   "BRANCH": {
+    "covered": 95,
+    "total": 116
+   },
+   "METHOD": {
+    "covered": 18,
+    "total": 20
+   },
+   "LINE": {
+    "covered": 131,
+    "total": 139
+   }
+  },
+  "com/vanipy/bidik/LoopFinder.kt": {
+   "INSTRUCTION": {
+    "covered": 1714,
+    "total": 1909
+   },
+   "BRANCH": {
+    "covered": 197,
+    "total": 234
+   },
+   "METHOD": {
+    "covered": 28,
+    "total": 30
+   },
+   "LINE": {
+    "covered": 218,
+    "total": 234
+   }
+  },
+  "com/vanipy/bidik/LoopSampler.kt": {
+   "INSTRUCTION": {
+    "covered": 127,
+    "total": 135
+   },
+   "BRANCH": {
+    "covered": 5,
+    "total": 8
+   },
+   "METHOD": {
+    "covered": 7,
+    "total": 7
+   },
+   "LINE": {
+    "covered": 21,
+    "total": 24
+   }
+  },
+  "com/vanipy/bidik/MainActivity.kt": {
+   "INSTRUCTION": {
+    "covered": 2249,
+    "total": 5452
+   },
+   "BRANCH": {
+    "covered": 48,
+    "total": 261
+   },
+   "METHOD": {
+    "covered": 42,
+    "total": 110
+   },
+   "LINE": {
+    "covered": 361,
+    "total": 808
+   }
+  },
+  "com/vanipy/bidik/MicCapture.kt": {
+   "INSTRUCTION": {
+    "covered": 171,
+    "total": 242
+   },
+   "BRANCH": {
+    "covered": 13,
+    "total": 22
+   },
+   "METHOD": {
+    "covered": 7,
+    "total": 10
+   },
+   "LINE": {
+    "covered": 49,
+    "total": 66
+   }
+  },
+  "com/vanipy/bidik/MicDeviceProbe.kt": {
+   "INSTRUCTION": {
+    "covered": 426,
+    "total": 704
+   },
+   "BRANCH": {
+    "covered": 39,
+    "total": 77
+   },
+   "METHOD": {
+    "covered": 25,
+    "total": 32
+   },
+   "LINE": {
+    "covered": 69,
+    "total": 113
+   }
+  },
+  "com/vanipy/bidik/MicLevelRunner.kt": {
+   "INSTRUCTION": {
+    "covered": 109,
+    "total": 113
+   },
+   "BRANCH": {
+    "covered": 7,
+    "total": 10
+   },
+   "METHOD": {
+    "covered": 5,
+    "total": 5
+   },
+   "LINE": {
+    "covered": 28,
+    "total": 31
+   }
+  },
+  "com/vanipy/bidik/MicProbe.kt": {
+   "INSTRUCTION": {
+    "covered": 165,
+    "total": 165
+   },
+   "BRANCH": {
+    "covered": 20,
+    "total": 20
+   },
+   "METHOD": {
+    "covered": 13,
+    "total": 13
+   },
+   "LINE": {
+    "covered": 26,
+    "total": 26
+   }
+  },
+  "com/vanipy/bidik/MotionLog.kt": {
+   "INSTRUCTION": {
+    "covered": 390,
+    "total": 414
+   },
+   "BRANCH": {
+    "covered": 30,
+    "total": 36
+   },
+   "METHOD": {
+    "covered": 14,
+    "total": 17
+   },
+   "LINE": {
+    "covered": 63,
+    "total": 67
+   }
+  },
+  "com/vanipy/bidik/Mp4ExactTrimmer.kt": {
+   "INSTRUCTION": {
+    "covered": 992,
+    "total": 1195
+   },
+   "BRANCH": {
+    "covered": 95,
+    "total": 150
+   },
+   "METHOD": {
+    "covered": 7,
+    "total": 8
+   },
+   "LINE": {
+    "covered": 211,
+    "total": 241
+   }
+  },
+  "com/vanipy/bidik/Mp4Trimmer.kt": {
+   "INSTRUCTION": {
+    "covered": 601,
+    "total": 680
+   },
+   "BRANCH": {
+    "covered": 60,
+    "total": 94
+   },
+   "METHOD": {
+    "covered": 8,
+    "total": 8
+   },
+   "LINE": {
+    "covered": 149,
+    "total": 159
+   }
+  },
+  "com/vanipy/bidik/Mp4VideoAudio.kt": {
+   "INSTRUCTION": {
+    "covered": 359,
+    "total": 381
+   },
+   "BRANCH": {
+    "covered": 26,
+    "total": 36
+   },
+   "METHOD": {
+    "covered": 9,
+    "total": 9
+   },
+   "LINE": {
+    "covered": 91,
+    "total": 95
+   }
+  },
+  "com/vanipy/bidik/RecordOptions.kt": {
+   "INSTRUCTION": {
+    "covered": 401,
+    "total": 401
+   },
+   "BRANCH": {
+    "covered": 20,
+    "total": 20
+   },
+   "METHOD": {
+    "covered": 30,
+    "total": 30
+   },
+   "LINE": {
+    "covered": 50,
+    "total": 50
+   }
+  },
+  "com/vanipy/bidik/RecordingStore.kt": {
+   "INSTRUCTION": {
+    "covered": 688,
+    "total": 688
+   },
+   "BRANCH": {
+    "covered": 46,
+    "total": 48
+   },
+   "METHOD": {
+    "covered": 28,
+    "total": 28
+   },
+   "LINE": {
+    "covered": 100,
+    "total": 100
+   }
+  },
+  "com/vanipy/bidik/Rnnoise.kt": {
+   "INSTRUCTION": {
+    "covered": 49,
+    "total": 51
+   },
+   "BRANCH": {
+    "covered": 5,
+    "total": 10
+   },
+   "METHOD": {
+    "covered": 5,
+    "total": 5
+   },
+   "LINE": {
+    "covered": 9,
+    "total": 9
+   }
+  },
+  "com/vanipy/bidik/ScreenRecordActivity.kt": {
+   "INSTRUCTION": {
+    "covered": 1467,
+    "total": 1753
+   },
+   "BRANCH": {
+    "covered": 34,
+    "total": 72
+   },
+   "METHOD": {
+    "covered": 26,
+    "total": 42
+   },
+   "LINE": {
+    "covered": 226,
+    "total": 279
+   }
+  },
+  "com/vanipy/bidik/ScreenRecordService.kt": {
+   "INSTRUCTION": {
+    "covered": 1013,
+    "total": 1288
+   },
+   "BRANCH": {
+    "covered": 94,
+    "total": 151
+   },
+   "METHOD": {
+    "covered": 23,
+    "total": 26
+   },
+   "LINE": {
+    "covered": 217,
+    "total": 272
+   }
+  },
+  "com/vanipy/bidik/ShakeModel.kt": {
+   "INSTRUCTION": {
+    "covered": 230,
+    "total": 230
+   },
+   "BRANCH": {
+    "covered": 4,
+    "total": 4
+   },
+   "METHOD": {
+    "covered": 7,
+    "total": 7
+   },
+   "LINE": {
+    "covered": 36,
+    "total": 36
+   }
+  },
+  "com/vanipy/bidik/SoundCleaner.kt": {
+   "INSTRUCTION": {
+    "covered": 1521,
+    "total": 1719
+   },
+   "BRANCH": {
+    "covered": 110,
+    "total": 154
+   },
+   "METHOD": {
+    "covered": 35,
+    "total": 39
+   },
+   "LINE": {
+    "covered": 294,
+    "total": 316
+   }
+  },
+  "com/vanipy/bidik/SystemBars.kt": {
+   "INSTRUCTION": {
+    "covered": 168,
+    "total": 178
+   },
+   "BRANCH": {
+    "covered": 9,
+    "total": 12
+   },
+   "METHOD": {
+    "covered": 9,
+    "total": 9
+   },
+   "LINE": {
+    "covered": 25,
+    "total": 27
+   }
+  },
+  "com/vanipy/bidik/TeleprompterActivity.kt": {
+   "INSTRUCTION": {
+    "covered": 2857,
+    "total": 4999
+   },
+   "BRANCH": {
+    "covered": 89,
+    "total": 287
+   },
+   "METHOD": {
+    "covered": 50,
+    "total": 116
+   },
+   "LINE": {
+    "covered": 500,
+    "total": 886
+   }
+  },
+  "com/vanipy/bidik/TeleprompterLayout.kt": {
+   "INSTRUCTION": {
+    "covered": 151,
+    "total": 153
+   },
+   "BRANCH": {
+    "covered": 6,
+    "total": 6
+   },
+   "METHOD": {
+    "covered": 9,
+    "total": 10
+   },
+   "LINE": {
+    "covered": 17,
+    "total": 17
+   }
+  },
+  "com/vanipy/bidik/TeleprompterScript.kt": {
+   "INSTRUCTION": {
+    "covered": 344,
+    "total": 397
+   },
+   "BRANCH": {
+    "covered": 17,
+    "total": 18
+   },
+   "METHOD": {
+    "covered": 23,
+    "total": 27
+   },
+   "LINE": {
+    "covered": 53,
+    "total": 65
+   }
+  },
+  "com/vanipy/bidik/TrimTimeline.kt": {
+   "INSTRUCTION": {
+    "covered": 1214,
+    "total": 1379
+   },
+   "BRANCH": {
+    "covered": 86,
+    "total": 139
+   },
+   "METHOD": {
+    "covered": 31,
+    "total": 35
+   },
+   "LINE": {
+    "covered": 198,
+    "total": 213
+   }
+  }
  }
 }

@@ -749,14 +749,13 @@ class MainActivity : AppCompatActivity() {
             }
             val final: LoopAnalyzer.Analysis = analysis ?: try {
                 LoopAnalyzer.analyze(
-                    file,
+                    clipMs = clipMs,
                     maskTopFraction = if (bands != null && metrics.heightPixels > 0) {
                         bands.topPx.toFloat() / metrics.heightPixels
                     } else 0f,
                     maskBottomFraction = if (bands != null && metrics.heightPixels > 0) {
                         bands.bottomPx.toFloat() / metrics.heightPixels
                     } else 0f,
-                    durationMs = clipMs,
                     sampler = { timeUs ->
                         FrameDecoder.frameAt(
                             path, timeUs, 320,
