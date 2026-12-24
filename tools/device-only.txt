@@ -8,15 +8,15 @@
 # checked by --mode jvm and has to reach 100% on a machine with no emulator.
 #
 # package/File.kt | the device API it needs, and where its coverage is measured
-com/vanipy/bidik/CaptureEngine.kt | Camera2 + MediaCodec + SurfaceTexture capture pipeline; measured by ScreenRecordTest in coverage-device.yml
-com/vanipy/bidik/ScreenRecordService.kt | MediaProjection foreground service (Activity, Notification, ProjectionManager); measured in coverage-device.yml
-com/vanipy/bidik/Mp4Trimmer.kt | MediaExtractor + MediaCodec + MediaMuxer; measured in coverage-device.yml
-com/vanipy/bidik/Mp4ExactTrimmer.kt | MediaCodec re-encode + Image frames; measured in coverage-device.yml
-com/vanipy/bidik/Mp4VideoAudio.kt | MediaExtractor + MediaCodec + MediaMuxer muxing; measured in coverage-device.yml
-com/vanipy/bidik/SoundCleaner.kt | MediaCodec + the Rnnoise JNI denoiser; measured in coverage-device.yml
-com/vanipy/bidik/Rnnoise.kt | JNI bindings to the native denoiser, loaded and driven through SoundCleaner, which SoundCleanerTest measures in coverage-device.yml
-com/vanipy/bidik/AppAudioRecorder.kt | AudioRecord + AudioPlaybackCaptureConfiguration; measured in coverage-device.yml
-com/vanipy/bidik/FrameDecoder.kt | MediaMetadataRetriever frame pulls; measured in coverage-device.yml
-com/vanipy/bidik/DubMuxer.kt | MediaCodec + MediaMuxer; measured in coverage-device.yml
-com/vanipy/bidik/GifExporter.kt | MediaMetadataRetriever frame pulls + Bitmap encode; measured in coverage-device.yml
+com/vanipy/bidik/CaptureEngine.kt | Camera2 + MediaCodec + SurfaceTexture capture pipeline; measured by AppAudioRecorderTest in coverage-device.yml
+com/vanipy/bidik/ScreenRecordService.kt | MediaProjection foreground service (Activity, Notification, ProjectionManager); measured by ScreenRecordTest in coverage-device.yml
+com/vanipy/bidik/Mp4Trimmer.kt | MediaExtractor + MediaCodec + MediaMuxer; measured by Mp4TrimmerTest in coverage-device.yml
+com/vanipy/bidik/Mp4ExactTrimmer.kt | MediaCodec re-encode + Image frames; measured by Mp4ExactTrimmerTest in coverage-device.yml
+com/vanipy/bidik/Mp4VideoAudio.kt | MediaExtractor + MediaCodec + MediaMuxer muxing; measured by Mp4VideoAudioTest in coverage-device.yml
+com/vanipy/bidik/SoundCleaner.kt | MediaCodec + the Rnnoise JNI denoiser; measured by SoundCleanerTest in coverage-device.yml
+com/vanipy/bidik/Rnnoise.kt | JNI bindings to the native denoiser, loaded and driven through SoundCleaner; measured by SoundCleanerTest in coverage-device.yml
+com/vanipy/bidik/AppAudioRecorder.kt | AudioRecord + AudioPlaybackCaptureConfiguration; measured by AppAudioRecorderTest in coverage-device.yml
+com/vanipy/bidik/FrameDecoder.kt | MediaMetadataRetriever frame pulls; measured by FrameDecoderTest in coverage-device.yml
+com/vanipy/bidik/DubMuxer.kt | MediaCodec + MediaMuxer; measured by DubMuxerTest in coverage-device.yml
+com/vanipy/bidik/GifExporter.kt | MediaMetadataRetriever frame pulls + Bitmap encode; measured by ScreenRecordTest in coverage-device.yml
 com/vanipy/bidik/AudioLoudness.kt | MediaExtractor + MediaCodec + MediaMuxer re-encode of the audio track; measured by AudioLoudnessTest in coverage-device.yml
