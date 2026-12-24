@@ -15,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import java.io.File
 
 /**
  * What the export notification says, and what it says before there is anything
@@ -48,6 +49,60 @@ class ExportServiceNoticeTest {
 
     private fun textOf(n: Notification): String =
         n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+
+    /**
+     * A service that cannot become foreground says so and stops itself.
+     *
+     * Android refuses the promotion on some phones and in some states, and the
+     * fallback is that decoding pauses in the background instead. That fallback
+     * is a state worth holding the service to, so the promotion is a seam.
+     */
+    @Test
+    fun aServiceThatCannotBecomeForegroundSaysSoAndStops() {
+        val original = ExportService.startForegroundWith
+        ExportService.startForegroundWith = { _, _, _, _ ->
+            throw IllegalStateException("not allowed to be foreground")
+        }
+        try {
+            val controller = Robolectric.buildService(
+                ExportService::class.java,
+                Intent(ctx, ExportService::class.java)
+            ).create()
+            controller.startCommand(0, 0)
+
+            assertFalse("the gate must fall back", ExportService.keepAlive)
+            assertTrue(
+                "the service must stop itself rather than sit there",
+                shadowOf(controller.get()).isStoppedBySelf
+            )
+            val log = File(ctx.filesDir, "logs/events.log")
+            val text = if (log.exists()) log.readText() else ""
+            assertTrue("the refusal must be logged: $text", text.contains("service_failed"))
+        } finally {
+            ExportService.startForegroundWith = original
+        }
+    }
+
+    /**
+     * An export whose service will not start keeps going without it.
+     *
+     * This is the other half of the same fallback: if the context refuses to
+     * start the service at all, the export must not lose the gate that tells
+     * the decoder it may keep working.
+     */
+    @Test
+    fun anExportWhoseServiceWillNotStartFallsBack() {
+        val refusing = object : android.content.ContextWrapper(ctx) {
+            override fun startForegroundService(service: Intent?): android.content.ComponentName? =
+                throw IllegalStateException("no services here")
+        }
+        ExportService.begin(refusing, ExportProgress("Re-encoding MP4") { 0L })
+
+        assertFalse("the gate must fall back", ExportService.keepAlive)
+        val log = File(ctx.filesDir, "logs/events.log")
+        val text = if (log.exists()) log.readText() else ""
+        assertTrue("the refusal must be logged: $text", text.contains("service_failed"))
+    }
 
     @Test
     fun beforeAnyFrameItSaysWorking() {
