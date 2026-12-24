@@ -96,7 +96,8 @@ internal object AudioRoute {
      * hand this a source that throws, so that is what it takes.
      */
     internal interface Source {
-        fun inputDevices(): List<AudioDeviceInfo>
+        /** One entry per input device, carrying its type. */
+        fun inputDeviceTypes(): List<Int>
         /** One entry per other recorder, carrying its client audio source. */
         fun recordingSources(): List<Int>
         fun isBluetoothScoOn(): Boolean
@@ -106,34 +107,10 @@ internal object AudioRoute {
         fun streamMaxVolume(): Int
     }
 
-    private class ManagerSource(private val audio: AudioManager) : Source {
-        override fun inputDevices(): List<AudioDeviceInfo> =
-            audio.getDevices(AudioManager.GET_DEVICES_INPUTS).toList()
-
-        override fun recordingSources(): List<Int> =
-            audio.activeRecordingConfigurations.map { it.clientAudioSource }
-
-        override fun isBluetoothScoOn(): Boolean = audio.isBluetoothScoOn
-        override fun mode(): Int = audio.mode
-        override fun isMicrophoneMute(): Boolean = audio.isMicrophoneMute
-        override fun streamVolume(): Int = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-        override fun streamMaxVolume(): Int = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-    }
-
-    /**
-     * Reads the input path. [selectedType] is the device the recorder itself
-     * reports, when a recorder is open; 0 when this is read before one is.
-     */
-    fun snapshot(context: Context, selectedType: Int = 0): Snapshot {
-        val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            ?: return Snapshot(0, selectedType, false, false, false, false, -1, false, -1, -1, 0, 0)
-        return snapshot(ManagerSource(audio), selectedType)
-    }
-
     /** The reading itself, over any source. */
     internal fun snapshot(source: Source, selectedType: Int = 0): Snapshot {
         val inputs = try {
-            source.inputDevices()
+            source.inputDeviceTypes()
         } catch (_: Exception) {
             emptyList()
         }
@@ -149,15 +126,11 @@ internal object AudioRoute {
         return Snapshot(
             inputs = inputs.size,
             selected = selectedType,
-            bluetooth = inputs.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO },
-            wired = inputs.any {
-                it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-            },
-            usb = inputs.any {
-                it.type == AudioDeviceInfo.TYPE_USB_DEVICE ||
-                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
-            },
+            bluetooth = inputs.contains(AudioDeviceInfo.TYPE_BLUETOOTH_SCO),
+            wired = inputs.contains(AudioDeviceInfo.TYPE_WIRED_HEADSET) ||
+                inputs.contains(AudioDeviceInfo.TYPE_WIRED_HEADPHONES),
+            usb = inputs.contains(AudioDeviceInfo.TYPE_USB_DEVICE) ||
+                inputs.contains(AudioDeviceInfo.TYPE_USB_HEADSET),
             sco = try {
                 source.isBluetoothScoOn()
             } catch (_: Exception) {

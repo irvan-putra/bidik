@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -58,6 +59,23 @@ class AppAudioRecorderTest {
     fun startingBeforePreparingIsRefused() {
         val recorder = recorder(RecordingSink())
         recorder.start()
+    }
+
+    /**
+     * The input-path reading on a real audio service: AudioRouteReader is
+     * the half that talks to AudioManager, so this is where it is measured.
+     * Nothing here asserts what the route IS (that depends on the device);
+     * it asserts the reading completes and stays inside its documented
+     * shape, which is what the export and the log rely on.
+     */
+    @Test
+    fun theInputPathIsReadableOnARealAudioService() {
+        val reading = AudioRouteReader.snapshot(context)
+        assertTrue("no verdict for the input path", AudioRoute.verdict(reading).isNotBlank())
+        assertTrue(
+            "the export line lost its shape: ${AudioRoute.detail(reading)}",
+            AudioRoute.detail(reading).startsWith("inputs=")
+        )
     }
 
     @Test

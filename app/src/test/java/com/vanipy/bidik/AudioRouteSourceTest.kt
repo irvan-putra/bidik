@@ -18,7 +18,7 @@ class AudioRouteSourceTest {
 
     /** A source where every call works, until a test makes one fail. */
     private class Fake(
-        var devices: List<AudioDeviceInfo> = emptyList(),
+        var deviceTypes: List<Int> = emptyList(),
         var sources: List<Int> = emptyList(),
         var sco: Boolean = false,
         var modeValue: Int = AudioManager.MODE_NORMAL,
@@ -31,8 +31,8 @@ class AudioRouteSourceTest {
             if (throwOn == what) throw IllegalStateException("$what is unavailable")
         }
 
-        override fun inputDevices(): List<AudioDeviceInfo> {
-            check("devices"); return devices
+        override fun inputDeviceTypes(): List<Int> {
+            check("devices"); return deviceTypes
         }
 
         override fun recordingSources(): List<Int> {
@@ -104,6 +104,28 @@ class AudioRouteSourceTest {
         val max = AudioRoute.snapshot(Fake(throwOn = "maxVolume"))
         assertEquals(7, max.volume)
         assertEquals(-1, max.volumeMax)
+    }
+
+    @Test
+    fun everyInputDeviceKindIsRecognised() {
+        val bt = AudioRoute.snapshot(Fake(deviceTypes = listOf(AudioDeviceInfo.TYPE_BLUETOOTH_SCO)))
+        assertTrue(bt.bluetooth)
+
+        val wired = AudioRoute.snapshot(Fake(deviceTypes = listOf(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)))
+        assertTrue(wired.wired)
+
+        val headset = AudioRoute.snapshot(Fake(deviceTypes = listOf(AudioDeviceInfo.TYPE_WIRED_HEADSET)))
+        assertTrue(headset.wired)
+
+        val usb = AudioRoute.snapshot(Fake(deviceTypes = listOf(AudioDeviceInfo.TYPE_USB_HEADSET)))
+        assertTrue(usb.usb)
+
+        val usbDevice = AudioRoute.snapshot(Fake(deviceTypes = listOf(AudioDeviceInfo.TYPE_USB_DEVICE)))
+        assertTrue(usbDevice.usb)
+
+        val builtin = AudioRoute.snapshot(Fake(deviceTypes = listOf(AudioDeviceInfo.TYPE_BUILTIN_MIC)))
+        assertFalse(builtin.bluetooth || builtin.wired || builtin.usb)
+        assertEquals(1, builtin.inputs)
     }
 
     @Test
