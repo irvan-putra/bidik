@@ -21,14 +21,26 @@ internal class MicLevelRunner(
 
     internal val isRunning: Boolean get() = running
 
+    /**
+     * How the runner reads a level.
+     *
+     * A seam over [MicProbe.measure], the same shape as the screens': a JVM has
+     * no microphone, so without it the loop below never runs and its own states
+     * - the hold, the interrupt, the exit - cannot be reached.
+     */
+    internal var measure: (Int, Int, Int) -> Int = { source, ms, rate ->
+        MicProbe.measure(source, ms, rate)
+    }
+
     fun start() {
         if (running) return
         running = true
         thread = Thread({
             var held = 0
             var heldAt = 0L
+            try {
             while (running) {
-                val peak = MicProbe.measure(source, CHUNK_MS, sampleRate)
+                val peak = measure(source, CHUNK_MS, sampleRate)
                 val now = System.currentTimeMillis()
                 if (peak >= held || now - heldAt > LevelMeter.PEAK_HOLD_MS) {
                     held = peak
@@ -40,6 +52,13 @@ internal class MicLevelRunner(
                 } catch (_: InterruptedException) {
                     break
                 }
+            }
+            } finally {
+                // The loop leaving means the runner is not running, whatever
+                // stopped it. A thread that has gone must not be reported as
+                // live: the meter would look alive with nothing behind it, and
+                // a screen would think it had a microphone it does not.
+                running = false
             }
         }, "bidik-meter").apply { isDaemon = true; start() }
     }
