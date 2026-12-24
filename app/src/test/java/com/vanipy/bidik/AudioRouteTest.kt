@@ -128,7 +128,7 @@ class AudioRouteTest {
         val bare = object : android.content.ContextWrapper(context) {
             override fun getSystemService(name: String): Any? = null
         }
-        val s = AudioRoute.snapshot(bare, selectedType = 0)
+        val s = AudioRouteReader.snapshot(bare, selectedType = 0)
         assertEquals(0, s.inputs)
         assertEquals(-1, s.mode)
         assertEquals(-1, s.volume)
@@ -141,7 +141,7 @@ class AudioRouteTest {
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
         audio.isMicrophoneMute = true
 
-        val s = AudioRoute.snapshot(context, selectedType = AudioDeviceInfo.TYPE_BUILTIN_MIC)
+        val s = AudioRouteReader.snapshot(context, selectedType = AudioDeviceInfo.TYPE_BUILTIN_MIC)
         assertEquals(AudioDeviceInfo.TYPE_BUILTIN_MIC, s.selected)
         assertEquals(AudioManager.MODE_IN_COMMUNICATION, s.mode)
         assertTrue(s.micMute)

@@ -1124,7 +1124,7 @@ class DubActivity : AppCompatActivity() {
     }
 
     private fun logRoute(event: String, selectedType: Int) {
-        val snapshot = AudioRoute.snapshot(this, selectedType)
+        val snapshot = AudioRouteReader.snapshot(this, selectedType)
         DiagLog.log(this, "dub", event, detail = AudioRoute.detail(snapshot))
         DiagLog.log(this, "dub", event + "_verdict", detail = AudioRoute.verdict(snapshot))
     }

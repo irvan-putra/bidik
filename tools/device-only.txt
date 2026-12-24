@@ -28,3 +28,4 @@ com/vanipy/bidik/DubMuxer.kt | MediaCodec + MediaMuxer; measured by DubMuxerTest
 com/vanipy/bidik/GifExporter.kt | MediaMetadataRetriever frame pulls + Bitmap encode; measured by ScreenRecordTest in coverage-device.yml
 com/vanipy/bidik/LoopSampler.kt | MediaMetadataRetriever frame pulls and the luma grid reduction, split out of LoopAnalyzer so that file stays pure; measured by ScreenRecordTest in coverage-device.yml
 com/vanipy/bidik/AudioLoudness.kt | MediaExtractor + MediaCodec + MediaMuxer re-encode of the audio track; measured by AudioLoudnessTest in coverage-device.yml
+com/vanipy/bidik/AudioRouteReader.kt | Context.getSystemService + AudioManager device list and active recordings; the pure reading it feeds stays in AudioRoute.kt; measured by AppAudioRecorderTest in coverage-device.yml
