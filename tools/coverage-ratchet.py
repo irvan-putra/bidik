@@ -38,8 +38,26 @@ is what makes "only ever up" true instead of remembered.
 
 Usage
 -----
-    python3 tools/coverage-ratchet.py            # check (CI)
-    python3 tools/coverage-ratchet.py --update   # raise the baseline
+    python3 tools/coverage-ratchet.py                  # merged gate (CI, device + JVM)
+    python3 tools/coverage-ratchet.py --update         # raise the merged baseline
+    python3 tools/coverage-ratchet.py --mode jvm       # JVM gate (local and CI)
+    python3 tools/coverage-ratchet.py --mode jvm --update
+
+Two sets, one gate
+------------------
+Every source file is in exactly one of two sets, and both are held at 100%
+of instructions, branches, functions and lines:
+
+  * JVM-reachable - checked by --mode jvm against a JVM-only report, which
+    runs anywhere, including a host with no emulator.
+  * device-only   - checked by the merged gate in CI, because the code needs
+    a media codec, MediaProjection, AudioRecord or JNI and no JVM test can
+    reach it. Every one of those files is listed in tools/device-only.txt
+    with the device API it needs and where its coverage is measured.
+
+A source file in neither set fails the JVM check, so a new file cannot slip
+in unclassified. The device list is a map of where each file is checked, not
+a set of exemptions: those files still have to reach 100% in the merged run.
 """
 import argparse
 import json
@@ -49,41 +67,62 @@ import xml.etree.ElementTree as ET
 
 DEFAULT_REPORT = "app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml"
 DEFAULT_BASELINE = "tools/coverage-baseline.json"
+JVM_REPORT = "app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml"
+JVM_BASELINE = "tools/coverage-baseline-jvm.json"
+DEVICE_LIST = "tools/device-only.txt"
+
+COUNTERS = ("INSTRUCTION", "BRANCH", "FUNCTION", "LINE")
+LABEL = {"INSTRUCTION": "instructions", "BRANCH": "branches",
+         "FUNCTION": "functions", "LINE": "lines"}
 
 
 def read_report(path):
-    """Covered and total lines for every source file, plus the run total."""
+    """Missed and covered for every source file and for the run, per counter."""
     root = ET.parse(path).getroot()
     files = {}
     for pkg in root.iter("package"):
         pkg_name = pkg.get("name", "")
         for sf in pkg.iter("sourcefile"):
-            line = (0, 0)
+            counts = {t: (0, 0) for t in COUNTERS}
             for c in sf:
-                if c.tag == "counter" and c.get("type") == "LINE":
-                    line = (int(c.get("missed") or 0), int(c.get("covered") or 0))
-            files[pkg_name + "/" + sf.get("name")] = line[1]
-    total = (0, 0)
+                if c.tag == "counter" and c.get("type") in counts:
+                    counts[c.get("type")] = (int(c.get("missed") or 0),
+                                             int(c.get("covered") or 0))
+            files[pkg_name + "/" + sf.get("name")] = counts
+    total = {t: (0, 0) for t in COUNTERS}
     for c in root:
-        if c.tag == "counter" and c.get("type") == "LINE":
-            total = (int(c.get("missed") or 0), int(c.get("covered") or 0))
+        if c.tag == "counter" and c.get("type") in total:
+            total[c.get("type")] = (int(c.get("missed") or 0),
+                                    int(c.get("covered") or 0))
     return files, total
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--report", default=DEFAULT_REPORT)
-    ap.add_argument("--baseline", default=DEFAULT_BASELINE)
-    ap.add_argument("--update", action="store_true")
-    ap.add_argument("--force", action="store_true")
-    args = ap.parse_args()
+def read_device_list(path):
+    """`package/File.kt | the device API it needs and where it is measured`."""
+    entries = {}
+    with open(path) as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            name, _, why = line.partition("|")
+            entries[name.strip()] = why.strip()
+    return entries
 
+
+def summary(total):
+    return ", ".join(f"{total[t][1]}/{total[t][0] + total[t][1]} {LABEL[t]}"
+                     for t in COUNTERS)
+
+
+def check_merged(args):
     if not os.path.exists(args.report):
         print(f"no merged report at {args.report}: the device step produced nothing to check")
         return 1
     files, total = read_report(args.report)
-    covered_total = total[1]
-    lines_total = total[0] + total[1]
+    covered = {n: c["LINE"][1] for n, c in files.items()}
+    covered_total = total["LINE"][1]
+    lines_total = sum(total["LINE"])
 
     if args.update:
         try:
@@ -91,11 +130,11 @@ def main():
                 old = json.load(fh)
         except FileNotFoundError:
             old = {"files": {}, "total": 0}
-        lowered = [n for n, c in files.items() if c < old["files"].get(n, 0)]
-        gone = [n for n in old["files"] if n not in files]
+        lowered = [n for n, c in covered.items() if c < old["files"].get(n, 0)]
+        gone = [n for n in old["files"] if n not in covered]
         if (lowered or covered_total < old["total"] or gone) and not args.force:
             for n in lowered:
-                print(f"refusing to lower {n}: {old['files'][n]} -> {files[n]}")
+                print(f"refusing to lower {n}: {old['files'][n]} -> {covered[n]}")
             if covered_total < old["total"]:
                 print(f"refusing to lower the total: {old['total']} -> {covered_total}")
             for n in gone:
@@ -103,9 +142,10 @@ def main():
             print("A ratchet only goes up. Fix the regression, or use --force for a deletion.")
             return 1
         with open(args.baseline, "w") as fh:
-            json.dump({"total": covered_total, "files": dict(sorted(files.items()))}, fh, indent=1)
+            json.dump({"total": covered_total, "files": dict(sorted(covered.items()))},
+                      fh, indent=1)
             fh.write("\n")
-        print(f"baseline written: {covered_total}/{lines_total} lines, {len(files)} files")
+        print(f"baseline written: {covered_total}/{lines_total} lines, {len(covered)} files")
         return 0
 
     try:
@@ -115,25 +155,20 @@ def main():
         print(f"no baseline at {args.baseline}: run with --update once, deliberately")
         return 1
 
-    problems = []
-    for name in sorted(files):
-        covered = files[name]
+    problems, behind = [], []
+    for name in sorted(covered):
+        c = covered[name]
         recorded = base["files"].get(name)
-        if covered == 0:
+        if c == 0:
             problems.append(f"{name}: 0 covered lines")
-        elif recorded is not None and covered < recorded:
-            problems.append(f"{name}: {recorded} -> {covered} covered lines")
+        elif recorded is not None and c < recorded:
+            problems.append(f"{name}: {recorded} -> {c} covered lines")
+        if recorded is None:
+            behind.append(f"{name}: not in the baseline ({c} covered lines)")
+        elif c > recorded:
+            behind.append(f"{name}: {recorded} -> {c} covered lines")
     if covered_total < base["total"]:
         problems.append(f"total: {base['total']} -> {covered_total} covered lines")
-
-    behind = []
-    for name in sorted(files):
-        covered = files[name]
-        recorded = base["files"].get(name)
-        if recorded is None:
-            behind.append(f"{name}: not in the baseline ({covered} covered lines)")
-        elif covered > recorded:
-            behind.append(f"{name}: {recorded} -> {covered} covered lines")
     if covered_total > base["total"]:
         behind.append(f"total: {base['total']} -> {covered_total} covered lines")
 
@@ -144,21 +179,123 @@ def main():
             print("  " + p)
         print("Nothing may drop and nothing may sit at zero. Raise it, do not lower the gate.")
         return 1
-
     if behind:
         print(f"coverage ratchet did not rise ({covered_total}/{lines_total} lines now, "
               f"{base['total']} recorded)")
         for b in behind:
             print("  " + b)
         print("Coverage went up and the record did not follow. Run "
-              "tools/coverage-ratchet.py --update and commit tools/coverage-baseline.json "
-              "in the same change.")
+              "tools/coverage-ratchet.py --update and commit the baseline in the same change.")
         return 1
-
-    print(f"coverage ratchet ok: {covered_total}/{lines_total} lines "
-          f"({100.0 * covered_total / lines_total:.2f}%), {len(files)} files, "
+    print(f"coverage ratchet ok: {covered_total}/{lines_total} lines, {len(covered)} files, "
           f"every file at or above its record")
     return 0
+
+
+def check_jvm(args):
+    if not os.path.exists(args.report):
+        print(f"no JVM report at {args.report}: run :app:jacocoTestReport first")
+        return 1
+    files, total = read_report(args.report)
+    device = read_device_list(args.device_list)
+    jvm_files = {n: c for n, c in files.items() if n not in device}
+
+    stale = [n for n in device if n not in files]
+    if stale:
+        print("tools/device-only.txt lists files the report does not have:")
+        for n in stale:
+            print(f"  {n}")
+        print("Delete the entry if the file is gone, or fix its path.")
+        return 1
+
+    if args.update:
+        try:
+            with open(args.baseline) as fh:
+                old = json.load(fh)
+        except FileNotFoundError:
+            old = {"files": {}}
+        lowered = []
+        for n, c in jvm_files.items():
+            for t in COUNTERS:
+                if c[t][1] < old["files"].get(n, {}).get(t, 0):
+                    lowered.append(f"{n} {LABEL[t]}: {old['files'][n][t]} -> {c[t][1]}")
+        if lowered and not args.force:
+            print("refusing to lower the JVM baseline:")
+            for n in lowered:
+                print("  " + n)
+            print("A ratchet only goes up. Fix the regression, or use --force for a deletion.")
+            return 1
+        with open(args.baseline, "w") as fh:
+            json.dump({"files": {n: {t: c[t][1] for t in COUNTERS}
+                                 for n, c in sorted(jvm_files.items())}}, fh, indent=1)
+            fh.write("\n")
+        print(f"JVM baseline written: {len(jvm_files)} files, "
+              f"{sum(c['LINE'][1] for c in jvm_files.values())} covered lines")
+        return 0
+
+    try:
+        with open(args.baseline) as fh:
+            base = json.load(fh)
+    except FileNotFoundError:
+        print(f"no JVM baseline at {args.baseline}: run with --mode jvm --update once, "
+              f"deliberately")
+        return 1
+
+    unclassified = [n for n in sorted(jvm_files) if n not in base["files"]]
+    short, dropped = [], []
+    for n in sorted(jvm_files):
+        c = jvm_files[n]
+        for t in COUNTERS:
+            missed = c[t][0]
+            if missed:
+                short.append(f"{n} {LABEL[t]}: {missed} not covered")
+            recorded = base["files"].get(n, {}).get(t)
+            if recorded is not None and c[t][1] < recorded:
+                dropped.append(f"{n} {LABEL[t]}: {recorded} -> {c[t][1]} covered")
+
+    if unclassified:
+        print("these source files are in neither set: not in the JVM baseline and not in "
+              "tools/device-only.txt")
+        for n in unclassified:
+            print(f"  {n}")
+        print("Classify it: add it to the device list with the device API it needs, or "
+              "record it with --mode jvm --update.")
+        return 1
+    if dropped:
+        print("the JVM gate dropped:")
+        for d in dropped:
+            print("  " + d)
+        return 1
+    if short:
+        print(f"the JVM gate is not at 100% yet: {len(short)} counters short "
+              f"across {len({x.split(' ')[0] for x in short})} files")
+        for x in short:
+            print("  " + x)
+        print(f"{len(device)} files are device-only and checked by the merged gate in CI.")
+        return 1
+
+    jvm_total = {t: (0, sum(c[t][1] for c in jvm_files.values())) for t in COUNTERS}
+    print(f"JVM gate ok at 100%: {summary(jvm_total)}, {len(jvm_files)} files; "
+          f"{len(device)} device-only files are checked by the merged gate in CI")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=("merged", "jvm"), default="merged")
+    ap.add_argument("--report")
+    ap.add_argument("--baseline")
+    ap.add_argument("--device-list", default=DEVICE_LIST)
+    ap.add_argument("--update", action="store_true")
+    ap.add_argument("--force", action="store_true")
+    args = ap.parse_args()
+    if args.mode == "jvm":
+        args.report = args.report or JVM_REPORT
+        args.baseline = args.baseline or JVM_BASELINE
+        return check_jvm(args)
+    args.report = args.report or DEFAULT_REPORT
+    args.baseline = args.baseline or DEFAULT_BASELINE
+    return check_merged(args)
 
 
 if __name__ == "__main__":
