@@ -279,6 +279,42 @@ class ScreenRecordTest {
             before, recordingsPresent())
     }
 
+    /**
+     * A take whose partial file disappears ends as failed, not saved.
+     *
+     * The sibling of the cancel test: same branch of the finish path, the other
+     * arm. ScreenRecordService deletes the partial and broadcasts STATE_FAILED
+     * when there is nothing left to move into place. Deleting the .part file
+     * while the recorder is writing is a real thing that happens - storage
+     * cleared under a running take - and it is deterministic, unlike waiting for
+     * a take to come out empty by itself.
+     */
+    @Test
+    fun aTakeWhosePartialVanishesReportsFailedInsteadOfSaved() {
+        val states = recordStatusStates()
+        val before = recordingsPresent()
+        launchMain()
+        clickAppButton("Screen recording")
+        startCapture()
+        clickFirstSystemOption(10_000, "Entire screen")
+        val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
+        assertTrue("consent dialog never appeared: " + windowDump(), accepted)
+        assertTrue("recording never started: $states",
+            waitForState(states, ScreenRecordService.STATE_RECORDING, 15_000))
+
+        Thread.sleep(1_000)
+        val partials = context.cacheDir.listFiles { f -> f.name.endsWith(".part") } ?: emptyArray()
+        assertTrue("expected a partial file to be written, found none in " +
+            context.cacheDir.absolutePath, partials.isNotEmpty())
+        partials.forEach { it.delete() }
+
+        waitForStopControl().click()
+        assertTrue("a take whose partial vanished must report failure, saw $states",
+            waitForState(states, ScreenRecordService.STATE_FAILED, 20_000))
+        assertEquals("a failed take must leave no recording behind",
+            before, recordingsPresent())
+    }
+
     @Test
     fun delayedStartTrimsClipStart() {
         RecordOptions.setDelaySeconds(context, 5)
