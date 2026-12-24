@@ -708,6 +708,25 @@ class DubActivity : AppCompatActivity() {
         scriptScroll.requestLayout()
     }
 
+    /**
+     * What saving the script does, and the words it left on the picture.
+     *
+     * The dialog is only a way to type: the decision is here, so it can be
+     * checked without a window. Save keeps the words, puts them on the picture,
+     * brings the overlay back if he had hidden it, and starts the words at the
+     * top - a Save that only wrote the preference would leave him reading the
+     * old words.
+     */
+    internal fun scriptSaved(words: String): String {
+        TeleprompterScript.set(this, words)
+        promptText.text = words
+        scriptHidden = false
+        hideScriptBtn.text = "Hide"
+        applyScriptLayout()
+        scriptScroll.scrollTo(0, 0)
+        return promptText.text.toString()
+    }
+
     private fun editScript() {
         val field = EditText(this).apply {
             setText(TeleprompterScript.get(this@DubActivity))
@@ -719,15 +738,7 @@ class DubActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("script")
             .setView(field)
-            .setPositiveButton("Save") { _, _ ->
-                val text = field.text.toString()
-                TeleprompterScript.set(this, text)
-                promptText.text = text
-                scriptHidden = false
-                hideScriptBtn.text = "Hide"
-                applyScriptLayout()
-                scriptScroll.scrollTo(0, 0)
-            }
+            .setPositiveButton("Save") { _, _ -> scriptSaved(field.text.toString()) }
             .setNegativeButton("Cancel", null)
             .show()
     }
