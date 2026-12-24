@@ -748,7 +748,7 @@ class MainActivity : AppCompatActivity() {
                 DiagLog.log(this@MainActivity, "loop", "sequential-failed")
             }
             val final: LoopAnalyzer.Analysis = analysis ?: try {
-                LoopAnalyzer.analyze(
+                analyzeLoopBySeeking(
                     clipMs = clipMs,
                     maskTopFraction = if (bands != null && metrics.heightPixels > 0) {
                         bands.topPx.toFloat() / metrics.heightPixels
@@ -756,12 +756,7 @@ class MainActivity : AppCompatActivity() {
                     maskBottomFraction = if (bands != null && metrics.heightPixels > 0) {
                         bands.bottomPx.toFloat() / metrics.heightPixels
                     } else 0f,
-                    sampler = { timeUs ->
-                        FrameDecoder.frameAt(
-                            path, timeUs, 320,
-                            FrameDecoder.PRIORITY_ANALYSIS
-                        )?.let { LoopSampler.gridOf(it) }
-                    },
+                    source = RetrieverFrameSource(file, FrameDecoder.PRIORITY_ANALYSIS),
                     onProgress = { sampled, total -> reportProgress("sampling", sampled, total) },
                     onStage = { stage, done, total -> reportProgress(stage, done, total) },
                     shouldStop = { searchCancelled.get() }
@@ -1184,3 +1179,30 @@ class MainActivity : AppCompatActivity() {
         const val EXPORT_MARKER = "mp4-export-running"
     }
 }
+
+/**
+ * The seek fallback for a clip the one-decode pass could not read: the search
+ * samples through a [FrameSource] instead of a decoder it opens itself. Split
+ * out of the trim screen so a JVM test can hand it a fake source and prove the
+ * fallback without a media file.
+ */
+internal fun analyzeLoopBySeeking(
+    clipMs: Long,
+    maskTopFraction: Float,
+    maskBottomFraction: Float,
+    source: FrameSource,
+    onProgress: (sampled: Int, total: Int) -> Unit = { _, _ -> },
+    onStage: (stage: String, done: Int, total: Int) -> Unit = { _, _, _ -> },
+    shouldStop: () -> Boolean = { false },
+): LoopAnalyzer.Analysis = LoopAnalyzer.analyze(
+    sampler = { timeUs -> source.frameAt(timeUs, ANALYSIS_FRAME_WIDTH)?.let { LoopSampler.gridOf(it) } },
+    clipMs = clipMs,
+    maskTopFraction = maskTopFraction,
+    maskBottomFraction = maskBottomFraction,
+    onProgress = onProgress,
+    onStage = onStage,
+    shouldStop = shouldStop,
+)
+
+/** Width the analysis decodes at: small enough to be cheap, large enough to match. */
+private const val ANALYSIS_FRAME_WIDTH = 320
