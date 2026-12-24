@@ -262,4 +262,49 @@ class RecordingStoreTest {
         assertTrue(RecordingStore.newLouderFile(context).name.endsWith("-louder.mp4"))
         assertTrue(RecordingStore.newDubFile(context).name.endsWith("-dub.mp4"))
     }
+
+    @Test
+    fun aStoreWithNoDirectoryListsNothing() {
+        // Nothing has been recorded yet, so the directory does not exist and
+        // listFiles() answers null rather than an empty array.
+        assertFalse(RecordingStore.dir(context()).exists())
+        assertTrue(RecordingStore.list(context()).isEmpty())
+        assertTrue(RecordingStore.listSharable(context()).isEmpty())
+    }
+
+    @Test
+    fun sharableListingSkipsFilesTheShareSheetCannotUse() {
+        val dir = RecordingStore.dir(context())
+        write(File(dir, "bidik-20260304-050607.mp4"))
+        write(File(dir, "bidik-20260304-050607.gif"))
+        write(File(dir, "bidik-20260304-050607.motion.csv"))
+        write(File(dir, "scratch.tmp"))
+        val names = RecordingStore.listSharable(context()).map { it.name }.toSet()
+        assertEquals(
+            setOf("bidik-20260304-050607.mp4", "bidik-20260304-050607.gif",
+                "bidik-20260304-050607.motion.csv"),
+            names
+        )
+    }
+
+    @Test
+    fun deletingAnExportLeavesNoSidecarToRemove() {
+        val dir = RecordingStore.dir(context())
+        write(File(dir, "bidik-20260304-050607.gif"))
+        assertTrue(RecordingStore.delete(context(), "bidik-20260304-050607.gif"))
+        assertFalse(File(dir, "bidik-20260304-050607.gif").exists())
+    }
+
+    @Test
+    fun aDirectoryInsideTheStoreIsNotAListing() {
+        val dir = RecordingStore.dir(context())
+        dir.mkdirs()
+        File(dir, "nested").mkdirs()
+        write(File(dir, "bidik-20260304-050607.mp4"))
+        write(File(dir, "bidik-20260304-050607.tmp"))
+        assertEquals(listOf("bidik-20260304-050607.mp4"),
+            RecordingStore.list(context()).map { it.name })
+        assertEquals(listOf("bidik-20260304-050607.mp4"),
+            RecordingStore.listSharable(context()).map { it.name })
+    }
 }
