@@ -110,20 +110,20 @@
   },
   "com/vanipy/bidik/DubActivity.kt": {
    "INSTRUCTION": {
-    "covered": 3068,
-    "total": 4283
+    "covered": 3753,
+    "total": 4278
    },
    "BRANCH": {
-    "covered": 142,
-    "total": 276
+    "covered": 178,
+    "total": 264
    },
    "METHOD": {
-    "covered": 89,
-    "total": 119
+    "covered": 106,
+    "total": 126
    },
    "LINE": {
-    "covered": 598,
-    "total": 840
+    "covered": 733,
+    "total": 837
    }
   },
   "com/vanipy/bidik/DubAudio.kt": {
@@ -198,6 +198,24 @@
     "total": 50
    }
   },
+  "com/vanipy/bidik/DubVideoFit.kt": {
+   "INSTRUCTION": {
+    "covered": 87,
+    "total": 87
+   },
+   "BRANCH": {
+    "covered": 15,
+    "total": 18
+   },
+   "METHOD": {
+    "covered": 5,
+    "total": 5
+   },
+   "LINE": {
+    "covered": 10,
+    "total": 10
+   }
+  },
   "com/vanipy/bidik/ExportProgress.kt": {
    "INSTRUCTION": {
     "covered": 493,
@@ -236,7 +254,7 @@
   },
   "com/vanipy/bidik/ExportService.kt": {
    "INSTRUCTION": {
-    "covered": 235,
+    "covered": 270,
     "total": 312
    },
    "BRANCH": {
@@ -244,11 +262,11 @@
     "total": 18
    },
    "METHOD": {
-    "covered": 9,
+    "covered": 12,
     "total": 13
    },
    "LINE": {
-    "covered": 45,
+    "covered": 53,
     "total": 63
    }
   },
