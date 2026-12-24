@@ -191,7 +191,8 @@ def check_merged(args):
             for n in lowered:
                 print("  " + n)
         with open(args.baseline, "w") as fh:
-            json.dump({"files": {n: {t: {"covered": c[t][1], "total": sum(c[t])}
+            json.dump({"classes": sorted(files),
+                       "files": {n: {t: {"covered": c[t][1], "total": sum(c[t])}
                                      for t in COUNTERS}
                                  for n, c in sorted(files.items())}}, fh, indent=1)
             fh.write("\n")
@@ -205,6 +206,28 @@ def check_merged(args):
     except FileNotFoundError:
         print(f"no merged baseline at {args.baseline}: run with --update once, deliberately")
         return 1
+
+    # What the baseline measured, not only what it computed. A run that
+    # measures a different set of classes is a different fault from coverage
+    # falling, and reporting it as a drop sends the reader looking for a test
+    # that was never lost. The set is recorded on --update; a baseline written
+    # before it existed cannot be compared this way and says so.
+    recorded = base.get("classes")
+    if recorded is not None:
+        now = sorted(files)
+        added = [n for n in now if n not in set(recorded)]
+        missing = [n for n in recorded if n not in set(files)]
+        if added or missing:
+            print(f"the report measured a different set of classes than the baseline "
+                  f"({summary(total)})")
+            for n in added:
+                print(f"  {n}: in this report, not in the baseline")
+            for n in missing:
+                print(f"  {n}: in the baseline, not in this report")
+            print("This is not a coverage drop and the per-file comparison is skipped: "
+                  "the two runs did not measure the same code. Record a baseline only "
+                  "from a run whose class set you can vouch for.")
+            return 1
 
     zero, dropped, behind = [], [], []
     for n in sorted(files):
