@@ -140,6 +140,28 @@ class DubControlsTest {
         assertTrue("the screen says what the microphone is doing", activity.meterNoteForTest().isNotBlank())
         assertEquals("the meter shows no number before a reading", "", activity.meterLabelForTest())
 
+        // The peak marker holds the loudest moment for a moment, so a quiet
+        // reading right after a loud one must not drop it. Both arms of that
+        // decision are reached here: the loud reading takes the hold, the quiet
+        // one does not. Left to the idle meter, the quiet arm was reached only
+        // when its background thread happened to push a lower peak, which is
+        // why this counter moved between two whole-suite runs on the same code.
+        activity.showMeterForTest(8_000)
+        assertEquals("a loud reading is called good", "good", activity.meterLabelForTest())
+        val heldAfterLoud = activity.meterPeakPercentForTest()
+        assertTrue("a loud reading moves the peak marker", heldAfterLoud > 0)
+        activity.showMeterForTest(10)
+        assertEquals(
+            "a quiet reading says so",
+            "too quiet - speak up or move closer",
+            activity.meterLabelForTest()
+        )
+        assertEquals(
+            "the peak marker keeps the loudest moment",
+            heldAfterLoud,
+            activity.meterPeakPercentForTest()
+        )
+
         // A countdown is a state the screen shows and the user watches.
         activity.showCountdownForTest(3)
         assertTrue("a countdown is counting", activity.isCountingForTest)
