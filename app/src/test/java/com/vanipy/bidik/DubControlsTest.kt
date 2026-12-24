@@ -138,7 +138,11 @@ class DubControlsTest {
         // The note is never blank: it says what the microphone is doing, first
         // that it is being checked, then what it hears.
         assertTrue("the screen says what the microphone is doing", activity.meterNoteForTest().isNotBlank())
-        assertEquals("the meter shows no number before a reading", "", activity.meterLabelForTest())
+        // The meter's own label is deliberately not asserted here: the idle
+        // meter is reading the microphone, so whether a reading has landed by
+        // this line is a race, and it landed in the full suite and not in this
+        // class alone. "No verdict before there is a reading" is asserted where
+        // it is deterministic, on create in DubOpenTest before the meter starts.
 
         // The peak marker holds the loudest moment for a moment, so a quiet
         // reading right after a loud one must not drop it. Both arms of that
