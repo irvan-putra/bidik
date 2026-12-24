@@ -593,7 +593,7 @@ class DubActivity : AppCompatActivity() {
     }
 
     private fun openPlayer(file: File) {
-        val mp = MediaPlayer()
+        val mp = newPlayer()
         player = mp
         try {
             mp.setAudioAttributes(
@@ -645,6 +645,16 @@ class DubActivity : AppCompatActivity() {
             surfaceAttached = false
         }
     }
+
+    /**
+     * The player the screen opens its recording in.
+     *
+     * A seam, the same shape as the muxer: the screen takes the player it is
+     * handed and defaults to a real one. Prepare, the size report, the error
+     * and the surface all hang off this object, and none of them can be driven
+     * off a phone from a JVM without it.
+     */
+    internal var newPlayer: () -> MediaPlayer = { MediaPlayer() }
 
     /** The last fit the screen applied to the picture; the tests read it. */
     internal var lastFitForTest: DubVideoFit.Fit? = null
