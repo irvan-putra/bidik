@@ -589,7 +589,14 @@ class DubActivity : AppCompatActivity() {
 
     // ---- picture -------------------------------------------------------
 
-    private fun readRotation(file: File) {
+    /**
+     * Reads the file's own rotation, or treats it as upright.
+     *
+     * Internal because a file whose metadata cannot be read is a state worth
+     * holding the screen to: it must not crash, and it must draw the picture
+     * the right way up rather than turning it by whatever the last file said.
+     */
+    internal fun readRotation(file: File) {
         val retriever = MediaMetadataRetriever()
         try {
             retriever.setDataSource(file.absolutePath)
