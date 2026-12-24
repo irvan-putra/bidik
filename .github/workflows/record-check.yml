@@ -25,6 +25,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      # The upgrade-retention leg builds the v0.1.3 tag, whose denoiser is a
+      # Chaquopy module that insists on Python 3.10 and fails the build
+      # without it ("Couldn't find Python 3.10", run 51531229304). The
+      # runner image no longer ships 3.10, so the leg could not run at all
+      # and this workflow went red before it ever reached the loop check.
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.10'
       - name: Enable KVM (hardware acceleration) or stop
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
