@@ -202,6 +202,16 @@ class DubActivity : AppCompatActivity() {
     /** Where the clock reads from; the tests replace this. */
     internal var positionSource: () -> Long = { player?.currentPosition?.toLong() ?: 0L }
 
+    /**
+     * The muxer the save runs through.
+     *
+     * A seam, because the encoder cannot run off a phone: without it the success
+     * side of the save - the progress line, the result the screen hands back and
+     * the screen closing itself - is only ever measured on a device.
+     */
+    internal var dubMuxer: (File, DubSpool, File, Boolean, ((Long, Long) -> Unit)?) -> DubMuxer.Result =
+        { source, spool, target, boost, onProgress -> DubMuxer.dub(source, spool, target, boost, onProgress) }
+
     /** When this screen started opening, so the ready line can carry the cost. */
     private var openedAt = 0L
 
@@ -1381,8 +1391,8 @@ class DubActivity : AppCompatActivity() {
         scope.launch(Dispatchers.Default) {
             val started = System.currentTimeMillis()
             try {
-                val result = DubMuxer.dub(
-                    source, spool, target, boost = boostVoice.isChecked
+                val result = dubMuxer(
+                    source, spool, target, boostVoice.isChecked
                 ) { done, total ->
                     val percent = if (total > 0) (done * 100L / total).toInt() else 0
                     launch(Dispatchers.Main) {
