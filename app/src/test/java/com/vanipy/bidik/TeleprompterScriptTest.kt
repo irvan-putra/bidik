@@ -86,6 +86,34 @@ class TeleprompterScriptTest {
     }
 
     @Test
+    fun theSpokenCheckRemembersWhichSourceRatedBest() {
+        // The take prefers the source that measured well while he spoke;
+        // both halves of that reading have to survive the round trip.
+        TeleprompterScript.setSpokenCheck(context, source = 1, peak = 8421)
+        assertEquals(1, TeleprompterScript.spokenSource(context))
+        assertEquals(8421, TeleprompterScript.spokenPeak(context))
+
+        TeleprompterScript.setSpokenCheck(context, source = 0, peak = 300)
+        assertEquals(0, TeleprompterScript.spokenSource(context))
+        assertEquals(300, TeleprompterScript.spokenPeak(context))
+    }
+
+    @Test
+    fun anUnratedMicrophoneReadsAsTheFirstSourceAtZero() {
+        // Nothing stored yet: the first source, no reading. A missing
+        // preference must never read as a rating nobody took.
+        assertEquals(0, TeleprompterScript.spokenSource(context))
+        assertEquals(0, TeleprompterScript.spokenPeak(context))
+    }
+
+    @Test
+    fun theTextSizeIsKeptBetweenSessions() {
+        assertEquals(26f, TeleprompterScript.textSize(context), 0.01f)
+        TeleprompterScript.setTextSize(context, 34.5f)
+        assertEquals(34.5f, TeleprompterScript.textSize(context), 0.01f)
+    }
+
+    @Test
     fun theScrollIsPacedToTheVideoItIsReadOver() {
         // 1,000 px of travel on a 14 s video: the text reaches its end as
         // the picture does, instead of running at the 20 s camera pace.

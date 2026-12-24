@@ -84,8 +84,11 @@ object TeleprompterScript {
 
     /** The stored script, or empty when nothing has been typed yet. */
     fun get(context: Context): String =
+        // getString's own default covers the missing key, and a stored
+        // null is not a thing SharedPreferences holds (putString null
+        // removes the key), so the old .orEmpty() arm could never run.
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_SCRIPT, "").orEmpty()
+            .getString(KEY_SCRIPT, "")!!
 
     fun set(context: Context, text: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
