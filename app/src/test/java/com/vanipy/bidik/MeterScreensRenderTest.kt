@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -136,6 +137,83 @@ class MeterScreensRenderTest {
         val title = findTextViewStarting(root, "Dub ")
         assertTrue("the header title must be there", title != null)
         assertEquals("the header must hold on one line", 1, title!!.lineCount)
+        mp4.delete()
+    }
+
+    /**
+     * The picture is fitted inside its box, and the player's reports are what
+     * the screen acts on.
+     *
+     * The fit itself is [DubVideoFit]'s, checked without a phone; what is
+     * checked here is that the screen hands the player's numbers to it and
+     * draws the result, and that a player that reports nothing changes nothing.
+     */
+    @Test
+    fun theDubPictureIsFittedInsideItsBox() {
+        val dir = RecordingStore.dir(app())
+        dir.mkdirs()
+        val mp4 = File(dir, "bidik-20261216-202311-fit.mp4").apply {
+            writeBytes(ByteArray(2_048) { 1 })
+        }
+        shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowMediaPlayer.addMediaInfo(
+            org.robolectric.shadows.util.DataSource.toDataSource(mp4.absolutePath),
+            ShadowMediaPlayer.MediaInfo(20_000, 0)
+        )
+        val activity = Robolectric.buildActivity(
+            DubActivity::class.java,
+            Intent(app(), DubActivity::class.java).putExtra(DubActivity.EXTRA_SOURCE, mp4.name)
+        ).setup().get()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        render(activity, "bidik-dub-fit.png")
+
+        activity.videoSizeReported(1_920, 1_080)
+        val fit = activity.lastFitForTest
+        assertTrue("a reported size must be fitted", fit != null)
+        assertTrue(
+            "exactly one axis is at full scale: $fit",
+            (fit!!.scaleX == 1f) != (fit.scaleY == 1f)
+        )
+        val shrunk = if (fit.scaleX == 1f) fit.scaleY else fit.scaleX
+        assertTrue("the picture must fit inside the box, not overflow it: $fit", shrunk in 0.01f..1f)
+
+        activity.videoSizeReported(0, 0)
+        assertEquals("a size of nothing must not be fitted", fit, activity.lastFitForTest)
+        mp4.delete()
+    }
+
+    /**
+     * A player that fails says the recording could not be played.
+     *
+     * This is the arm that turns a broken file into words instead of a screen
+     * that sits on 0:00 with a Play button that does nothing.
+     */
+    @Test
+    fun aPlayerFailureSaysTheRecordingCouldNotBePlayed() {
+        val dir = RecordingStore.dir(app())
+        dir.mkdirs()
+        val mp4 = File(dir, "bidik-20261216-202312-failed.mp4").apply {
+            writeBytes(ByteArray(2_048) { 1 })
+        }
+        shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowMediaPlayer.addMediaInfo(
+            org.robolectric.shadows.util.DataSource.toDataSource(mp4.absolutePath),
+            ShadowMediaPlayer.MediaInfo(20_000, 0)
+        )
+        val activity = Robolectric.buildActivity(
+            DubActivity::class.java,
+            Intent(app(), DubActivity::class.java).putExtra(DubActivity.EXTRA_SOURCE, mp4.name)
+        ).setup().get()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        activity.playerFailed(-1004)
+        assertTrue(
+            "a failed player must say so, said: '${activity.statusTextForTest()}'",
+            activity.statusTextForTest().contains("could not be played for dubbing")
+        )
+        val log = File(app().filesDir, "logs/events.log")
+        val lines = if (log.exists()) log.readText() else ""
+        assertTrue("the failure must be logged with its code: $lines", lines.contains("play-failed"))
         mp4.delete()
     }
 
