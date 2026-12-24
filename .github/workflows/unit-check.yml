@@ -115,3 +115,19 @@ jobs:
             app/build/test-results/testDebugUnitTest/
             **/bidik-*.png
           if-no-files-found: error
+      # The JVM report itself, so a rise can be recorded from a measurement made
+      # with the whole suite. Until now the report existed only inside the job,
+      # which left two bad options for recording a rise: a local run, whose
+      # report holds only the classes that run happened to execute, or no record
+      # at all. A one-class local report reads far below the record for a file
+      # the other classes cover, and recording from it would either fail the gate
+      # for a drop that never happened or raise a record above what the code
+      # really covers.
+      - name: Upload the JVM coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: jvm-coverage-report
+          path: |
+            app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml
+          if-no-files-found: warn
