@@ -326,11 +326,11 @@
   },
   "com/vanipy/bidik/LoopAnalyzer.kt": {
    "INSTRUCTION": {
-    "covered": 906,
+    "covered": 919,
     "total": 1048
    },
    "BRANCH": {
-    "covered": 87,
+    "covered": 89,
     "total": 116
    },
    "METHOD": {
@@ -338,7 +338,7 @@
     "total": 20
    },
    "LINE": {
-    "covered": 127,
+    "covered": 128,
     "total": 139
    }
   },
