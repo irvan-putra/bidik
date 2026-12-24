@@ -408,7 +408,7 @@ class ScreenRecordTest {
             probe.setDataSource(recording.absolutePath)
             val topForProbe = result.candidates.first()
             for (pair in listOf("start" to topForProbe.startMs, "end" to topForProbe.endMs)) {
-                val g = LoopAnalyzer.sampleGrid(probe, pair.second * 1000L)
+                val g = LoopSampler.sampleGrid(probe, pair.second * 1000L)
                 if (g != null) {
                     val px = IntArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { i ->
                         val v = g[i].toInt() and 0xFF

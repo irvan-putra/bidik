@@ -1,7 +1,5 @@
 package com.vanipy.bidik
 
-import android.graphics.Bitmap
-import android.media.MediaMetadataRetriever
 import java.io.File
 
 /**
@@ -129,16 +127,17 @@ object LoopAnalyzer {
         shouldStop: (() -> Boolean)? = null,
         budgetMs: Long = Long.MAX_VALUE
     ): Analysis {
-        val retriever = if (sampler == null) MediaMetadataRetriever() else null
+        var owned: LoopSampler? = null
         val startedMs = System.currentTimeMillis()
         var stoppedEarly = false
         var cancelled = false
         try {
-            retriever?.setDataSource(src.absolutePath)
-            val sample: (Long) -> ByteArray? = sampler
-                ?: { timeUs -> sampleGrid(retriever!!, timeUs) }
-            val clipMs = durationMs ?: retriever
-                ?.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            if (sampler == null) {
+                owned = LoopSampler()
+                owned.open(src)
+            }
+            val sample: (Long) -> ByteArray? = sampler ?: { timeUs -> owned!!.gridAt(timeUs) }
+            val clipMs = durationMs ?: owned?.durationMs()
                 ?: return Analysis(LoopFinder.Result(emptyList(), null), 0, 0, false, false)
             val stepMs = 1000L / COARSE_FPS
             val frameCount = ((clipMs / stepMs).toInt() + 1).coerceAtMost(MAX_COARSE_FRAMES)
@@ -180,7 +179,7 @@ object LoopAnalyzer {
             )
             return Analysis(LoopFinder.Result(reranked, null), frames.size, frameCount, false, false)
         } finally {
-            retriever?.release()
+            owned?.close()
         }
     }
 
@@ -253,30 +252,5 @@ object LoopAnalyzer {
             t += stepMs
         }
         return if (out.isEmpty()) null else out
-    }
-
-    /** Decodes the frame nearest [timeUs] and reduces it to a luma grid. */
-    internal fun sampleGrid(retriever: MediaMetadataRetriever, timeUs: Long): ByteArray? {
-        val bitmap = try {
-            retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
-        } catch (_: Exception) {
-            null
-        } ?: return null
-        return gridOf(bitmap)
-    }
-
-    /** Reduces a decoded frame to the luma grid the matcher compares. */
-    internal fun gridOf(bitmap: Bitmap): ByteArray {
-        val grid = Bitmap.createScaledBitmap(bitmap, GRID_W, GRID_H, true)
-        if (grid != bitmap) bitmap.recycle()
-        val pixels = IntArray(GRID_W * GRID_H)
-        grid.getPixels(pixels, 0, GRID_W, 0, 0, GRID_W, GRID_H)
-        grid.recycle()
-        val luma = ByteArray(pixels.size)
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            luma[i] = (((p shr 16 and 0xFF) + (p shr 8 and 0xFF) + (p and 0xFF)) / 3).toByte()
-        }
-        return luma
-    }
+}
 }
