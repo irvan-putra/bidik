@@ -65,7 +65,11 @@ internal object CaptureDiagnosis {
                 "the microphone answers with no player and goes quiet with one open"
             quietWithout && !quietWith ->
                 "the microphone answers only while a player is open"
-            !quietWithout && !quietWith ->
+            // Reaching here means the first arm was false, so a microphone that
+            // answers without a player also answers with one open: !quietWith is
+            // always true here and testing it again would be a branch no reading
+            // can take the other way.
+            !quietWithout ->
                 "the microphone answers with a player open and with none"
             camcorderAnswers ->
                 "the microphone is quiet both ways while the camcorder source answers"

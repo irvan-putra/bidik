@@ -61,4 +61,10 @@ class CaptureDiagnosisTest {
             assertTrue("$part missing from $detail", detail.contains(part))
         }
     }
+
+    @Test
+    fun aMicrophoneThatOnlyAnswersWhileAPlayerIsOpenSaysSo() {
+        val verdict = CaptureDiagnosis.verdict(readings(40, 30, 2_400, 800))
+        assertEquals("the microphone answers only while a player is open", verdict)
+    }
 }
