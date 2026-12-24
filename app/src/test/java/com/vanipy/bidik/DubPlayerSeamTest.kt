@@ -126,6 +126,17 @@ class DubPlayerSeamTest {
         return Intent(app(), DubActivity::class.java).putExtra(DubActivity.EXTRA_SOURCE, name)
     }
 
+    /** The button with this label on the screen. */
+    private fun buttonNamed(activity: DubActivity, label: String): android.widget.Button {
+        val found = mutableListOf<android.widget.Button>()
+        fun walk(v: android.view.View) {
+            if (v is android.widget.Button && v.text.toString() == label) found.add(v)
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(activity.window.decorView)
+        return found.firstOrNull() ?: error("no button labelled '$label'")
+    }
+
     /** Lays the screen out the way the window does, so the box has a size. */
     private fun layOut(activity: DubActivity) {
         val root = activity.window.decorView
@@ -260,6 +271,44 @@ class DubPlayerSeamTest {
             "the screen must still have words for him: '${activity.statusTextForTest()}'",
             activity.statusTextForTest().isNotEmpty()
         )
+    }
+
+    /**
+     * A player that refuses to pause does not stop a save or a teardown.
+     *
+     * The save pauses the picture before it closes the take, and leaving the
+     * screen pauses it too. Both are wrapped because the player may be between
+     * states; a throw there would lose the take he is saving.
+     */
+    @Test
+    fun aPlayerThatRefusesToPauseStillLetsTheSaveAndTheLeaveHappen() {
+        val fake = FakePlayer().apply { pauseFailure = IllegalStateException("between states") }
+        val controller = Robolectric.buildActivity(
+            DubActivity::class.java,
+            intent("seam-20261216-202336-nopause.mp4")
+        )
+        controller.get().newPlayer = { fake }
+        controller.setup()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val activity = controller.get()
+        fake.onPrepared?.invoke(fake)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        // A take with frames in it, so the save has something to save.
+        val spool = activity.spoolForTest()
+        assertTrue("the screen must have a spool", spool != null)
+        assertEquals(512, spool!!.writeAt(0L, ShortArray(2_048) { 1_000 }, 512))
+        activity.dubMuxer = { _, _, _, _, _ ->
+            DubMuxer.Result(8_000, 240, 352_800, 0.0, -20.0, -20.0)
+        }
+
+        buttonNamed(activity, "Save dub").performClick()
+        val deadline = System.currentTimeMillis() + 20_000
+        while (System.currentTimeMillis() < deadline && !activity.isFinishing) {
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(20)
+        }
+        assertTrue("the save must finish even though the pause threw", activity.isFinishing)
     }
 
     @Test
