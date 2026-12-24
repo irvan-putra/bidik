@@ -340,10 +340,6 @@ class ScreenRecordTest {
      */
     @Test
     fun loopFoundAndGifExported() {
-        // TEMPORARY, REVERTED IN THE NEXT COMMIT: proof that the
-        // on-device loop check now turns record-check red instead of
-        // warning. Remove before this reaches a green run.
-        assertTrue("deliberate break: on-device loop detection gate proof", false)
         val bg = 0xFF334455.toInt()
         val markerColor = 0xFFFFFF00.toInt()
         val sizePx = 120
