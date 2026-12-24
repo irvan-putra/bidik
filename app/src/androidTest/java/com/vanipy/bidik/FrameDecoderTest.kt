@@ -32,6 +32,28 @@ class FrameDecoderTest {
         return f
     }
 
+    /**
+     * RetrieverFrameSource is the trim strip's view of the decoder: the
+     * class TrimTimeline talks to. It lives in its own file because
+     * TrimTimeline.kt has to stay provable on a JVM, and this half needs a
+     * real retriever, so this is where it is measured.
+     */
+    @Test
+    fun theTrimStripSourceReadsDurationFramesAndCloses() {
+        FrameDecoder.attach(context)
+        val source = RetrieverFrameSource(clip())
+        try {
+            val duration = source.durationMs()
+            assertTrue("the strip source read a bad duration: $duration", duration in 1500..2500)
+            val frame = source.frameAt(500_000L, 120)
+            assertNotNull("the strip source decoded no frame", frame)
+            assertTrue("the strip frame was not scaled: ${frame!!.width}", frame.width <= 120)
+            frame.recycle()
+        } finally {
+            source.close()
+        }
+    }
+
     @Test
     fun theDurationOfAClipIsReadable() {
         FrameDecoder.attach(context)
