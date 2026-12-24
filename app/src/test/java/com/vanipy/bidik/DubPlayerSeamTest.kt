@@ -7,6 +7,7 @@ import android.media.MediaPlayer
 import android.view.Surface
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -44,6 +45,10 @@ class DubPlayerSeamTest {
         var positionMs = 0
         var seeks = 0
         var startFailure: Exception? = null
+        var volumeFailure: Exception? = null
+        var pauseFailure: Exception? = null
+        var resetFailure: Exception? = null
+        var releaseFailure: Exception? = null
         var durationMs = 20_000
         var videoW = 1_920
         var videoH = 1_080
@@ -77,7 +82,9 @@ class DubPlayerSeamTest {
             positionMs = msec
         }
 
-        override fun pause() {}
+        override fun pause() {
+            pauseFailure?.let { throw it }
+        }
 
         override fun setSurface(surface: Surface?) {
             surfaceFailure?.let { throw it }
@@ -98,11 +105,17 @@ class DubPlayerSeamTest {
             loops = looping
         }
 
-        override fun setVolume(left: Float, right: Float) {}
+        override fun setVolume(left: Float, right: Float) {
+            volumeFailure?.let { throw it }
+        }
 
-        override fun reset() {}
+        override fun reset() {
+            resetFailure?.let { throw it }
+        }
 
-        override fun release() {}
+        override fun release() {
+            releaseFailure?.let { throw it }
+        }
     }
 
     private fun intent(name: String): Intent {
@@ -203,6 +216,50 @@ class DubPlayerSeamTest {
         activity.pictureSurfaceGone()
         activity.pictureSurfaceReady()
         assertEquals("a surface that comes back is handed over again", 4, fake.surfaces)
+    }
+
+    /**
+     * A player that fails while the screen uses it does not take the screen down.
+     *
+     * The volume is re-applied whenever the state changes, the picture is
+     * paused when he leaves, and the player is reset and released when the
+     * screen goes. Each of those is wrapped, because the player may be between
+     * states; a phone reaches that, and a screen that crashed there would lose
+     * his take.
+     */
+    @Test
+    fun aPlayerThatFailsWhileClosingDoesNotTakeTheScreenWithIt() {
+        val fake = FakePlayer().apply {
+            volumeFailure = IllegalStateException("between states")
+            pauseFailure = IllegalStateException("between states")
+            resetFailure = IllegalStateException("between states")
+            releaseFailure = IllegalStateException("between states")
+        }
+        val controller = Robolectric.buildActivity(
+            DubActivity::class.java,
+            intent("seam-20261216-202332-closing.mp4")
+        )
+        controller.get().newPlayer = { fake }
+        controller.setup()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val activity = controller.get()
+
+        // A prepared player applies the volume, which throws here.
+        fake.onPrepared?.invoke(fake)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        activity.togglePlayForTest()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        controller.pause()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        controller.destroy()
+
+        // Nothing above threw: that is the whole claim. Each of those calls is
+        // wrapped because the player may be between states, and the test walks
+        // the screen through every one of them with a player that refuses.
+        assertTrue(
+            "the screen must still have words for him: '${activity.statusTextForTest()}'",
+            activity.statusTextForTest().isNotEmpty()
+        )
     }
 
     @Test
