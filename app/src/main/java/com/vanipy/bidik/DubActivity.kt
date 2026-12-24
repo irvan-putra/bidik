@@ -280,6 +280,10 @@ class DubActivity : AppCompatActivity() {
     /** The meter's own words, which must be empty until there is a reading. */
     internal fun meterLabelForTest(): String =
         if (::meter.isInitialized) meter.labelText() else ""
+
+    /** Where the held peak marker sits, 0 to 100; the tests read it. */
+    internal fun meterPeakPercentForTest(): Int =
+        if (::meter.isInitialized) meter.peakPercent() else -1
     internal val pictureAttached: Boolean get() = surfaceAttached
 
     private val microphonePermission =
