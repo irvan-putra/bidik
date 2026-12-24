@@ -1207,7 +1207,7 @@ class DubActivity : AppCompatActivity() {
             playerPositionMs = { player?.currentPosition?.toLong() ?: 0L },
             limitMs = { durationMs },
             source = source,
-            chooseSwitch = { from -> otherSourceIfItAnswers(from) }
+            chooseSwitch = { from, peak -> otherSourceIfItAnswers(from, peak) }
         )
         return try {
             recorder.prepare()
@@ -1240,13 +1240,18 @@ class DubActivity : AppCompatActivity() {
      * both readings, because a switch nobody can see is a switch nobody can
      * trust.
      */
-    private fun otherSourceIfItAnswers(from: Int): Int? {
+    private fun otherSourceIfItAnswers(from: Int, silentPeak: Int): Int? {
         val other = MicProbe.otherSource(from)
         val rate = spool?.sampleRate ?: DubTimeline.SAMPLE_RATE
         val answered = MicProbe.measure(other, 250, rate)
         val fromName = if (from == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
         val toName = if (other == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
-        val silent = this.recorder?.micPeak ?: 0
+        // The take's own peak, handed over by the recorder that measured it. It
+        // used to be read back off the activity's recorder field from the capture
+        // thread, which is null for a moment when the take is stopping - so the
+        // same code measured a different number of instructions depending on when
+        // that thread got there.
+        val silent = silentPeak
         if (MicProbe.switchTarget(from, answered) == null) {
             DiagLog.log(
                 this, "dub", "mic_switch_refused",

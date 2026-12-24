@@ -64,7 +64,7 @@ class DubSourceSwitchTest {
             openMic = { source ->
                 if (source == MediaRecorder.AudioSource.CAMCORDER) loud else silent
             },
-            chooseSwitch = { MediaRecorder.AudioSource.CAMCORDER }
+            chooseSwitch = { _, _ -> MediaRecorder.AudioSource.CAMCORDER }
         )
         recorder.prepare()
         recorder.start()
@@ -108,7 +108,7 @@ class DubSourceSwitchTest {
             openMic = { source ->
                 if (source == MediaRecorder.AudioSource.MIC) nothing else roomTone
             },
-            chooseSwitch = { from -> MicProbe.switchTarget(from, 20) }
+            chooseSwitch = { from, _ -> MicProbe.switchTarget(from, 20) }
         )
         recorder.prepare()
         recorder.start()
@@ -157,7 +157,7 @@ class DubSourceSwitchTest {
             },
             // The measurement the activity would make says the other source is
             // down as well, so the take keeps the one it has.
-            chooseSwitch = { null }
+            chooseSwitch = { _, _ -> null }
         )
         recorder.prepare()
         recorder.start()
@@ -195,7 +195,7 @@ class DubSourceSwitchTest {
             mic = silent,
             // Every reopen throws: the take loses its microphone for good.
             openMic = { throw IllegalStateException("the source went away") },
-            chooseSwitch = { MediaRecorder.AudioSource.CAMCORDER }
+            chooseSwitch = { _, _ -> MediaRecorder.AudioSource.CAMCORDER }
         )
         recorder.prepare()
         recorder.start()
@@ -246,7 +246,7 @@ class DubSourceSwitchTest {
             // the take is never waiting on a player that is not moving - the
             // stall that made the earlier version of this test read six chunks
             // and stop.
-            chooseSwitch = { throw IllegalStateException("the measurement failed") }
+            chooseSwitch = { _, _ -> throw IllegalStateException("the measurement failed") }
         )
         recorder.prepare()
         recorder.start()
@@ -322,7 +322,7 @@ class DubSourceSwitchTest {
             mic = mics.open(),
             openMic = { mics.open() },
             // A measurement that names the source already in use.
-            chooseSwitch = { MediaRecorder.AudioSource.MIC }
+            chooseSwitch = { _, _ -> MediaRecorder.AudioSource.MIC }
         )
         recorder.prepare()
         recorder.start()
