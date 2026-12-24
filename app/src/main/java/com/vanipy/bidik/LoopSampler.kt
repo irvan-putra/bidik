@@ -23,8 +23,9 @@ internal class LoopSampler : Closeable {
     }
 
     /** The clip's own duration, or null when the retriever will not say. */
-    fun durationMs(): Long? =
-        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+    fun durationMs(): Long? = parseDurationMs(
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+    )
 
     /** The frame nearest [timeUs], reduced to a grid, or null when it will not decode. */
     fun gridAt(timeUs: Long): ByteArray? = sampleGrid(retriever, timeUs)
@@ -79,6 +80,14 @@ internal class LoopSampler : Closeable {
             }
         }
 
+
+        /**
+         * The retriever's duration string as milliseconds, or null when it
+         * will not say. Pure on purpose: the retriever half needs an
+         * emulator, but "no duration" is a state a caller can be handed by
+         * any file it cannot read, and it is proved on a JVM.
+         */
+        internal fun parseDurationMs(raw: String?): Long? = raw?.toLongOrNull()
 
         /** Decodes the frame nearest [timeUs] and reduces it to a luma grid. */
         internal fun sampleGrid(retriever: MediaMetadataRetriever, timeUs: Long): ByteArray? {
