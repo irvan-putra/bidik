@@ -42,7 +42,7 @@ class ExportService : Service() {
             NotificationChannel(CHANNEL_ID, "Export", NotificationManager.IMPORTANCE_LOW)
         )
         try {
-            ServiceCompat.startForeground(
+            startForegroundWith(
                 this, NOTIFICATION_ID, build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             )
         } catch (e: Exception) {
@@ -98,6 +98,18 @@ class ExportService : Service() {
 
         /** True while the service is (about to be) holding the process foreground. */
         @Volatile internal var keepAlive: Boolean = false
+
+        /**
+         * How the service becomes foreground.
+         *
+         * A seam: a phone can refuse it, and the fallback below - decoding
+         * pauses in the background instead - is a state worth holding the
+         * service to rather than a catch nobody has ever executed.
+         */
+        internal var startForegroundWith: (Service, Int, Notification, Int) -> Unit =
+            { service, id, notification, type ->
+                ServiceCompat.startForeground(service, id, notification, type)
+            }
 
         /** Starts the foreground service for one export. Safe to call twice. */
         fun begin(context: Context, p: ExportProgress) {
