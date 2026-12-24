@@ -41,6 +41,9 @@ class DubPlayerSeamTest {
         var surfaceFailure: Exception? = null
         var surfaces = 0
         var started = false
+        var positionMs = 0
+        var seeks = 0
+        var startFailure: Exception? = null
         var durationMs = 20_000
         var videoW = 1_920
         var videoH = 1_080
@@ -65,7 +68,13 @@ class DubPlayerSeamTest {
         override fun prepareAsync() {}
 
         override fun start() {
+            startFailure?.let { throw it }
             started = true
+        }
+
+        override fun seekTo(msec: Int) {
+            seeks++
+            positionMs = msec
         }
 
         override fun pause() {}
@@ -77,7 +86,7 @@ class DubPlayerSeamTest {
 
         override fun getDuration(): Int = durationMs
 
-        override fun getCurrentPosition(): Int = 0
+        override fun getCurrentPosition(): Int = positionMs
 
         override fun getVideoWidth(): Int = videoW
 
@@ -146,6 +155,42 @@ class DubPlayerSeamTest {
         fake.onVideoSize?.invoke(fake, 1_080, 1_920)
         shadowOf(android.os.Looper.getMainLooper()).idle()
         assertTrue("a size report must be fitted", activity.lastFitForTest != null)
+    }
+
+    @Test
+    fun playingAgainFromTheEndStartsThePictureAtTheBeginning() {
+        val fake = FakePlayer()
+        val activity = openWith(fake, "seam-20261216-202323-rewind.mp4")
+        fake.onPrepared?.invoke(fake)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        // The picture is sitting at its last frame: pressing Play again must
+        // rewind first, or the take records against a picture that never moves.
+        fake.positionMs = fake.durationMs
+        activity.togglePlayForTest()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertEquals("a picture at its end must be rewound before the take", 1, fake.seeks)
+        assertEquals("and rewound to the start", 0, fake.positionMs)
+    }
+
+    @Test
+    fun aPlayerThatRefusesToStartSaysTheRecordingCouldNotBePlayed() {
+        val fake = FakePlayer().apply { startFailure = IllegalStateException("no codec") }
+        val activity = openWith(fake, "seam-20261216-202324-nostart.mp4")
+        fake.onPrepared?.invoke(fake)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        activity.togglePlayForTest()
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(DubActivity.COUNT_STEP_MS * 3 + 200)
+        )
+
+        assertTrue(
+            "a picture that will not start must say so, said: '${activity.statusTextForTest()}'",
+            activity.statusTextForTest().contains("could not be played")
+        )
+        assertEquals("the take must not be reported as playing", false, fake.started)
     }
 
     @Test
