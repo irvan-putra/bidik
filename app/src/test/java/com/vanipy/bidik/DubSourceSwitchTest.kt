@@ -27,6 +27,7 @@ class DubSourceSwitchTest {
     private class FakeMic(private val amplitude: Int) : DubRecorder.Mic {
         var started = false
         var released = false
+        var served = 0
         override fun start() {
             started = true
         }
@@ -34,6 +35,7 @@ class DubSourceSwitchTest {
         override fun read(buffer: ShortArray, offset: Int, count: Int): Int {
             if (released) return 0
             for (i in 0 until count) buffer[offset + i] = amplitude.toShort()
+            served += count
             return count
         }
 
@@ -170,5 +172,95 @@ class DubSourceSwitchTest {
             "a silent take is silent, and the warning is what tells him",
             MicProbe.hasSignal(recorder.micPeak)
         )
+    }
+
+    /**
+     * A take whose replacement source will not open fails instead of hanging on
+     * a microphone that is not there.
+     *
+     * This is the arm the loop kept dark: after a failed reopen, record is null,
+     * and every read returns 0 until the half-second deadline ends the take with
+     * failed = true. Nothing reached it before, because no test made a source
+     * refuse to come back - the seam did not exist until openMic did.
+     */
+    @Test
+    fun aSourceThatWillNotReopenFailsTheTakeInsteadOfHanging() {
+        val silent = FakeMic(30)
+        val recorder = DubRecorder(
+            spool(),
+            isPlaying = { true },
+            playerPositionMs = { 0L },
+            limitMs = { 20_000L },
+            source = MediaRecorder.AudioSource.MIC,
+            mic = silent,
+            // Every reopen throws: the take loses its microphone for good.
+            openMic = { throw IllegalStateException("the source went away") },
+            chooseSwitch = { MediaRecorder.AudioSource.CAMCORDER }
+        )
+        recorder.prepare()
+        recorder.start()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!recorder.hasFailed && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+        }
+        recorder.stop()
+
+        assertTrue("a take with no microphone left must report failure", recorder.hasFailed)
+        assertFalse("it must not claim to have moved to a source", recorder.switchedSource)
+        assertTrue("what it did record before the failure must be kept",
+            recorder.framesWritten > 0)
+    }
+
+    /**
+     * A switch whose measurement throws leaves the take on the source it has.
+     *
+     * The activity's measurement opens the microphone to read the other source,
+     * and that can fail. The take must keep writing rather than end because the
+     * question could not be answered.
+     */
+    @Test
+    fun aSwitchThatThrowsLeavesTheTakeOnTheSourceItHas() {
+        // One counter for every microphone the take opens, so the player's clock
+        // keeps moving across the reopen as well.
+        val served = java.util.concurrent.atomic.AtomicInteger()
+        fun mic(amplitude: Int) = object : DubRecorder.Mic {
+            private var released = false
+            override fun start() = Unit
+            override fun read(buffer: ShortArray, offset: Int, count: Int): Int {
+                if (released) return 0
+                for (i in 0 until count) buffer[offset + i] = amplitude.toShort()
+                served.addAndGet(count)
+                return count
+            }
+            override fun release() { released = true }
+        }
+        val recorder = DubRecorder(
+            spool(),
+            isPlaying = { true },
+            playerPositionMs = { DubTimeline.msForFrames(served.get().toLong()) },
+            limitMs = { 20_000L },
+            source = MediaRecorder.AudioSource.MIC,
+            mic = mic(30),
+            openMic = { mic(30) },
+            // The player's clock follows what the microphone has handed over, so
+            // the take is never waiting on a player that is not moving - the
+            // stall that made the earlier version of this test read six chunks
+            // and stop.
+            chooseSwitch = { throw IllegalStateException("the measurement failed") }
+        )
+        recorder.prepare()
+        recorder.start()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (recorder.chunks < 20 && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+        }
+        recorder.stop()
+
+        assertTrue("the take must keep reading past the switch point, read ${recorder.chunks}",
+            recorder.chunks >= 20)
+        assertFalse("it must not claim to have switched", recorder.switchedSource)
+        assertEquals("it must stay on the source it had",
+            MediaRecorder.AudioSource.MIC, recorder.currentSource)
+        assertTrue("the take must keep writing", recorder.framesWritten > 0)
     }
 }
