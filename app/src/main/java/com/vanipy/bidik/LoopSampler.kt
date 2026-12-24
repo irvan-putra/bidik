@@ -53,7 +53,16 @@ internal class LoopSampler : Closeable {
             )
             val sampler = LoopSampler()
         try {
-                sampler.open(src)
+                // A file the decoder will not open (a still image, a
+                // truncated recording) is not a loop search: answer empty
+                // instead of letting setDataSource take the trim screen
+                // down. Run 51529889832 found this with a JPEG, which the
+                // emulator's retriever rejects outright.
+                try {
+                    sampler.open(src)
+                } catch (_: Exception) {
+                    return empty
+                }
                 val clipMs = sampler.durationMs() ?: return empty
                 return LoopAnalyzer.analyze(
                     sampler = { timeUs -> sampler.gridAt(timeUs) },
