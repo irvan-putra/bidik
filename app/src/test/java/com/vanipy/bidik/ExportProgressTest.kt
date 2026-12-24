@@ -151,4 +151,45 @@ class ExportProgressTest {
         p.frames(20, 400)
         assertEquals("estimating time left...", p.snapshot().eta)
     }
+
+    @Test
+    fun aPassThatNeverMovesSaysItIsStillMeasuring() {
+        val p = progress()
+        p.plan(listOf("re-encoding video frames"))
+        p.advance()
+        now = 1_000
+        p.frames(10, 100)
+        // The same frame at the same instant: the window has no width yet, so
+        // there is no rate to quote and no honest estimate to give.
+        p.frames(10, 100)
+        val s = p.snapshot()
+        assertEquals("measuring speed...", s.speed)
+        assertEquals("estimating time left...", s.eta)
+    }
+
+    @Test
+    fun aFrameCountThatGoesBackwardsIsNotARate() {
+        val p = progress()
+        p.plan(listOf("re-encoding video frames"))
+        p.advance()
+        now = 1_000
+        p.frames(10, 100)
+        now = 2_000
+        p.frames(5, 100)
+        val s = p.snapshot()
+        assertEquals("measuring speed...", s.speed)
+        assertEquals("estimating time left...", s.eta)
+    }
+
+    @Test
+    fun advancingPastTheLastPlannedPassKeepsTheNameItHad() {
+        val p = progress()
+        p.plan(listOf("re-encoding video frames", "copying the sound"))
+        p.advance()
+        p.advance()
+        // An exporter that reports one more pass than it planned keeps the last
+        // name rather than blanking the line the user is reading.
+        p.advance()
+        assertEquals("pass 3 of 2: copying the sound", p.snapshot().stage)
+    }
 }
