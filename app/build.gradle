@@ -6,7 +6,7 @@ plugins {
 }
 
 // Pin the JaCoCo release explicitly (denyut's pin). Tried as a candidate fix for
-// the fault below and it did not fix it: 0.8.11 and 0.8.12 report the same 0%
+// the fault below and it did not fix it: 0.8.11 and 0.8.16 report the same 0%
 // for Robolectric-run classes. Kept because the version is then the same across
 // both apps.
 //
@@ -15,7 +15,7 @@ plugins {
 // Every class with coverage here is exercised by a plain JUnit test. Until this
 // is fixed, a Robolectric test cannot move the gate.
 jacoco {
-    toolVersion = '0.8.12'
+    toolVersion = '0.8.16'
 }
 
 android {
