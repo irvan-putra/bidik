@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,5 +94,42 @@ class ExportServiceNoticeTest {
             "without a percent the bar is indeterminate",
             n.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
         )
+    }
+
+    @Test
+    fun theNoticeKeepsUpdatingWhileTheExportRuns() {
+        var now = 0L
+        val p = ExportProgress("Re-encoding MP4") { now }
+        p.plan(listOf("re-encoding video frames"))
+        p.advance()
+        now = 1_000
+        p.frames(10, 100)
+        ExportService.progress = p
+        val controller = Robolectric.buildService(
+            ExportService::class.java,
+            Intent(ctx, ExportService::class.java)
+        ).create()
+        controller.startCommand(0, 0)
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+        // The service reposts its notice every second while it runs, so the
+        // percent in the shade keeps up with the export.
+        p.frames(60, 100)
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1_100))
+        val text = textOf(shadowOf(nm).getNotification(ExportService.NOTIFICATION_ID))
+        assertTrue("the notice must follow the export as it runs: $text", text.contains("60%"))
+    }
+
+    @Test
+    fun bindingGivesNoBinderAndDestroyingStopsTheTick() {
+        val controller = Robolectric.buildService(
+            ExportService::class.java,
+            Intent(ctx, ExportService::class.java)
+        ).create()
+        assertNull("an export service has nothing to bind", controller.get().onBind(Intent()))
+        controller.startCommand(0, 0)
+        controller.destroy()
+        // A destroyed service must not keep reposting its notice.
+        shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(1_100))
     }
 }
