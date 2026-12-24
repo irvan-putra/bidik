@@ -1,6 +1,8 @@
 package com.vanipy.bidik
 
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,5 +62,72 @@ class LoopAnalyzerTest {
         val result = LoopAnalyzer.analyzeFrames(still)
 
         assertTrue("a still screen produced a loop: ${result.candidates}", result.candidates.isEmpty())
+    }
+
+    /** One 64x36 grid with a bright block in [blockCol], the shape a decode hands back. */
+    private fun grid(blockCol: Int): ByteArray {
+        val luma = ByteArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { 20 }
+        for (row in 1 until LoopAnalyzer.GRID_H - 1) {
+            luma[row * LoopAnalyzer.GRID_W + blockCol] = 220.toByte()
+        }
+        return luma
+    }
+
+    @Test
+    fun aClipSampledThroughAnInjectedSamplerFindsItsLoop() {
+        // The block moves one cell every 200 ms, so the screen repeats every 800 ms.
+        val sampler: (Long) -> ByteArray? = { timeUs -> grid((timeUs / 200_000L % 4L).toInt()) }
+        val progress = mutableListOf<Int>()
+        val stages = mutableListOf<String>()
+        val analysis = LoopAnalyzer.analyze(
+            File("clip.mp4"),
+            durationMs = 5_000L,
+            sampler = sampler,
+            onProgress = { sampled, _ -> progress.add(sampled) },
+            onStage = { stage, _, _ -> stages.add(stage) },
+        )
+        assertTrue("no loop through the sampler", analysis.result.candidates.isNotEmpty())
+        assertFalse(analysis.stoppedEarly)
+        assertFalse(analysis.cancelled)
+        assertEquals(analysis.sampledFrames, progress.last())
+        assertTrue("stages $stages", stages.contains("matching frames"))
+        assertTrue("stages $stages", stages.contains("refining loop edges"))
+    }
+
+    @Test
+    fun aCancelledScanKeepsWhatItSampled() {
+        var asked = 0
+        val analysis = LoopAnalyzer.analyze(
+            File("clip.mp4"),
+            durationMs = 5_000L,
+            sampler = { grid(0) },
+            shouldStop = { asked++ > 8 },
+        )
+        assertTrue(analysis.cancelled)
+        assertTrue("sampled ${analysis.sampledFrames}", analysis.sampledFrames <= 9)
+    }
+
+    @Test
+    fun aBudgetAlreadySpentStopsTheScanBeforeSampling() {
+        val analysis = LoopAnalyzer.analyze(
+            File("clip.mp4"),
+            durationMs = 5_000L,
+            sampler = { grid(0) },
+            budgetMs = -1,
+        )
+        assertTrue(analysis.stoppedEarly)
+        assertEquals(0, analysis.sampledFrames)
+    }
+
+    @Test
+    fun aSamplerThatStopsAnsweringEndsTheScanWithWhatItHad() {
+        var n = 0
+        val analysis = LoopAnalyzer.analyze(
+            File("clip.mp4"),
+            durationMs = 5_000L,
+            sampler = { if (n < 12) grid(n++ % 4) else null },
+        )
+        assertTrue("sampled ${analysis.sampledFrames}", analysis.sampledFrames <= 12)
+        assertFalse(analysis.stoppedEarly)
     }
 }

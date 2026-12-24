@@ -326,29 +326,29 @@
   },
   "com/vanipy/bidik/LoopAnalyzer.kt": {
    "INSTRUCTION": {
-    "covered": 286,
+    "covered": 906,
     "total": 1145
    },
    "BRANCH": {
-    "covered": 33,
+    "covered": 88,
     "total": 126
    },
    "METHOD": {
-    "covered": 3,
+    "covered": 16,
     "total": 22
    },
    "LINE": {
-    "covered": 44,
+    "covered": 127,
     "total": 155
    }
   },
   "com/vanipy/bidik/LoopFinder.kt": {
    "INSTRUCTION": {
-    "covered": 1708,
+    "covered": 1714,
     "total": 1909
    },
    "BRANCH": {
-    "covered": 196,
+    "covered": 197,
     "total": 234
    },
    "METHOD": {
