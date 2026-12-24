@@ -40,14 +40,17 @@ class MicLevelRunnerTest {
     @Test
     fun aRunnerWhoseLoopIsInterruptedStopsReportingItselfAsRunning() {
         var readings = 0
-        val runner = MicLevelRunner(MediaRecorder.AudioSource.MIC, 16_000) { _ ->
+        val runner = MicLevelRunner(
+            MediaRecorder.AudioSource.MIC,
+            16_000,
+            measure = { _, _, _ -> 500 }
+        ) { _ ->
             readings++
             // The worker interrupts itself mid-sleep: the state a teardown
             // reaches, without touching the thread running the test.
             Thread.currentThread().interrupt()
         }
 
-        runner.measure = { _, _, _ -> 500 }
         runner.start()
         val deadline = System.currentTimeMillis() + 10_000
         while (runner.isRunning && System.currentTimeMillis() < deadline) Thread.sleep(20)

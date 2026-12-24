@@ -14,23 +14,21 @@ package com.vanipy.bidik
 internal class MicLevelRunner(
     private val source: Int,
     private val sampleRate: Int,
+    /**
+     * How the runner reads a level.
+     *
+     * A parameter with a default rather than a property, so the real call is
+     * the default and a JVM without a microphone can hand in its own. A
+     * property would have left a getter nothing outside the class reads, which
+     * is a function the coverage gate counts and the ratchet names.
+     */
+    private val measure: (Int, Int, Int) -> Int = { s, ms, rate -> MicProbe.measure(s, ms, rate) },
     private val onState: (LevelMeter.State) -> Unit
 ) {
     @Volatile private var running = false
     private var thread: Thread? = null
 
     internal val isRunning: Boolean get() = running
-
-    /**
-     * How the runner reads a level.
-     *
-     * A seam over [MicProbe.measure], the same shape as the screens': a JVM has
-     * no microphone, so without it the loop below never runs and its own states
-     * - the hold, the interrupt, the exit - cannot be reached.
-     */
-    internal var measure: (Int, Int, Int) -> Int = { source, ms, rate ->
-        MicProbe.measure(source, ms, rate)
-    }
 
     fun start() {
         if (running) return
