@@ -302,7 +302,6 @@ class DubActivity : AppCompatActivity() {
     /** Where the held peak marker sits, 0 to 100; the tests read it. */
     internal fun meterPeakPercentForTest(): Int =
         if (::meter.isInitialized) meter.peakPercent() else -1
-    internal val pictureAttached: Boolean get() = surfaceAttached
 
     private val microphonePermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -700,9 +699,10 @@ class DubActivity : AppCompatActivity() {
         lastFitForTest = fit
         val matrix = Matrix()
         matrix.setScale(fit.scaleX, fit.scaleY, viewW / 2f, viewH / 2f)
-        if (fit.rotationDegrees != 0) {
-            matrix.postRotate(fit.rotationDegrees.toFloat(), viewW / 2f, viewH / 2f)
-        }
+        // Rotating by zero is the identity, so the turn is always applied
+        // rather than branched on: the branch was a line no phone could reach
+        // and nothing could test.
+        matrix.postRotate(fit.rotationDegrees.toFloat(), viewW / 2f, viewH / 2f)
         picture.setTransform(matrix)
     }
 
