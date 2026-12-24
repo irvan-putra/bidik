@@ -182,11 +182,11 @@
   },
   "com/vanipy/bidik/DubSpool.kt": {
    "INSTRUCTION": {
-    "covered": 392,
+    "covered": 394,
     "total": 397
    },
    "BRANCH": {
-    "covered": 32,
+    "covered": 35,
     "total": 36
    },
    "METHOD": {
@@ -452,7 +452,7 @@
   },
   "com/vanipy/bidik/MicProbe.kt": {
    "INSTRUCTION": {
-    "covered": 151,
+    "covered": 165,
     "total": 165
    },
    "BRANCH": {
@@ -460,11 +460,11 @@
     "total": 20
    },
    "METHOD": {
-    "covered": 12,
+    "covered": 13,
     "total": 13
    },
    "LINE": {
-    "covered": 24,
+    "covered": 26,
     "total": 26
    }
   },
@@ -510,7 +510,7 @@
     "total": 688
    },
    "BRANCH": {
-    "covered": 43,
+    "covered": 46,
     "total": 48
    },
    "METHOD": {

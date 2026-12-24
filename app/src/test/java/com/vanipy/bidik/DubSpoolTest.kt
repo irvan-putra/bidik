@@ -1,6 +1,7 @@
 package com.vanipy.bidik
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -188,5 +189,71 @@ class DubSpoolTest {
         spool.close()
 
         assertTrue("a failed close left the spool open", spool.closed)
+    }
+
+    @Test
+    fun aSpoolBuiltFromJustAFileUsesTheDefaultShape() {
+        val spool = DubSpool(File(tmp.root, "defaults.pcm"))
+        assertEquals(DubTimeline.SAMPLE_RATE, spool.sampleRate)
+        assertEquals(DubTimeline.CHANNELS, spool.channels)
+        spool.close()
+    }
+
+    @Test
+    fun aWriteThatDoesNotFitTheBufferIsRefused() {
+        val spool = spool()
+        try {
+            spool.writeAt(0, chunk(4), 100)
+            fail("a chunk larger than the buffer must be refused")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("does not fit"))
+        }
+        spool.close()
+    }
+
+    @Test
+    fun aReadThatDoesNotFitTheBufferIsRefused() {
+        val spool = spool()
+        try {
+            spool.readAt(0, chunk(4), 100)
+            fail("a chunk larger than the buffer must be refused")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("does not fit"))
+        }
+        spool.close()
+    }
+
+    @Test
+    fun flushingAfterCloseHasNothingLeftToSync() {
+        val spool = spool()
+        spool.writeAt(0, chunk(10), 10)
+        spool.close()
+        spool.flush()
+    }
+
+    @Test
+    fun flushingWhileOpenSyncsTheHandle() {
+        val spool = spool()
+        spool.writeAt(0, chunk(10), 10)
+        spool.flush()
+        spool.close()
+    }
+
+    @Test
+    fun aNegativeFrameCountIsRefusedOnWriteAndRead() {
+        val spool = spool()
+        try {
+            spool.writeAt(0, chunk(10), -1)
+            fail("a negative chunk must be refused")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("does not fit"))
+        }
+        try {
+            spool.readAt(0, chunk(10), -1)
+            fail("a negative chunk must be refused")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message.orEmpty().contains("does not fit"))
+        }
+        spool.close()
     }
 }
