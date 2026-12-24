@@ -157,6 +157,42 @@ class DubPlayerSeamTest {
         assertTrue("a size report must be fitted", activity.lastFitForTest != null)
     }
 
+    /** Every texture view on the screen, in tree order. */
+    private fun textureViews(activity: DubActivity): List<android.view.TextureView> {
+        val found = mutableListOf<android.view.TextureView>()
+        fun walk(v: android.view.View) {
+            if (v is android.view.TextureView) found.add(v)
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(activity.window.decorView)
+        return found
+    }
+
+    /**
+     * The picture's surface is handed to the player, and let go when it goes.
+     *
+     * This is the state a phone reaches when the window is drawn: the surface
+     * arrives, the player is given it, and the screen remembers it has one. The
+     * texture is put on the view by the view's own API, not by a seam.
+     */
+    @Test
+    fun thePictureSurfaceIsHandedToThePlayerAndLetGoWhenItGoes() {
+        val fake = FakePlayer()
+        val activity = openWith(fake, "seam-20261216-202325-surface.mp4")
+        layOut(activity)
+
+        val picture = textureViews(activity).firstOrNull()
+        assertTrue("the screen must have a picture to draw into", picture != null)
+        picture!!.setSurfaceTexture(android.graphics.SurfaceTexture(0))
+
+        activity.pictureSurfaceReady()
+        assertEquals("the player must be handed the picture", 1, fake.surfaces)
+
+        activity.pictureSurfaceGone()
+        activity.pictureSurfaceReady()
+        assertEquals("a surface that comes back is handed over again", 2, fake.surfaces)
+    }
+
     @Test
     fun playingAgainFromTheEndStartsThePictureAtTheBeginning() {
         val fake = FakePlayer()

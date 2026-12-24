@@ -537,25 +537,21 @@ class DubActivity : AppCompatActivity() {
                 surface: SurfaceTexture,
                 width: Int,
                 height: Int
-            ) {
-                attachPicture()
-                applyVideoScale()
-            }
+            ) = pictureSurfaceReady()
 
             override fun onSurfaceTextureSizeChanged(
                 surface: SurfaceTexture,
                 width: Int,
                 height: Int
-            ) {
-                attachPicture()
-                applyVideoScale()
-            }
+            ) = pictureSurfaceReady()
 
             override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-                surfaceAttached = false
+                pictureSurfaceGone()
                 return true
             }
 
+            // Required by the listener; there is nothing to do for a frame that
+            // has already been drawn by the player.
             override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
         }
         readRotation(file)
@@ -637,6 +633,23 @@ class DubActivity : AppCompatActivity() {
             statusText.text = "this recording could not be opened for dubbing"
             playBtn.isEnabled = false
         }
+    }
+
+    /**
+     * The picture's surface is there, or has changed size: the player gets it
+     * and the fit is applied again.
+     *
+     * Named rather than left inside the listener, so the state a phone reaches
+     * when the surface arrives can be reached here too.
+     */
+    internal fun pictureSurfaceReady() {
+        attachPicture()
+        applyVideoScale()
+    }
+
+    /** The picture's surface has gone: the screen has nothing to draw into. */
+    internal fun pictureSurfaceGone() {
+        surfaceAttached = false
     }
 
     /** Hands the player the TextureView's surface; safe to call often. */
