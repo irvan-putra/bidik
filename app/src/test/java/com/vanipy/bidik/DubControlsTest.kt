@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,5 +122,28 @@ class DubControlsTest {
         controller.pause().stop().destroy()
         shadowOf(android.os.Looper.getMainLooper()).idle()
         assertTrue("the screen must actually be destroyed", activity.isDestroyed)
+    }
+
+    @Test
+    fun theScreensOwnStateHooksReportWhatTheScreenIsDoing() {
+        val activity = open()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        // Before anything is recorded the screen is idle: no countdown, no take,
+        // no meter worker, and the note says what the microphone is doing.
+        assertFalse("nothing is counting before Play", activity.isCountingForTest)
+        assertFalse("nothing is being recorded before Play", activity.isRecordingForTest)
+        // The screen shows the live level before a take, so the meter worker is
+        // already running: that is what tells him the microphone is alive.
+        assertTrue("the idle meter runs before Play", activity.isMeterRunningForTest)
+        // The note is never blank: it says what the microphone is doing, first
+        // that it is being checked, then what it hears.
+        assertTrue("the screen says what the microphone is doing", activity.meterNoteForTest().isNotBlank())
+        assertEquals("the meter shows no number before a reading", "", activity.meterLabelForTest())
+
+        // A countdown is a state the screen shows and the user watches.
+        activity.showCountdownForTest(3)
+        assertTrue("a countdown is counting", activity.isCountingForTest)
+        activity.showCountdownForTest(0)
+        assertFalse("a countdown at zero is over", activity.isCountingForTest)
     }
 }
