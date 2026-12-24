@@ -1,9 +1,20 @@
 # Host-side unit tests (Robolectric included): fast verification for
-# changes that do not need an emulator. Manual trigger only.
+# changes that do not need an emulator.
+#
+# Runs on push to main and on every pull request. It used to be
+# workflow_dispatch only, which meant the JVM coverage ratchet inside it
+# never ran on a push at all: the gate existed, and nobody pressed the
+# button. A gate that only runs by hand is not a gate (Irvan's ask for
+# this work was the Android JVM tests under coverage with the same gate).
+# No path filter: an app change that skips the gate is the hole this
+# closes. Cost is a host-only job inside a 30-minute cap, no emulator.
 # No secrets, no signing, contents: read. Test reports stay on the
 # repo's own run page.
 name: unit-check
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
