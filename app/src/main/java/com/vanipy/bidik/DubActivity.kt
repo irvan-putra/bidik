@@ -305,11 +305,22 @@ class DubActivity : AppCompatActivity() {
 
     private val microphonePermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            refreshStatus()
-            if (!granted) {
-                statusText.text = "the microphone is not allowed, so a dub cannot be recorded"
-            }
+            microphoneResult(granted)
         }
+
+    /**
+     * What the screen does with his answer to the microphone request.
+     *
+     * Named rather than left inside the result callback: a refusal has to say
+     * why nothing can be recorded, and that is a state worth holding the screen
+     * to rather than a line inside a lambda nobody can call.
+     */
+    internal fun microphoneResult(granted: Boolean) {
+        refreshStatus()
+        if (!granted) {
+            statusText.text = "the microphone is not allowed, so a dub cannot be recorded"
+        }
+    }
 
     private fun dp(value: Float): Int = (value * resources.displayMetrics.density).toInt()
 
