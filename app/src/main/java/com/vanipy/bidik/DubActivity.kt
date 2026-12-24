@@ -715,6 +715,17 @@ class DubActivity : AppCompatActivity() {
         MicProbe.measure(source, ms, rate)
     }
 
+    /**
+     * Every input device the phone offers, as the lines the export keeps.
+     *
+     * A seam over [MicDeviceProbe.devices] and its detail, because a JVM has no
+     * audio devices to list: the loop that records them would otherwise never
+     * run anywhere but on his phone.
+     */
+    internal var deviceDetails: (android.content.Context) -> List<String> = { context ->
+        MicDeviceProbe.devices(context).map { MicDeviceProbe.deviceDetail(it) }
+    }
+
     internal var newRecorder: (DubSpool, Int) -> DubRecorder = { spool, source ->
         DubRecorder(
             spool,
@@ -1166,12 +1177,12 @@ class DubActivity : AppCompatActivity() {
         logRoute("mic_route_closed", 0)
         probeEverySource()
         if (probeAbort) return
-        micWithoutPlayer = MicProbe.measure(
-            android.media.MediaRecorder.AudioSource.MIC, sampleRate = DubTimeline.SAMPLE_RATE
+        micWithoutPlayer = measureMic(
+            android.media.MediaRecorder.AudioSource.MIC, 200, DubTimeline.SAMPLE_RATE
         )
         if (probeAbort) return
-        camcorderWithoutPlayer = MicProbe.measure(
-            android.media.MediaRecorder.AudioSource.CAMCORDER, sampleRate = DubTimeline.SAMPLE_RATE
+        camcorderWithoutPlayer = measureMic(
+            android.media.MediaRecorder.AudioSource.CAMCORDER, 200, DubTimeline.SAMPLE_RATE
         )
         DiagLog.log(
             this, "dub", "mic_no_player",
@@ -1198,8 +1209,8 @@ class DubActivity : AppCompatActivity() {
             DiagLog.log(this, "dub", "mic_source", detail = MicDeviceProbe.detail(reading))
         }
         DiagLog.log(this, "dub", "mic_source_verdict", detail = MicDeviceProbe.verdict(readings))
-        for (device in MicDeviceProbe.devices(this)) {
-            DiagLog.log(this, "dub", "mic_input", detail = MicDeviceProbe.deviceDetail(device))
+        for (detail in deviceDetails(this)) {
+            DiagLog.log(this, "dub", "mic_input", detail = detail)
         }
     }
 
