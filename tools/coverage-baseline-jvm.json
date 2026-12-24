@@ -3,217 +3,217 @@
   "com/vanipy/bidik/AudioGain.kt": {
    "INSTRUCTION": 265,
    "BRANCH": 28,
-   "FUNCTION": 0,
+   "METHOD": 13,
    "LINE": 46
   },
   "com/vanipy/bidik/AudioLoudness.kt": {
    "INSTRUCTION": 53,
    "BRANCH": 0,
-   "FUNCTION": 0,
+   "METHOD": 7,
    "LINE": 10
   },
   "com/vanipy/bidik/AudioRoute.kt": {
    "INSTRUCTION": 358,
    "BRANCH": 21,
-   "FUNCTION": 0,
+   "METHOD": 17,
    "LINE": 63
   },
   "com/vanipy/bidik/CameraSizes.kt": {
    "INSTRUCTION": 94,
    "BRANCH": 8,
-   "FUNCTION": 0,
+   "METHOD": 6,
    "LINE": 9
   },
   "com/vanipy/bidik/CaptureDiagnosis.kt": {
    "INSTRUCTION": 108,
    "BRANCH": 19,
-   "FUNCTION": 0,
+   "METHOD": 9,
    "LINE": 27
   },
   "com/vanipy/bidik/Comparisons.kt": {
    "INSTRUCTION": 89,
    "BRANCH": 4,
-   "FUNCTION": 0,
+   "METHOD": 5,
    "LINE": 6
   },
   "com/vanipy/bidik/DiagLog.kt": {
    "INSTRUCTION": 987,
    "BRANCH": 32,
-   "FUNCTION": 0,
+   "METHOD": 18,
    "LINE": 147
   },
   "com/vanipy/bidik/DubActivity.kt": {
    "INSTRUCTION": 2948,
    "BRANCH": 130,
-   "FUNCTION": 0,
+   "METHOD": 77,
    "LINE": 567
   },
   "com/vanipy/bidik/DubAudio.kt": {
    "INSTRUCTION": 8,
    "BRANCH": 4,
-   "FUNCTION": 0,
+   "METHOD": 1,
    "LINE": 1
   },
   "com/vanipy/bidik/DubRecorder.kt": {
    "INSTRUCTION": 552,
    "BRANCH": 54,
-   "FUNCTION": 0,
+   "METHOD": 25,
    "LINE": 107
   },
   "com/vanipy/bidik/DubSpool.kt": {
    "INSTRUCTION": 392,
    "BRANCH": 32,
-   "FUNCTION": 0,
+   "METHOD": 17,
    "LINE": 64
   },
   "com/vanipy/bidik/DubTimeline.kt": {
    "INSTRUCTION": 318,
    "BRANCH": 8,
-   "FUNCTION": 0,
+   "METHOD": 20,
    "LINE": 44
   },
   "com/vanipy/bidik/ExportProgress.kt": {
    "INSTRUCTION": 510,
    "BRANCH": 33,
-   "FUNCTION": 0,
+   "METHOD": 16,
    "LINE": 67
   },
   "com/vanipy/bidik/ExportProgressPanel.kt": {
    "INSTRUCTION": 289,
    "BRANCH": 11,
-   "FUNCTION": 0,
+   "METHOD": 4,
    "LINE": 39
   },
   "com/vanipy/bidik/ExportService.kt": {
    "INSTRUCTION": 31,
    "BRANCH": 0,
-   "FUNCTION": 0,
+   "METHOD": 4,
    "LINE": 7
   },
   "com/vanipy/bidik/ForegroundGate.kt": {
    "INSTRUCTION": 29,
    "BRANCH": 3,
-   "FUNCTION": 0,
+   "METHOD": 4,
    "LINE": 6
   },
   "com/vanipy/bidik/GifEncoder.kt": {
    "INSTRUCTION": 1060,
    "BRANCH": 61,
-   "FUNCTION": 0,
+   "METHOD": 13,
    "LINE": 141
   },
   "com/vanipy/bidik/LevelMeter.kt": {
    "INSTRUCTION": 229,
    "BRANCH": 25,
-   "FUNCTION": 0,
+   "METHOD": 14,
    "LINE": 48
   },
   "com/vanipy/bidik/LevelMeterView.kt": {
    "INSTRUCTION": 274,
    "BRANCH": 10,
-   "FUNCTION": 0,
+   "METHOD": 9,
    "LINE": 47
   },
   "com/vanipy/bidik/LoopAnalyzer.kt": {
    "INSTRUCTION": 286,
    "BRANCH": 33,
-   "FUNCTION": 0,
+   "METHOD": 3,
    "LINE": 44
   },
   "com/vanipy/bidik/LoopFinder.kt": {
    "INSTRUCTION": 1708,
    "BRANCH": 196,
-   "FUNCTION": 0,
+   "METHOD": 28,
    "LINE": 218
   },
   "com/vanipy/bidik/MainActivity.kt": {
    "INSTRUCTION": 1078,
    "BRANCH": 14,
-   "FUNCTION": 0,
+   "METHOD": 21,
    "LINE": 176
   },
   "com/vanipy/bidik/MicCapture.kt": {
    "INSTRUCTION": 171,
    "BRANCH": 13,
-   "FUNCTION": 0,
+   "METHOD": 7,
    "LINE": 49
   },
   "com/vanipy/bidik/MicDeviceProbe.kt": {
    "INSTRUCTION": 433,
    "BRANCH": 40,
-   "FUNCTION": 0,
+   "METHOD": 25,
    "LINE": 69
   },
   "com/vanipy/bidik/MicLevelRunner.kt": {
    "INSTRUCTION": 109,
    "BRANCH": 7,
-   "FUNCTION": 0,
+   "METHOD": 5,
    "LINE": 28
   },
   "com/vanipy/bidik/MicProbe.kt": {
    "INSTRUCTION": 151,
    "BRANCH": 20,
-   "FUNCTION": 0,
+   "METHOD": 12,
    "LINE": 24
   },
   "com/vanipy/bidik/MotionLog.kt": {
    "INSTRUCTION": 384,
    "BRANCH": 30,
-   "FUNCTION": 0,
+   "METHOD": 12,
    "LINE": 63
   },
   "com/vanipy/bidik/RecordOptions.kt": {
    "INSTRUCTION": 401,
    "BRANCH": 20,
-   "FUNCTION": 0,
+   "METHOD": 30,
    "LINE": 50
   },
   "com/vanipy/bidik/RecordingStore.kt": {
    "INSTRUCTION": 688,
    "BRANCH": 43,
-   "FUNCTION": 0,
+   "METHOD": 28,
    "LINE": 100
   },
   "com/vanipy/bidik/ScreenRecordActivity.kt": {
    "INSTRUCTION": 1264,
    "BRANCH": 15,
-   "FUNCTION": 0,
+   "METHOD": 20,
    "LINE": 188
   },
   "com/vanipy/bidik/ShakeModel.kt": {
    "INSTRUCTION": 229,
    "BRANCH": 3,
-   "FUNCTION": 0,
+   "METHOD": 7,
    "LINE": 36
   },
   "com/vanipy/bidik/SystemBars.kt": {
    "INSTRUCTION": 168,
    "BRANCH": 9,
-   "FUNCTION": 0,
+   "METHOD": 9,
    "LINE": 25
   },
   "com/vanipy/bidik/TeleprompterActivity.kt": {
    "INSTRUCTION": 2857,
    "BRANCH": 88,
-   "FUNCTION": 0,
+   "METHOD": 50,
    "LINE": 500
   },
   "com/vanipy/bidik/TeleprompterLayout.kt": {
    "INSTRUCTION": 151,
    "BRANCH": 6,
-   "FUNCTION": 0,
+   "METHOD": 9,
    "LINE": 17
   },
   "com/vanipy/bidik/TeleprompterScript.kt": {
    "INSTRUCTION": 344,
    "BRANCH": 17,
-   "FUNCTION": 0,
+   "METHOD": 23,
    "LINE": 53
   },
   "com/vanipy/bidik/TrimTimeline.kt": {
    "INSTRUCTION": 1145,
    "BRANCH": 82,
-   "FUNCTION": 0,
+   "METHOD": 27,
    "LINE": 190
   }
  }
