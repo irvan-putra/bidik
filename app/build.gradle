@@ -5,15 +5,18 @@ plugins {
     id 'jacoco'
 }
 
-// Pin the JaCoCo release explicitly (denyut's pin). Tried as a candidate fix for
-// the fault below and it did not fix it: 0.8.11 and 0.8.16 report the same 0%
-// for Robolectric-run classes. Kept because the version is then the same across
-// both apps.
+// Pin the JaCoCo release explicitly (denyut's pin), so the version is the same
+// across both apps.
 //
-// Open fault in this repo: a class whose only tests run under Robolectric shows
-// 0% even though the tests pass and execute it (RecordOptions, RecordingStore).
-// Every class with coverage here is exercised by a plain JUnit test. Until this
-// is fixed, a Robolectric test cannot move the gate.
+// The old fault note here said a class whose only tests run under Robolectric
+// shows 0% even though the tests pass (RecordOptions, RecordingStore were the
+// examples). That is fixed by includeNoLocationClasses below, and the note
+// outlived it: in the 24 Dec report RecordOptions measured 401 instructions
+// covered and 0 missed, RecordingStore 688 and 0, both exercised only by
+// Robolectric tests. A Robolectric test moves the gate. If a class looks
+// uncovered, read the method counters before believing the line counters: a
+// line is "missed" when any instruction on it is, so a method that ran almost
+// entirely still shows a column of missed lines.
 jacoco {
     toolVersion = '0.8.16'
 }
