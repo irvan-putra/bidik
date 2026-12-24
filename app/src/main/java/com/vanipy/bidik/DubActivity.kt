@@ -801,7 +801,15 @@ class DubActivity : AppCompatActivity() {
         return promptText.text.toString()
     }
 
-    private fun editScript() {
+    /**
+     * The script editor, built but not shown.
+     *
+     * Built here rather than inside editScript so the dialog stays a real
+     * dialog and can still be held to what it does: the field starts from the
+     * words he has, and Save hands what he typed to scriptSaved. The caller
+     * shows it, which is the one part a test cannot do for the activity.
+     */
+    internal fun scriptEditorDialog(): AlertDialog {
         val field = EditText(this).apply {
             setText(TeleprompterScript.get(this@DubActivity))
             setTextColor(Color.BLACK)
@@ -809,12 +817,16 @@ class DubActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             setPadding(dp(12f), dp(8f), dp(12f), dp(8f))
         }
-        AlertDialog.Builder(this)
+        return AlertDialog.Builder(this)
             .setTitle("script")
             .setView(field)
             .setPositiveButton("Save") { _, _ -> scriptSaved(field.text.toString()) }
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+    }
+
+    private fun editScript() {
+        scriptEditorDialog().show()
     }
 
     private fun changeTextSize(up: Boolean) {
