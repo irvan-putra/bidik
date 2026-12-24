@@ -3,7 +3,6 @@ package com.vanipy.bidik
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.media.AudioRecordingConfiguration
 
 /**
  * What the phone would record from, as numbers and fixed names.
@@ -98,7 +97,8 @@ internal object AudioRoute {
      */
     internal interface Source {
         fun inputDevices(): List<AudioDeviceInfo>
-        fun recordingConfigurations(): List<AudioRecordingConfiguration>
+        /** One entry per other recorder, carrying its client audio source. */
+        fun recordingSources(): List<Int>
         fun isBluetoothScoOn(): Boolean
         fun mode(): Int
         fun isMicrophoneMute(): Boolean
@@ -110,8 +110,8 @@ internal object AudioRoute {
         override fun inputDevices(): List<AudioDeviceInfo> =
             audio.getDevices(AudioManager.GET_DEVICES_INPUTS).toList()
 
-        override fun recordingConfigurations(): List<AudioRecordingConfiguration> =
-            audio.activeRecordingConfigurations
+        override fun recordingSources(): List<Int> =
+            audio.activeRecordingConfigurations.map { it.clientAudioSource }
 
         override fun isBluetoothScoOn(): Boolean = audio.isBluetoothScoOn
         override fun mode(): Int = audio.mode
@@ -140,9 +140,9 @@ internal object AudioRoute {
         var recorders = 0
         var sources = 0
         try {
-            for (config in source.recordingConfigurations()) {
+            for (clientSource in source.recordingSources()) {
                 recorders++
-                sources += config.clientAudioSource
+                sources += clientSource
             }
         } catch (_: Exception) {
         }

@@ -121,6 +121,21 @@ class AudioRouteTest {
     }
 
     @Test
+    fun aContextWithoutAnAudioServiceReadsAsAnEmptyPath() {
+        // getSystemService can answer null (a service that has gone away, a
+        // build without the audio feature). That is not a crash: it is no
+        // inputs, no readings, and a verdict that says so.
+        val bare = object : android.content.ContextWrapper(context) {
+            override fun getSystemService(name: String): Any? = null
+        }
+        val s = AudioRoute.snapshot(bare, selectedType = 0)
+        assertEquals(0, s.inputs)
+        assertEquals(-1, s.mode)
+        assertEquals(-1, s.volume)
+        assertEquals("the system offers no input device", AudioRoute.verdict(s))
+    }
+
+    @Test
     fun theSnapshotReadsTheSystemAsItIs() {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
