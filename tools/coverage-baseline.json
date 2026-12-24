@@ -216,11 +216,11 @@
   },
   "com/vanipy/bidik/DiagLog.kt": {
    "INSTRUCTION": {
-    "covered": 944,
+    "covered": 992,
     "total": 1016
    },
    "BRANCH": {
-    "covered": 32,
+    "covered": 50,
     "total": 60
    },
    "METHOD": {
@@ -228,18 +228,18 @@
     "total": 18
    },
    "LINE": {
-    "covered": 147,
+    "covered": 155,
     "total": 156
    }
   },
   "com/vanipy/bidik/DubActivity.kt": {
    "INSTRUCTION": {
-    "covered": 2929,
-    "total": 4289
+    "covered": 2923,
+    "total": 4283
    },
    "BRANCH": {
-    "covered": 135,
-    "total": 278
+    "covered": 133,
+    "total": 276
    },
    "METHOD": {
     "covered": 78,
@@ -288,8 +288,8 @@
   },
   "com/vanipy/bidik/DubRecorder.kt": {
    "INSTRUCTION": {
-    "covered": 560,
-    "total": 598
+    "covered": 563,
+    "total": 601
    },
    "BRANCH": {
     "covered": 61,
@@ -324,19 +324,19 @@
   },
   "com/vanipy/bidik/DubTimeline.kt": {
    "INSTRUCTION": {
-    "covered": 318,
+    "covered": 372,
     "total": 372
    },
    "BRANCH": {
-    "covered": 8,
+    "covered": 12,
     "total": 12
    },
    "METHOD": {
-    "covered": 20,
+    "covered": 25,
     "total": 25
    },
    "LINE": {
-    "covered": 44,
+    "covered": 50,
     "total": 50
    }
   },
@@ -360,29 +360,29 @@
   },
   "com/vanipy/bidik/ExportProgressPanel.kt": {
    "INSTRUCTION": {
-    "covered": 292,
+    "covered": 321,
     "total": 337
    },
    "BRANCH": {
-    "covered": 11,
+    "covered": 13,
     "total": 16
    },
    "METHOD": {
-    "covered": 5,
+    "covered": 6,
     "total": 7
    },
    "LINE": {
-    "covered": 43,
+    "covered": 50,
     "total": 54
    }
   },
   "com/vanipy/bidik/ExportService.kt": {
    "INSTRUCTION": {
-    "covered": 262,
+    "covered": 268,
     "total": 312
    },
    "BRANCH": {
-    "covered": 15,
+    "covered": 18,
     "total": 18
    },
    "METHOD": {
