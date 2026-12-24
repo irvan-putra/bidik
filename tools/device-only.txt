@@ -29,3 +29,4 @@ com/vanipy/bidik/GifExporter.kt | MediaMetadataRetriever frame pulls + Bitmap en
 com/vanipy/bidik/LoopSampler.kt | MediaMetadataRetriever frame pulls and the luma grid reduction, split out of LoopAnalyzer so that file stays pure; measured by ScreenRecordTest in coverage-device.yml
 com/vanipy/bidik/AudioLoudness.kt | MediaExtractor + MediaCodec + MediaMuxer re-encode of the audio track; measured by AudioLoudnessTest in coverage-device.yml
 com/vanipy/bidik/AudioRouteReader.kt | Context.getSystemService + AudioManager device list and active recordings; the pure reading it feeds stays in AudioRoute.kt; measured by AppAudioRecorderTest in coverage-device.yml
+com/vanipy/bidik/RetrieverFrameSource.kt | FrameDecoder frame pulls (MediaMetadataRetriever) behind TrimTimeline's FrameSource; split out so TrimTimeline.kt stays provable on a JVM; measured by FrameDecoderTest in coverage-device.yml
