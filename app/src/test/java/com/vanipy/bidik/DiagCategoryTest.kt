@@ -55,9 +55,15 @@ class DiagCategoryTest {
 
     @Test
     fun aTimedLineGetsItsClockAndAnUntimedOneIsLeftAlone() {
-        val timed = DiagLog.timedLine("""{"ts":"2026-12-24T09:15:03.250+07:00","stage":"record"}""")
-        assertTrue("a line with a timestamp carries its clock in front: $timed",
-            timed.startsWith("09:15:03.250"))
+        val raw = """{"ts":"2026-12-24T09:15:03.250+07:00","stage":"record"}"""
+        val timed = DiagLog.timedLine(raw)
+        // The clock is formatted in the machine's own zone, so the assertion is
+        // about the shape and the rest of the line, not a fixed hour: this test
+        // passed here and failed on CI because I had written the Jakarta hour
+        // into it.
+        assertTrue("a line with a timestamp carries a clock in front: $timed",
+            Regex("""^\d\d:\d\d:\d\d\.\d\d\d  """).containsMatchIn(timed))
+        assertTrue("the line itself is kept after its clock: $timed", timed.endsWith(raw))
         assertEquals("not json at all", DiagLog.timedLine("  not json at all  "))
         assertEquals("", DiagLog.timedLine("   "))
         // A timestamp that will not parse comes back as it was rather than
