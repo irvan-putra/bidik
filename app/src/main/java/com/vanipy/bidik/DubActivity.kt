@@ -597,7 +597,7 @@ class DubActivity : AppCompatActivity() {
      * the right way up rather than turning it by whatever the last file said.
      */
     internal fun readRotation(file: File) {
-        val retriever = MediaMetadataRetriever()
+        val retriever = newRetriever()
         try {
             retriever.setDataSource(file.absolutePath)
             rotationDegrees = retriever.extractMetadata(
@@ -722,6 +722,15 @@ class DubActivity : AppCompatActivity() {
      * audio devices to list: the loop that records them would otherwise never
      * run anywhere but on his phone.
      */
+    /**
+     * The metadata retriever the screen reads the file's rotation with.
+     *
+     * A seam, the same shape as the player and the recorder: a file it cannot
+     * parse, and a release that fails, are states a phone reaches and a JVM
+     * cannot, and both are guarded here.
+     */
+    internal var newRetriever: () -> MediaMetadataRetriever = { MediaMetadataRetriever() }
+
     internal var deviceDetails: (android.content.Context) -> List<String> = { context ->
         MicDeviceProbe.devices(context).map { MicDeviceProbe.deviceDetail(it) }
     }
