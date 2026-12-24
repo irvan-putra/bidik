@@ -688,6 +688,25 @@ class DubActivity : AppCompatActivity() {
      */
     internal var newPlayer: () -> MediaPlayer = { MediaPlayer() }
 
+    /**
+     * The recorder the take runs on.
+     *
+     * A seam, the same shape as the player: the screen takes the recorder it is
+     * handed and defaults to the real one. A microphone that will not open is a
+     * state he can reach, and the catch that tells him nothing was recorded is
+     * the only place that says so.
+     */
+    internal var newRecorder: (DubSpool, Int) -> DubRecorder = { spool, source ->
+        DubRecorder(
+            spool,
+            isPlaying = { playing },
+            playerPositionMs = { player?.currentPosition?.toLong() ?: 0L },
+            limitMs = { durationMs },
+            source = source,
+            chooseSwitch = { from, peak -> otherSourceIfItAnswers(from, peak) }
+        )
+    }
+
     /** The last fit the screen applied to the picture; the tests read it. */
     internal var lastFitForTest: DubVideoFit.Fit? = null
         private set
@@ -1273,14 +1292,7 @@ class DubActivity : AppCompatActivity() {
             this, "dub", "mic_source_choice",
             detail = "source=$sourceName($source) reason=$reason($camcorderPeak)"
         )
-        val recorder = DubRecorder(
-            spool,
-            isPlaying = { playing },
-            playerPositionMs = { player?.currentPosition?.toLong() ?: 0L },
-            limitMs = { durationMs },
-            source = source,
-            chooseSwitch = { from, peak -> otherSourceIfItAnswers(from, peak) }
-        )
+        val recorder = newRecorder(spool, source)
         return try {
             recorder.prepare()
             recorder.start()
