@@ -34,6 +34,13 @@ jobs:
             ${{ runner.os }}-robolectric-
       - name: Unit tests under coverage
         run: ./gradlew :app:testDebugUnitTest :app:jacocoTestReport
+      - name: JVM coverage gate
+        # 100% of instructions, branches, functions and lines for every file no
+        # device API is needed for. Files that need a codec, MediaProjection,
+        # AudioRecord or JNI are listed in tools/device-only.txt and are checked
+        # by the merged gate in coverage-device.yml instead. A source file in
+        # neither set fails this step.
+        run: python3 tools/coverage-ratchet.py --mode jvm
       - name: Coverage by class
         if: always()
         run: |

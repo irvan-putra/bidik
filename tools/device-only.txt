@@ -1,0 +1,21 @@
+# Files no JVM test can reach: each needs a media codec, a muxer, MediaProjection,
+# AudioRecord or JNI, so its coverage is measured on the emulator by
+# .github/workflows/coverage-device.yml (tools/device-coverage.sh) and read from the
+# merged report by tools/coverage-ratchet.py in its default mode.
+#
+# This is a map of where each file is checked, not a set of exemptions: every file
+# here still has to reach 100% in the merged run. A file that is not listed here is
+# checked by --mode jvm and has to reach 100% on a machine with no emulator.
+#
+# package/File.kt | the device API it needs, and where its coverage is measured
+com/vanipy/bidik/CaptureEngine.kt | Camera2 + MediaCodec + SurfaceTexture capture pipeline; measured by ScreenRecordTest in coverage-device.yml
+com/vanipy/bidik/ScreenRecordService.kt | MediaProjection foreground service (Activity, Notification, ProjectionManager); measured in coverage-device.yml
+com/vanipy/bidik/Mp4Trimmer.kt | MediaExtractor + MediaCodec + MediaMuxer; measured in coverage-device.yml
+com/vanipy/bidik/Mp4ExactTrimmer.kt | MediaCodec re-encode + Image frames; measured in coverage-device.yml
+com/vanipy/bidik/Mp4VideoAudio.kt | MediaExtractor + MediaCodec + MediaMuxer muxing; measured in coverage-device.yml
+com/vanipy/bidik/SoundCleaner.kt | MediaCodec + the Rnnoise JNI denoiser; measured in coverage-device.yml
+com/vanipy/bidik/Rnnoise.kt | JNI bindings to the native denoiser; measured in coverage-device.yml
+com/vanipy/bidik/AppAudioRecorder.kt | AudioRecord + AudioPlaybackCaptureConfiguration; measured in coverage-device.yml
+com/vanipy/bidik/FrameDecoder.kt | MediaMetadataRetriever frame pulls; measured in coverage-device.yml
+com/vanipy/bidik/DubMuxer.kt | MediaCodec + MediaMuxer; measured in coverage-device.yml
+com/vanipy/bidik/GifExporter.kt | MediaMetadataRetriever frame pulls + Bitmap encode; measured in coverage-device.yml
