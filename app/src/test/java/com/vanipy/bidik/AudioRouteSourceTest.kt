@@ -2,7 +2,6 @@ package com.vanipy.bidik
 
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.media.AudioRecordingConfiguration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,7 +19,7 @@ class AudioRouteSourceTest {
     /** A source where every call works, until a test makes one fail. */
     private class Fake(
         var devices: List<AudioDeviceInfo> = emptyList(),
-        var configurations: List<AudioRecordingConfiguration> = emptyList(),
+        var sources: List<Int> = emptyList(),
         var sco: Boolean = false,
         var modeValue: Int = AudioManager.MODE_NORMAL,
         var mute: Boolean = false,
@@ -36,8 +35,8 @@ class AudioRouteSourceTest {
             check("devices"); return devices
         }
 
-        override fun recordingConfigurations(): List<AudioRecordingConfiguration> {
-            check("configurations"); return configurations
+        override fun recordingSources(): List<Int> {
+            check("configurations"); return sources
         }
 
         override fun isBluetoothScoOn(): Boolean {
@@ -105,6 +104,13 @@ class AudioRouteSourceTest {
         val max = AudioRoute.snapshot(Fake(throwOn = "maxVolume"))
         assertEquals(7, max.volume)
         assertEquals(-1, max.volumeMax)
+    }
+
+    @Test
+    fun otherRecordersAreCountedWithTheirSources() {
+        val s = AudioRoute.snapshot(Fake(sources = listOf(3, 5, 7)))
+        assertEquals(3, s.otherRecorders)
+        assertEquals(15, s.otherSources)
     }
 
     @Test
