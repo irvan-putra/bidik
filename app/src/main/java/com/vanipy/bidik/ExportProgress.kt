@@ -87,7 +87,10 @@ class ExportProgress(
         val eta = when {
             !counting -> ""
             done >= total -> "finishing this pass"
-            rate == null || rate <= 0.0 -> "estimating time left..."
+            // rate() only returns a value when the window moved forward and
+            // frames went up, so a rate it hands back is always positive and
+            // there is no zero arm to test here.
+            rate == null -> "estimating time left..."
             else -> "about ${duration(((total - done) / rate * 1000).toLong())} left"
         }
         return Snapshot(
