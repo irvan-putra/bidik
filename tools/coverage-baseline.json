@@ -144,7 +144,7 @@
   },
   "com/vanipy/bidik/CameraSizes.kt": {
    "INSTRUCTION": {
-    "covered": 88,
+    "covered": 99,
     "total": 99
    },
    "BRANCH": {
@@ -152,7 +152,7 @@
     "total": 8
    },
    "METHOD": {
-    "covered": 6,
+    "covered": 9,
     "total": 9
    },
    "LINE": {
@@ -234,11 +234,11 @@
   },
   "com/vanipy/bidik/DubActivity.kt": {
    "INSTRUCTION": {
-    "covered": 2927,
+    "covered": 2929,
     "total": 4289
    },
    "BRANCH": {
-    "covered": 134,
+    "covered": 135,
     "total": 278
    },
    "METHOD": {
@@ -288,11 +288,11 @@
   },
   "com/vanipy/bidik/DubRecorder.kt": {
    "INSTRUCTION": {
-    "covered": 557,
+    "covered": 560,
     "total": 598
    },
    "BRANCH": {
-    "covered": 59,
+    "covered": 61,
     "total": 68
    },
    "METHOD": {
