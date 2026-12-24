@@ -180,11 +180,11 @@
   },
   "com/vanipy/bidik/CaptureEngine.kt": {
    "INSTRUCTION": {
-    "covered": 1857,
+    "covered": 1860,
     "total": 2087
    },
    "BRANCH": {
-    "covered": 103,
+    "covered": 106,
     "total": 170
    },
    "METHOD": {
@@ -238,7 +238,7 @@
     "total": 4279
    },
    "BRANCH": {
-    "covered": 132,
+    "covered": 133,
     "total": 276
    },
    "METHOD": {
@@ -342,20 +342,20 @@
   },
   "com/vanipy/bidik/ExportProgress.kt": {
    "INSTRUCTION": {
-    "covered": 504,
-    "total": 504
+    "covered": 493,
+    "total": 493
    },
    "BRANCH": {
     "covered": 38,
-    "total": 40
-   },
-   "METHOD": {
-    "covered": 18,
-    "total": 18
+    "total": 38
    },
    "LINE": {
     "covered": 68,
     "total": 68
+   },
+   "METHOD": {
+    "covered": 18,
+    "total": 18
    }
   },
   "com/vanipy/bidik/ExportProgressPanel.kt": {
@@ -468,20 +468,20 @@
   },
   "com/vanipy/bidik/LevelMeter.kt": {
    "INSTRUCTION": {
-    "covered": 220,
+    "covered": 226,
     "total": 226
    },
    "BRANCH": {
-    "covered": 25,
+    "covered": 28,
     "total": 28
+   },
+   "LINE": {
+    "covered": 50,
+    "total": 50
    },
    "METHOD": {
     "covered": 14,
     "total": 14
-   },
-   "LINE": {
-    "covered": 48,
-    "total": 50
    }
   },
   "com/vanipy/bidik/LevelMeterView.kt": {
@@ -792,11 +792,11 @@
   },
   "com/vanipy/bidik/ScreenRecordActivity.kt": {
    "INSTRUCTION": {
-    "covered": 1414,
+    "covered": 1422,
     "total": 1679
    },
    "BRANCH": {
-    "covered": 30,
+    "covered": 31,
     "total": 60
    },
    "METHOD": {
@@ -804,17 +804,17 @@
     "total": 42
    },
    "LINE": {
-    "covered": 226,
+    "covered": 227,
     "total": 279
    }
   },
   "com/vanipy/bidik/ScreenRecordService.kt": {
    "INSTRUCTION": {
-    "covered": 985,
+    "covered": 1021,
     "total": 1259
    },
    "BRANCH": {
-    "covered": 91,
+    "covered": 97,
     "total": 145
    },
    "METHOD": {
@@ -822,7 +822,7 @@
     "total": 26
    },
    "LINE": {
-    "covered": 217,
+    "covered": 224,
     "total": 272
    }
   },

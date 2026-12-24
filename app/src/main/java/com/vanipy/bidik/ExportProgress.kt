@@ -55,7 +55,11 @@ class ExportProgress(
     @Synchronized
     fun advance() {
         stageIndex++
-        stageName = stages.getOrElse(stageIndex) { stageName }
+        // One comparison, not getOrElse and not a range check: stageIndex starts
+        // at -1 and only ever goes up here, so it can never be below zero. The
+        // only question is whether it has run past the last planned pass, and a
+        // single upper-bound test is the only form with no arm that cannot happen.
+        if (stageIndex < stages.size) stageName = stages[stageIndex]
         done = 0
         total = 0
         samples.clear()
