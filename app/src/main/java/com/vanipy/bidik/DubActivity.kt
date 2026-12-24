@@ -176,6 +176,14 @@ class DubActivity : AppCompatActivity() {
     private var playing = false
     private var saving = false
     private var prepared = false
+    /**
+     * The player refused the recording, so the screen has nothing to say
+     * afterwards. Set in the catch that writes the reason, and read by
+     * refreshStatus: without it the status line written there was replaced a
+     * moment later by "opening the recording...", which is what he saw on a
+     * phone - a screen that said it was opening, forever, with Play disabled.
+     */
+    private var openFailed = false
     private var durationMs = 0L
     private var recorderStarted = false
     private var surfaceAttached = false
@@ -626,6 +634,7 @@ class DubActivity : AppCompatActivity() {
             mp.prepareAsync()
         } catch (e: Exception) {
             prepared = false
+            openFailed = true
             statusText.text = "this recording could not be opened for dubbing"
             playBtn.isEnabled = false
         }
@@ -917,6 +926,10 @@ class DubActivity : AppCompatActivity() {
     }
 
     private fun refreshStatus() {
+        // A screen whose player refused the recording keeps the reason on
+        // screen: refreshStatus has nothing truer to say, and "opening the
+        // recording..." over a disabled Play button is a screen that lies.
+        if (openFailed) return
         if (!microphoneGranted()) {
             statusText.text = "the microphone is not allowed yet"
             playBtn.isEnabled = false

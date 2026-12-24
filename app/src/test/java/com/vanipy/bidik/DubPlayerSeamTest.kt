@@ -168,14 +168,12 @@ class DubPlayerSeamTest {
         val fake = FakePlayer().apply { dataSourceFailure = IOException("no such file") }
         val activity = openWith(fake, "seam-20261216-202322-refused.mp4")
 
-        // The screen's own words for a refused recording are written and then
-        // replaced: onCreate calls refreshStatus after openPlayer, and an
-        // un-prepared player is "opening the recording..." to it. The Play
-        // button stays disabled, so what he sees is a screen that never opens -
-        // reported to main rather than papered over here.
+        // The reason survives: onCreate calls refreshStatus after openPlayer,
+        // and a screen whose player refused the recording keeps the reason
+        // instead of being told it is still opening.
         assertEquals(
-            "what the screen ends up saying after a refused recording",
-            "opening the recording...",
+            "a refused recording must keep its reason on screen",
+            "this recording could not be opened for dubbing",
             activity.statusTextForTest()
         )
         val labels = mutableListOf<String>()
