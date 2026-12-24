@@ -434,74 +434,74 @@
   },
   "com/vanipy/bidik/LoopAnalyzer.kt": {
    "INSTRUCTION": {
-    "covered": 953,
-    "total": 1048
+    "covered": 891,
+    "total": 954
    },
    "BRANCH": {
-    "covered": 95,
-    "total": 116
+    "covered": 86,
+    "total": 104
    },
    "METHOD": {
-    "covered": 18,
-    "total": 20
+    "covered": 17,
+    "total": 19
    },
    "LINE": {
-    "covered": 131,
-    "total": 139
+    "covered": 124,
+    "total": 130
    }
   },
   "com/vanipy/bidik/LoopFinder.kt": {
    "INSTRUCTION": {
-    "covered": 1714,
+    "covered": 1888,
     "total": 1909
    },
    "BRANCH": {
-    "covered": 197,
+    "covered": 218,
     "total": 234
    },
    "METHOD": {
-    "covered": 28,
+    "covered": 30,
     "total": 30
    },
    "LINE": {
-    "covered": 218,
+    "covered": 234,
     "total": 234
    }
   },
   "com/vanipy/bidik/LoopSampler.kt": {
    "INSTRUCTION": {
-    "covered": 127,
-    "total": 135
+    "covered": 238,
+    "total": 246
    },
    "BRANCH": {
-    "covered": 5,
-    "total": 8
+    "covered": 8,
+    "total": 10
    },
    "METHOD": {
-    "covered": 7,
-    "total": 7
+    "covered": 11,
+    "total": 11
    },
    "LINE": {
-    "covered": 21,
-    "total": 24
+    "covered": 51,
+    "total": 53
    }
   },
   "com/vanipy/bidik/MainActivity.kt": {
    "INSTRUCTION": {
-    "covered": 2249,
-    "total": 5452
+    "covered": 2303,
+    "total": 5505
    },
    "BRANCH": {
-    "covered": 48,
+    "covered": 49,
     "total": 261
    },
    "METHOD": {
-    "covered": 42,
-    "total": 110
+    "covered": 47,
+    "total": 115
    },
    "LINE": {
-    "covered": 361,
-    "total": 808
+    "covered": 370,
+    "total": 817
    }
   },
   "com/vanipy/bidik/MicCapture.kt": {
@@ -524,11 +524,11 @@
   },
   "com/vanipy/bidik/MicDeviceProbe.kt": {
    "INSTRUCTION": {
-    "covered": 426,
+    "covered": 433,
     "total": 704
    },
    "BRANCH": {
-    "covered": 39,
+    "covered": 40,
     "total": 77
    },
    "METHOD": {
@@ -830,19 +830,19 @@
   },
   "com/vanipy/bidik/TeleprompterScript.kt": {
    "INSTRUCTION": {
-    "covered": 344,
-    "total": 397
+    "covered": 395,
+    "total": 395
    },
    "BRANCH": {
-    "covered": 17,
-    "total": 18
+    "covered": 16,
+    "total": 16
    },
    "METHOD": {
-    "covered": 23,
+    "covered": 27,
     "total": 27
    },
    "LINE": {
-    "covered": 53,
+    "covered": 65,
     "total": 65
    }
   },
