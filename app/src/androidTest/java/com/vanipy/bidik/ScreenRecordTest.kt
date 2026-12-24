@@ -1,5 +1,6 @@
 package com.vanipy.bidik
 
+import android.app.ActivityManager
 import android.app.Instrumentation
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -112,12 +113,37 @@ class ScreenRecordTest {
                 Intent(context, ScreenRecordService::class.java)
                     .setAction(ScreenRecordService.ACTION_STOP)
             )
-            Thread.sleep(2_000)
         }
+        awaitServiceStopped()
         scenario?.close()
         scenario = null
         recScenario?.close()
         recScenario = null
+    }
+
+    /**
+     * Waits until the recorder service itself has stopped, not until it has
+     * cleared the active recording.
+     *
+     * The service clears the active name before it decides whether the take
+     * saved, moves the file, broadcasts the outcome and stops itself. Coverage
+     * of that finish path is written when the instrumentation session ends, so a
+     * test that returns while the service is still finishing loses those lines:
+     * ScreenRecordService lines 430 to 441 and ScreenRecordActivity's failed
+     * status went missing in one run and were present in the next, on identical
+     * code. Waiting on the service, not on the recording name, is the difference
+     * between a test that proves the finish path ran and one that races it.
+     */
+    private fun awaitServiceStopped(timeoutMs: Long = 20_000) {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val running = am.getRunningServices(Int.MAX_VALUE).any {
+                it.service.className == ScreenRecordService::class.java.name
+            }
+            if (!running) return
+            Thread.sleep(100)
+        }
     }
 
     /**
