@@ -326,20 +326,20 @@
   },
   "com/vanipy/bidik/LoopAnalyzer.kt": {
    "INSTRUCTION": {
-    "covered": 919,
-    "total": 1048
+    "covered": 888,
+    "total": 954
    },
    "BRANCH": {
-    "covered": 89,
-    "total": 116
+    "covered": 85,
+    "total": 104
    },
    "METHOD": {
     "covered": 16,
-    "total": 20
+    "total": 19
    },
    "LINE": {
-    "covered": 128,
-    "total": 139
+    "covered": 124,
+    "total": 130
    }
   },
   "com/vanipy/bidik/LoopFinder.kt": {
@@ -363,7 +363,7 @@
   "com/vanipy/bidik/MainActivity.kt": {
    "INSTRUCTION": {
     "covered": 1078,
-    "total": 5452
+    "total": 5455
    },
    "BRANCH": {
     "covered": 14,
@@ -375,7 +375,7 @@
    },
    "LINE": {
     "covered": 176,
-    "total": 808
+    "total": 807
    }
   },
   "com/vanipy/bidik/MicCapture.kt": {

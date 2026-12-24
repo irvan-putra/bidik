@@ -34,6 +34,43 @@ internal class LoopSampler : Closeable {
     }
 
     companion object {
+    /**
+         * Opens [src], runs the loop search over it and closes the decoder again.
+         * This is the whole device-side entry point: LoopAnalyzer itself never
+         * touches a retriever, so its matching logic can be proven by a JVM test.
+         */
+        fun analyzeClip(
+            src: File,
+            maskTopFraction: Float = 0f,
+            maskBottomFraction: Float = 0f,
+            onProgress: ((sampled: Int, total: Int) -> Unit)? = null,
+            onStage: ((stage: String, done: Int, total: Int) -> Unit)? = null,
+            shouldStop: (() -> Boolean)? = null,
+            budgetMs: Long = Long.MAX_VALUE,
+        ): LoopAnalyzer.Analysis {
+            val empty = LoopAnalyzer.Analysis(
+                LoopFinder.Result(emptyList(), null), 0, 0, false, false
+            )
+            val sampler = LoopSampler()
+        try {
+                sampler.open(src)
+                val clipMs = sampler.durationMs() ?: return empty
+                return LoopAnalyzer.analyze(
+                    sampler = { timeUs -> sampler.gridAt(timeUs) },
+                    clipMs = clipMs,
+                    maskTopFraction = maskTopFraction,
+                    maskBottomFraction = maskBottomFraction,
+                    onProgress = onProgress,
+                    onStage = onStage,
+                    shouldStop = shouldStop,
+                    budgetMs = budgetMs,
+                )
+            } finally {
+                sampler.close()
+            }
+        }
+
+
         /** Decodes the frame nearest [timeUs] and reduces it to a luma grid. */
         internal fun sampleGrid(retriever: MediaMetadataRetriever, timeUs: Long): ByteArray? {
             val bitmap = try {

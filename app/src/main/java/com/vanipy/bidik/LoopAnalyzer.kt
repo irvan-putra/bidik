@@ -114,11 +114,10 @@ object LoopAnalyzer {
     }
 
     fun analyze(
-        src: File,
+        sampler: (timeUs: Long) -> ByteArray?,
+        clipMs: Long,
         maskTopFraction: Float = 0f,
         maskBottomFraction: Float = 0f,
-        durationMs: Long? = null,
-        sampler: ((timeUs: Long) -> ByteArray?)? = null,
         onProgress: ((sampled: Int, total: Int) -> Unit)? = null,
         // Post-sampling stages: the seek fallback spends real time in
         // matching and endpoint refinement, and a frozen "sampling N of
@@ -127,18 +126,11 @@ object LoopAnalyzer {
         shouldStop: (() -> Boolean)? = null,
         budgetMs: Long = Long.MAX_VALUE
     ): Analysis {
-        var owned: LoopSampler? = null
+        val sample = sampler
         val startedMs = System.currentTimeMillis()
         var stoppedEarly = false
         var cancelled = false
-        try {
-            if (sampler == null) {
-                owned = LoopSampler()
-                owned.open(src)
-            }
-            val sample: (Long) -> ByteArray? = sampler ?: { timeUs -> owned!!.gridAt(timeUs) }
-            val clipMs = durationMs ?: owned?.durationMs()
-                ?: return Analysis(LoopFinder.Result(emptyList(), null), 0, 0, false, false)
+        run {
             val stepMs = 1000L / COARSE_FPS
             val frameCount = ((clipMs / stepMs).toInt() + 1).coerceAtMost(MAX_COARSE_FRAMES)
             val skipTop = (GRID_H * maskTopFraction).toInt()
@@ -178,8 +170,6 @@ object LoopAnalyzer {
                 coarse.candidates.size
             )
             return Analysis(LoopFinder.Result(reranked, null), frames.size, frameCount, false, false)
-        } finally {
-            owned?.close()
         }
     }
 

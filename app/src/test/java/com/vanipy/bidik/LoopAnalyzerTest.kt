@@ -80,9 +80,8 @@ class LoopAnalyzerTest {
         val progress = mutableListOf<Int>()
         val stages = mutableListOf<String>()
         val analysis = LoopAnalyzer.analyze(
-            File("clip.mp4"),
-            durationMs = 5_000L,
             sampler = sampler,
+            clipMs = 5_000L,
             onProgress = { sampled, _ -> progress.add(sampled) },
             onStage = { stage, _, _ -> stages.add(stage) },
         )
@@ -98,9 +97,8 @@ class LoopAnalyzerTest {
     fun aCancelledScanKeepsWhatItSampled() {
         var asked = 0
         val analysis = LoopAnalyzer.analyze(
-            File("clip.mp4"),
-            durationMs = 5_000L,
             sampler = { grid(0) },
+            clipMs = 5_000L,
             shouldStop = { asked++ > 8 },
         )
         assertTrue(analysis.cancelled)
@@ -110,9 +108,8 @@ class LoopAnalyzerTest {
     @Test
     fun aBudgetAlreadySpentStopsTheScanBeforeSampling() {
         val analysis = LoopAnalyzer.analyze(
-            File("clip.mp4"),
-            durationMs = 5_000L,
             sampler = { grid(0) },
+            clipMs = 5_000L,
             budgetMs = -1,
         )
         assertTrue(analysis.stoppedEarly)
@@ -123,9 +120,8 @@ class LoopAnalyzerTest {
     fun aSamplerThatStopsAnsweringEndsTheScanWithWhatItHad() {
         var n = 0
         val analysis = LoopAnalyzer.analyze(
-            File("clip.mp4"),
-            durationMs = 5_000L,
             sampler = { if (n < 12) grid(n++ % 4) else null },
+            clipMs = 5_000L,
         )
         assertTrue("sampled ${analysis.sampledFrames}", analysis.sampledFrames <= 12)
         assertFalse(analysis.stoppedEarly)
@@ -138,9 +134,8 @@ class LoopAnalyzerTest {
         val sampler: (Long) -> ByteArray? = { timeUs -> grid((timeUs / 200_000L % 4L).toInt()) }
         var sampled = 0
         val analysis = LoopAnalyzer.analyze(
-            File("clip.mp4"),
-            durationMs = 5_000L,
             sampler = { timeUs -> sampled++; sampler(timeUs) },
+            clipMs = 5_000L,
             shouldStop = { sampled > 12 },
         )
         assertTrue(analysis.cancelled)
@@ -154,9 +149,8 @@ class LoopAnalyzerTest {
             if (timeUs < 3_000_000L) grid((timeUs / 200_000L % 4L).toInt()) else null
         }
         val analysis = LoopAnalyzer.analyze(
-            File("clip.mp4"),
-            durationMs = 5_000L,
             sampler = sampler,
+            clipMs = 5_000L,
         )
         assertFalse(analysis.cancelled)
         assertFalse(analysis.stoppedEarly)
