@@ -344,19 +344,19 @@
   },
   "com/vanipy/bidik/LoopFinder.kt": {
    "INSTRUCTION": {
-    "covered": 1714,
+    "covered": 1818,
     "total": 1909
    },
    "BRANCH": {
-    "covered": 197,
+    "covered": 210,
     "total": 234
    },
    "METHOD": {
-    "covered": 28,
+    "covered": 30,
     "total": 30
    },
    "LINE": {
-    "covered": 218,
+    "covered": 224,
     "total": 234
    }
   },

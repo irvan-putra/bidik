@@ -2,6 +2,7 @@ package com.vanipy.bidik
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -257,4 +258,57 @@ class LoopFinderTest {
         )
     }
 
+
+    @Test
+    fun aFrameWhoseLumaDoesNotMatchItsSizeIsRefused() {
+        try {
+            LoopFinder.Frame(0, w, h, ByteArray(w * h - 1))
+            org.junit.Assert.fail("a grid that is not w*h must be refused")
+        } catch (e: IllegalArgumentException) {
+            assertNotNull("the refusal says something", e.message)
+        }
+    }
+
+    @Test
+    fun thePlainSeamScoreIsOneForIdenticalFramesAndLessForDifferentOnes() {
+        val a = frameAt(0, 1)
+        assertEquals(1.0, LoopFinder.seamScore(a, frameAt(100, 1)), 0.0001)
+        val moved = LoopFinder.seamScore(a, frameAt(100, 3))
+        assertTrue("a moved block must score below one: $moved", moved < 0.99)
+    }
+
+    @Test
+    fun aMaskThatLeavesNoRowsScoresZero() {
+        // Skipping every row leaves nothing to compare, which is not a match.
+        val masked = frameAt(0, 1, skipTopRows = h, skipBottomRows = 0)
+        assertEquals(0.0, LoopFinder.similarity(masked, frameAt(100, 1)), 0.0001)
+        val weights = DoubleArray(w * h) { 1.0 / (w * h) }
+        assertEquals(0.0, LoopFinder.similarity(masked, frameAt(100, 1), weights), 0.0001)
+    }
+
+    @Test
+    fun activityAndSeamWeightsNeedAtLeastTwoFrames() {
+        assertNull(LoopFinder.activityWeights(emptyList()))
+        assertNull(LoopFinder.activityWeights(listOf(frameAt(0, 1))))
+        assertNull(LoopFinder.seamWeights(emptyList()))
+        assertNull(LoopFinder.seamWeights(listOf(frameAt(0, 1))))
+    }
+
+    @Test
+    fun weightsForAFrameSequenceAreNormalisedToItsActivity() {
+        val frames = periodic(16)
+        val act = LoopFinder.activityWeights(frames)
+        assertTrue(act != null)
+        assertEquals(1.0, act!!.sum(), 0.0001)
+        val seam = LoopFinder.seamWeights(frames)
+        assertTrue(seam != null)
+        assertEquals(1.0, seam!!.sum(), 0.0001)
+    }
+
+    @Test
+    fun aMaskedSequenceHasNoWeights() {
+        val frames = (0 until 8).map { frameAt(it * 50L, it % 4, skipTopRows = h) }
+        assertNull(LoopFinder.activityWeights(frames))
+        assertNull(LoopFinder.seamWeights(frames))
+    }
 }
