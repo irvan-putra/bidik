@@ -638,13 +638,16 @@ class ScreenRecordTest {
     }
 
     /**
-     * A file the retriever accepts but cannot give a clip duration for. A
-     * still image is the everyday case: the loop search has nothing to
-     * sample, so it must answer with an empty analysis rather than a crash
-     * or a zero-length loop.
+     * A file the decoder refuses outright. Run 51529889832 showed the
+     * emulator's retriever rejecting a still image at setDataSource, which
+     * used to throw straight through analyzeClip into the trim screen. The
+     * search has nothing to sample here, so it must answer with an empty
+     * analysis. (This case was first written for the null-duration arm; that
+     * arm is not reachable this way, because a file the retriever rejects
+     * throws before any duration is read and a file it accepts has one.)
      */
     @Test
-    fun aStillImageHasNoClipDurationSoTheLoopSearchReturnsEmpty() {
+    fun aFileTheDecoderRefusesIsAnEmptyAnalysisNotACrash() {
         val jpeg = File(context.cacheDir, "loop-still.jpg")
         val bmp = Bitmap.createBitmap(
             LoopAnalyzer.GRID_W, LoopAnalyzer.GRID_H, Bitmap.Config.ARGB_8888
@@ -652,14 +655,10 @@ class ScreenRecordTest {
         jpeg.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         bmp.recycle()
 
-        val sampler = LoopSampler()
-        try {
-            sampler.open(jpeg)
-            assertNull("a still image reported a clip duration", sampler.durationMs())
-        } finally {
-            sampler.close()
-        }
-
+        // The retriever refuses a still image outright here (run
+        // 51529889832: setDataSource failed, status 0x80000000), so the
+        // search must answer empty instead of letting that throw reach the
+        // trim screen.
         val analysis = LoopSampler.analyzeClip(jpeg)
         assertEquals("a still image was sampled as a clip", 0, analysis.sampledFrames)
         assertEquals(0, analysis.totalFrames)

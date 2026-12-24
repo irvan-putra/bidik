@@ -5,7 +5,16 @@
 # No secrets, no signing, contents: read. Artifacts stay on the repo's own
 # run page.
 name: record-check
+# Runs where a failure can stop something, not only by hand: on every push to
+# main and on every pull request (Irvan's decision, 2026-12-24 - a blocking
+# check behind a manual trigger blocks nothing). Cost: one emulator job of
+# roughly 15-20 minutes per push and per PR update, inside the 45-minute bound;
+# it is the only place the on-device loop detection and the recording paths are
+# proved, so it is the job that has to be able to go red.
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
