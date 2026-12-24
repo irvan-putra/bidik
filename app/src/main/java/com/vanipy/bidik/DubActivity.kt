@@ -696,6 +696,18 @@ class DubActivity : AppCompatActivity() {
      * state he can reach, and the catch that tells him nothing was recorded is
      * the only place that says so.
      */
+    /**
+     * One measurement of a microphone source: source, milliseconds, sample rate
+     * in, a peak out.
+     *
+     * A seam over [MicProbe.measure], the same shape as the player and the
+     * recorder: whether the other source answers is the decision that moves a
+     * take off a silent microphone, and a JVM has no microphone to answer.
+     */
+    internal var measureMic: (Int, Int, Int) -> Int = { source, ms, rate ->
+        MicProbe.measure(source, ms, rate)
+    }
+
     internal var newRecorder: (DubSpool, Int) -> DubRecorder = { spool, source ->
         DubRecorder(
             spool,
@@ -1324,10 +1336,10 @@ class DubActivity : AppCompatActivity() {
      * both readings, because a switch nobody can see is a switch nobody can
      * trust.
      */
-    private fun otherSourceIfItAnswers(from: Int, silentPeak: Int): Int? {
+    internal fun otherSourceIfItAnswers(from: Int, silentPeak: Int): Int? {
         val other = MicProbe.otherSource(from)
         val rate = spool?.sampleRate ?: DubTimeline.SAMPLE_RATE
-        val answered = MicProbe.measure(other, 250, rate)
+        val answered = measureMic(other, 250, rate)
         val fromName = if (from == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
         val toName = if (other == android.media.MediaRecorder.AudioSource.CAMCORDER) "camcorder" else "mic"
         // The take's own peak, handed over by the recorder that measured it. It
