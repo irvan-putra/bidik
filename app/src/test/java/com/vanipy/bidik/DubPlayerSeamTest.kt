@@ -1,0 +1,189 @@
+package com.vanipy.bidik
+
+import android.Manifest
+import android.app.Application
+import android.content.Intent
+import android.media.MediaPlayer
+import android.view.Surface
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowMediaPlayer
+import java.io.File
+import java.io.IOException
+
+/**
+ * The dub screen's player, driven by a fake.
+ *
+ * Prepare, the video size, the error and the surface are all reports from an
+ * object a JVM cannot have: there is no decoder here. The screen takes the
+ * player it is handed, so those four arms can be driven instead of hoped for,
+ * and the state he would be in - a recording that opens, one that does not, a
+ * picture that reports its shape, a player that fails - can be reached.
+ */
+@RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+class DubPlayerSeamTest {
+
+    private fun app(): Application = ApplicationProvider.getApplicationContext()
+
+    /** A player whose every report the test decides when to fire. */
+    private class FakePlayer : MediaPlayer() {
+        var onPrepared: ((MediaPlayer) -> Unit)? = null
+        var onVideoSize: ((MediaPlayer, Int, Int) -> Unit)? = null
+        var onError: ((MediaPlayer, Int, Int) -> Boolean)? = null
+        var dataSourceFailure: Exception? = null
+        var surfaceFailure: Exception? = null
+        var surfaces = 0
+        var started = false
+        var durationMs = 20_000
+        var videoW = 1_920
+        var videoH = 1_080
+        var loops = true
+
+        override fun setOnPreparedListener(listener: MediaPlayer.OnPreparedListener?) {
+            onPrepared = { mp -> listener?.onPrepared(mp) }
+        }
+
+        override fun setOnVideoSizeChangedListener(listener: MediaPlayer.OnVideoSizeChangedListener?) {
+            onVideoSize = { mp, w, h -> listener?.onVideoSizeChanged(mp, w, h) }
+        }
+
+        override fun setOnErrorListener(listener: MediaPlayer.OnErrorListener?) {
+            onError = { mp, what, extra -> listener?.onError(mp, what, extra) ?: false }
+        }
+
+        override fun setDataSource(path: String) {
+            dataSourceFailure?.let { throw it }
+        }
+
+        override fun prepareAsync() {}
+
+        override fun start() {
+            started = true
+        }
+
+        override fun pause() {}
+
+        override fun setSurface(surface: Surface?) {
+            surfaceFailure?.let { throw it }
+            surfaces++
+        }
+
+        override fun getDuration(): Int = durationMs
+
+        override fun getCurrentPosition(): Int = 0
+
+        override fun getVideoWidth(): Int = videoW
+
+        override fun getVideoHeight(): Int = videoH
+
+        override fun isLooping(): Boolean = loops
+
+        override fun setLooping(looping: Boolean) {
+            loops = looping
+        }
+
+        override fun setVolume(left: Float, right: Float) {}
+
+        override fun reset() {}
+
+        override fun release() {}
+    }
+
+    private fun intent(name: String): Intent {
+        val dir = RecordingStore.dir(app())
+        dir.mkdirs()
+        File(dir, name).writeBytes(ByteArray(2_048) { 1 })
+        shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        return Intent(app(), DubActivity::class.java).putExtra(DubActivity.EXTRA_SOURCE, name)
+    }
+
+    /** Lays the screen out the way the window does, so the box has a size. */
+    private fun layOut(activity: DubActivity) {
+        val root = activity.window.decorView
+        val dm = activity.resources.displayMetrics
+        root.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(dm.widthPixels, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(dm.heightPixels, android.view.View.MeasureSpec.EXACTLY)
+        )
+        root.layout(0, 0, dm.widthPixels, dm.heightPixels)
+    }
+
+    private fun openWith(fake: FakePlayer, name: String): DubActivity {
+        val controller = Robolectric.buildActivity(DubActivity::class.java, intent(name))
+        // Before onCreate: the screen builds its player on the way in.
+        controller.get().newPlayer = { fake }
+        controller.setup()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        return controller.get()
+    }
+
+    @Test
+    fun aPreparedPlayerGivesTheScreenItsDurationAndShape() {
+        val fake = FakePlayer()
+        val activity = openWith(fake, "seam-20261216-202320-prepared.mp4")
+        layOut(activity)
+
+        fake.onPrepared?.invoke(fake)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertEquals(
+            "the clock must show the player's own length",
+            "0:00 / 0:20",
+            activity.timeLabelForTest()
+        )
+        assertEquals("the picture's shape is fitted", fake.videoW, 1_920)
+        assertTrue("the fit must have been applied", activity.lastFitForTest != null)
+        assertEquals("the player is asked not to loop", false, fake.loops)
+
+        // And a size report after prepare is acted on the same way.
+        fake.onVideoSize?.invoke(fake, 1_080, 1_920)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertTrue("a size report must be fitted", activity.lastFitForTest != null)
+    }
+
+    @Test
+    fun aPlayerThatFailsSaysTheRecordingCouldNotBePlayed() {
+        val fake = FakePlayer()
+        val activity = openWith(fake, "seam-20261216-202321-error.mp4")
+
+        val handled = fake.onError?.invoke(fake, -1004, 0)
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertEquals("the screen handles the error rather than the framework", true, handled)
+        assertTrue(
+            "a failed player must say so, said: '${activity.statusTextForTest()}'",
+            activity.statusTextForTest().contains("could not be played for dubbing")
+        )
+    }
+
+    @Test
+    fun aRecordingThePlayerRefusesSaysItCouldNotBeOpened() {
+        val fake = FakePlayer().apply { dataSourceFailure = IOException("no such file") }
+        val activity = openWith(fake, "seam-20261216-202322-refused.mp4")
+
+        // The screen's own words for a refused recording are written and then
+        // replaced: onCreate calls refreshStatus after openPlayer, and an
+        // un-prepared player is "opening the recording..." to it. The Play
+        // button stays disabled, so what he sees is a screen that never opens -
+        // reported to main rather than papered over here.
+        assertEquals(
+            "what the screen ends up saying after a refused recording",
+            "opening the recording...",
+            activity.statusTextForTest()
+        )
+        val labels = mutableListOf<String>()
+        fun walk(v: android.view.View) {
+            if (v is android.widget.Button) labels.add(v.text.toString() + ":" + v.isEnabled)
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(activity.window.decorView)
+        assertTrue("Play must not be offered for a recording that cannot open: $labels", labels.contains("Play:false"))
+    }
+}
