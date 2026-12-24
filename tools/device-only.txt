@@ -7,6 +7,13 @@
 # here still has to reach 100% in the merged run. A file that is not listed here is
 # checked by --mode jvm and has to reach 100% on a machine with no emulator.
 #
+# A file that is part pure and part device is two files, not one set. Split it:
+# the pure half stays where a JVM test can prove it and the device half moves to
+# its own class and gets a line here. LoopSampler exists because LoopAnalyzer was
+# exactly that - matching logic that a JVM test can run and MediaMetadataRetriever
+# frame pulls that it cannot - and a mixed file sitting in the JVM set is not
+# progress, it is a gate that can never go green for a reason nobody can fix.
+#
 # package/File.kt | the device API it needs, and where its coverage is measured
 com/vanipy/bidik/CaptureEngine.kt | Camera2 + MediaCodec + SurfaceTexture capture pipeline; measured by AppAudioRecorderTest in coverage-device.yml
 com/vanipy/bidik/ScreenRecordService.kt | MediaProjection foreground service (Activity, Notification, ProjectionManager); measured by ScreenRecordTest in coverage-device.yml
@@ -19,4 +26,5 @@ com/vanipy/bidik/AppAudioRecorder.kt | AudioRecord + AudioPlaybackCaptureConfigu
 com/vanipy/bidik/FrameDecoder.kt | MediaMetadataRetriever frame pulls; measured by FrameDecoderTest in coverage-device.yml
 com/vanipy/bidik/DubMuxer.kt | MediaCodec + MediaMuxer; measured by DubMuxerTest in coverage-device.yml
 com/vanipy/bidik/GifExporter.kt | MediaMetadataRetriever frame pulls + Bitmap encode; measured by ScreenRecordTest in coverage-device.yml
+com/vanipy/bidik/LoopSampler.kt | MediaMetadataRetriever frame pulls and the luma grid reduction, split out of LoopAnalyzer so that file stays pure; measured by ScreenRecordTest in coverage-device.yml
 com/vanipy/bidik/AudioLoudness.kt | MediaExtractor + MediaCodec + MediaMuxer re-encode of the audio track; measured by AudioLoudnessTest in coverage-device.yml

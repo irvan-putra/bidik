@@ -761,7 +761,7 @@ class MainActivity : AppCompatActivity() {
                         FrameDecoder.frameAt(
                             path, timeUs, 320,
                             FrameDecoder.PRIORITY_ANALYSIS
-                        )?.let { LoopAnalyzer.gridOf(it) }
+                        )?.let { LoopSampler.gridOf(it) }
                     },
                     onProgress = { sampled, total -> reportProgress("sampling", sampled, total) },
                     onStage = { stage, done, total -> reportProgress(stage, done, total) },
@@ -847,11 +847,11 @@ class MainActivity : AppCompatActivity() {
                 val a = FrameDecoder.frameAt(
                     file.absolutePath, startMs * 1000L, 320,
                     FrameDecoder.PRIORITY_EXPORT
-                )?.let { LoopAnalyzer.gridOf(it) }
+                )?.let { LoopSampler.gridOf(it) }
                 val b = FrameDecoder.frameAt(
                     file.absolutePath, endMs * 1000L, 320,
                     FrameDecoder.PRIORITY_EXPORT
-                )?.let { LoopAnalyzer.gridOf(it) }
+                )?.let { LoopSampler.gridOf(it) }
                 val seam = if (a != null && b != null) {
                     LoopFinder.seamScore(
                         LoopFinder.Frame(startMs, LoopAnalyzer.GRID_W, LoopAnalyzer.GRID_H, a),
