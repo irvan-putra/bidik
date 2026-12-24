@@ -615,19 +615,11 @@ class DubActivity : AppCompatActivity() {
                 refreshStatus()
             }
             mp.setOnVideoSizeChangedListener { _, width, height ->
-                videoWidth = width
-                videoHeight = height
-                applyVideoScale()
+                videoSizeReported(width, height)
             }
             mp.setOnCompletionListener { onPictureEnded() }
-            mp.setOnErrorListener { _, what, extra ->
-                prepared = false
-                DiagLog.log(
-                    this, "dub", "play-failed",
-                    detail = "code=$what"
-                )
-                statusText.text = "this recording could not be played for dubbing"
-                playBtn.isEnabled = false
+            mp.setOnErrorListener { _, what, _ ->
+                playerFailed(what)
                 true
             }
             mp.setDataSource(file.absolutePath)
@@ -654,35 +646,43 @@ class DubActivity : AppCompatActivity() {
         }
     }
 
+    /** The last fit the screen applied to the picture; the tests read it. */
+    internal var lastFitForTest: DubVideoFit.Fit? = null
+        private set
+
+    /** The player's size report, and what the screen does with it. */
+    internal fun videoSizeReported(width: Int, height: Int) {
+        videoWidth = width
+        videoHeight = height
+        applyVideoScale()
+    }
+
+    /** The player's failure report, and what the screen does with it. */
+    internal fun playerFailed(what: Int) {
+        prepared = false
+        DiagLog.log(
+            this, "dub", "play-failed",
+            detail = "code=$what"
+        )
+        statusText.text = "this recording could not be played for dubbing"
+        playBtn.isEnabled = false
+    }
+
     /**
      * Fits the video inside the picture box without stretching it, and
      * turns it upright using the file's own rotation metadata. A
      * TextureView draws the decoded frame as-is, so both are the screen's
-     * job.
+     * job; the arithmetic itself is [DubVideoFit].
      */
     private fun applyVideoScale() {
-        if (videoWidth <= 0 || videoHeight <= 0) return
         val viewW = picture.width
         val viewH = picture.height
-        if (viewW <= 0 || viewH <= 0) return
-        val turned = rotationDegrees == 90 || rotationDegrees == 270
-        val contentW = if (turned) videoHeight else videoWidth
-        val contentH = if (turned) videoWidth else videoHeight
-        val viewAspect = viewW.toFloat() / viewH
-        val contentAspect = contentW.toFloat() / contentH
-        val scaleX: Float
-        val scaleY: Float
-        if (contentAspect > viewAspect) {
-            scaleX = 1f
-            scaleY = viewAspect / contentAspect
-        } else {
-            scaleX = contentAspect / viewAspect
-            scaleY = 1f
-        }
+        val fit = DubVideoFit.fit(videoWidth, videoHeight, viewW, viewH, rotationDegrees) ?: return
+        lastFitForTest = fit
         val matrix = Matrix()
-        matrix.setScale(scaleX, scaleY, viewW / 2f, viewH / 2f)
-        if (rotationDegrees != 0) {
-            matrix.postRotate(rotationDegrees.toFloat(), viewW / 2f, viewH / 2f)
+        matrix.setScale(fit.scaleX, fit.scaleY, viewW / 2f, viewH / 2f)
+        if (fit.rotationDegrees != 0) {
+            matrix.postRotate(fit.rotationDegrees.toFloat(), viewW / 2f, viewH / 2f)
         }
         picture.setTransform(matrix)
     }
@@ -1465,6 +1465,10 @@ class DubActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // A screen that closed on the way in - the recording is gone, so there
+        // is nothing to dub - has no views to tick or meters to start. Without
+        // this the resume path reaches a lateinit field that was never built.
+        if (!::meterNote.isInitialized) return
         startTicker()
         if (!recorderStarted) startIdleMeter()
     }
