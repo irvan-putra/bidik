@@ -2,44 +2,44 @@
  "files": {
   "com/vanipy/bidik/AudioGain.kt": {
    "INSTRUCTION": {
-    "covered": 265,
-    "total": 288
+    "covered": 273,
+    "total": 273
    },
    "BRANCH": {
-    "covered": 28,
+    "covered": 30,
     "total": 30
    },
    "METHOD": {
-    "covered": 13,
+    "covered": 15,
     "total": 15
    },
    "LINE": {
-    "covered": 46,
+    "covered": 48,
     "total": 48
    }
   },
   "com/vanipy/bidik/AudioRoute.kt": {
    "INSTRUCTION": {
-    "covered": 358,
-    "total": 532
+    "covered": 503,
+    "total": 573
    },
    "BRANCH": {
-    "covered": 21,
+    "covered": 38,
     "total": 51
    },
    "METHOD": {
-    "covered": 17,
-    "total": 19
+    "covered": 28,
+    "total": 29
    },
    "LINE": {
-    "covered": 63,
-    "total": 90
+    "covered": 92,
+    "total": 100
    }
   },
   "com/vanipy/bidik/CameraSizes.kt": {
    "INSTRUCTION": {
-    "covered": 94,
-    "total": 108
+    "covered": 88,
+    "total": 99
    },
    "BRANCH": {
     "covered": 8,
@@ -56,8 +56,8 @@
   },
   "com/vanipy/bidik/CaptureDiagnosis.kt": {
    "INSTRUCTION": {
-    "covered": 106,
-    "total": 106
+    "covered": 100,
+    "total": 100
    },
    "BRANCH": {
     "covered": 18,
@@ -74,26 +74,26 @@
   },
   "com/vanipy/bidik/Comparisons.kt": {
    "INSTRUCTION": {
-    "covered": 89,
-    "total": 89
+    "covered": 0,
+    "total": 0
    },
    "BRANCH": {
-    "covered": 4,
-    "total": 4
+    "covered": 0,
+    "total": 0
    },
    "METHOD": {
-    "covered": 5,
-    "total": 5
+    "covered": 0,
+    "total": 0
    },
    "LINE": {
-    "covered": 6,
-    "total": 6
+    "covered": 0,
+    "total": 0
    }
   },
   "com/vanipy/bidik/DiagLog.kt": {
    "INSTRUCTION": {
-    "covered": 987,
-    "total": 1059
+    "covered": 944,
+    "total": 1016
    },
    "BRANCH": {
     "covered": 32,
@@ -110,12 +110,12 @@
   },
   "com/vanipy/bidik/DubActivity.kt": {
    "INSTRUCTION": {
-    "covered": 2948,
-    "total": 4429
+    "covered": 2909,
+    "total": 4276
    },
    "BRANCH": {
     "covered": 130,
-    "total": 284
+    "total": 276
    },
    "METHOD": {
     "covered": 77,
@@ -146,11 +146,11 @@
   },
   "com/vanipy/bidik/DubRecorder.kt": {
    "INSTRUCTION": {
-    "covered": 552,
-    "total": 616
+    "covered": 534,
+    "total": 598
    },
    "BRANCH": {
-    "covered": 54,
+    "covered": 55,
     "total": 68
    },
    "METHOD": {
@@ -164,11 +164,11 @@
   },
   "com/vanipy/bidik/DubSpool.kt": {
    "INSTRUCTION": {
-    "covered": 394,
-    "total": 397
+    "covered": 370,
+    "total": 373
    },
    "BRANCH": {
-    "covered": 35,
+    "covered": 36,
     "total": 36
    },
    "METHOD": {
@@ -200,8 +200,8 @@
   },
   "com/vanipy/bidik/ExportProgress.kt": {
    "INSTRUCTION": {
-    "covered": 531,
-    "total": 531
+    "covered": 504,
+    "total": 504
    },
    "BRANCH": {
     "covered": 38,
@@ -218,8 +218,8 @@
   },
   "com/vanipy/bidik/ExportProgressPanel.kt": {
    "INSTRUCTION": {
-    "covered": 289,
-    "total": 346
+    "covered": 280,
+    "total": 337
    },
    "BRANCH": {
     "covered": 11,
@@ -236,8 +236,8 @@
   },
   "com/vanipy/bidik/ExportService.kt": {
    "INSTRUCTION": {
-    "covered": 31,
-    "total": 324
+    "covered": 25,
+    "total": 312
    },
    "BRANCH": {
     "covered": 0,
@@ -254,8 +254,8 @@
   },
   "com/vanipy/bidik/ForegroundGate.kt": {
    "INSTRUCTION": {
-    "covered": 29,
-    "total": 35
+    "covered": 25,
+    "total": 31
    },
    "BRANCH": {
     "covered": 3,
@@ -272,8 +272,8 @@
   },
   "com/vanipy/bidik/GifEncoder.kt": {
    "INSTRUCTION": {
-    "covered": 1060,
-    "total": 1138
+    "covered": 1041,
+    "total": 1119
    },
    "BRANCH": {
     "covered": 61,
@@ -290,8 +290,8 @@
   },
   "com/vanipy/bidik/LevelMeter.kt": {
    "INSTRUCTION": {
-    "covered": 229,
-    "total": 235
+    "covered": 220,
+    "total": 226
    },
    "BRANCH": {
     "covered": 25,
@@ -308,8 +308,8 @@
   },
   "com/vanipy/bidik/LevelMeterView.kt": {
    "INSTRUCTION": {
-    "covered": 274,
-    "total": 274
+    "covered": 265,
+    "total": 265
    },
    "BRANCH": {
     "covered": 10,
@@ -326,11 +326,11 @@
   },
   "com/vanipy/bidik/LoopAnalyzer.kt": {
    "INSTRUCTION": {
-    "covered": 888,
-    "total": 954
+    "covered": 879,
+    "total": 945
    },
    "BRANCH": {
-    "covered": 85,
+    "covered": 86,
     "total": 104
    },
    "METHOD": {
@@ -344,11 +344,11 @@
   },
   "com/vanipy/bidik/LoopFinder.kt": {
    "INSTRUCTION": {
-    "covered": 1818,
-    "total": 1909
+    "covered": 1829,
+    "total": 1850
    },
    "BRANCH": {
-    "covered": 210,
+    "covered": 218,
     "total": 234
    },
    "METHOD": {
@@ -356,18 +356,18 @@
     "total": 30
    },
    "LINE": {
-    "covered": 224,
+    "covered": 234,
     "total": 234
    }
   },
   "com/vanipy/bidik/MainActivity.kt": {
    "INSTRUCTION": {
-    "covered": 1157,
-    "total": 5505
+    "covered": 1118,
+    "total": 4977
    },
    "BRANCH": {
     "covered": 16,
-    "total": 261
+    "total": 207
    },
    "METHOD": {
     "covered": 27,
@@ -380,11 +380,11 @@
   },
   "com/vanipy/bidik/MicCapture.kt": {
    "INSTRUCTION": {
-    "covered": 171,
-    "total": 242
+    "covered": 165,
+    "total": 236
    },
    "BRANCH": {
-    "covered": 13,
+    "covered": 14,
     "total": 22
    },
    "METHOD": {
@@ -398,8 +398,8 @@
   },
   "com/vanipy/bidik/MicDeviceProbe.kt": {
    "INSTRUCTION": {
-    "covered": 433,
-    "total": 704
+    "covered": 405,
+    "total": 664
    },
    "BRANCH": {
     "covered": 40,
@@ -416,8 +416,8 @@
   },
   "com/vanipy/bidik/MicLevelRunner.kt": {
    "INSTRUCTION": {
-    "covered": 109,
-    "total": 113
+    "covered": 103,
+    "total": 107
    },
    "BRANCH": {
     "covered": 7,
@@ -434,8 +434,8 @@
   },
   "com/vanipy/bidik/MicProbe.kt": {
    "INSTRUCTION": {
-    "covered": 165,
-    "total": 165
+    "covered": 159,
+    "total": 159
    },
    "BRANCH": {
     "covered": 20,
@@ -452,8 +452,8 @@
   },
   "com/vanipy/bidik/MotionLog.kt": {
    "INSTRUCTION": {
-    "covered": 384,
-    "total": 414
+    "covered": 372,
+    "total": 402
    },
    "BRANCH": {
     "covered": 30,
@@ -470,8 +470,8 @@
   },
   "com/vanipy/bidik/RecordOptions.kt": {
    "INSTRUCTION": {
-    "covered": 401,
-    "total": 401
+    "covered": 328,
+    "total": 328
    },
    "BRANCH": {
     "covered": 20,
@@ -488,12 +488,12 @@
   },
   "com/vanipy/bidik/RecordingStore.kt": {
    "INSTRUCTION": {
-    "covered": 688,
-    "total": 688
+    "covered": 596,
+    "total": 596
    },
    "BRANCH": {
-    "covered": 46,
-    "total": 48
+    "covered": 44,
+    "total": 44
    },
    "METHOD": {
     "covered": 28,
@@ -506,12 +506,12 @@
   },
   "com/vanipy/bidik/ScreenRecordActivity.kt": {
    "INSTRUCTION": {
-    "covered": 1264,
-    "total": 1753
+    "covered": 1231,
+    "total": 1679
    },
    "BRANCH": {
-    "covered": 15,
-    "total": 72
+    "covered": 13,
+    "total": 60
    },
    "METHOD": {
     "covered": 20,
@@ -542,8 +542,8 @@
   },
   "com/vanipy/bidik/SystemBars.kt": {
    "INSTRUCTION": {
-    "covered": 168,
-    "total": 178
+    "covered": 156,
+    "total": 166
    },
    "BRANCH": {
     "covered": 9,
@@ -560,11 +560,11 @@
   },
   "com/vanipy/bidik/TeleprompterActivity.kt": {
    "INSTRUCTION": {
-    "covered": 2857,
-    "total": 4999
+    "covered": 2806,
+    "total": 4783
    },
    "BRANCH": {
-    "covered": 88,
+    "covered": 89,
     "total": 287
    },
    "METHOD": {
@@ -578,8 +578,8 @@
   },
   "com/vanipy/bidik/TeleprompterLayout.kt": {
    "INSTRUCTION": {
-    "covered": 151,
-    "total": 153
+    "covered": 147,
+    "total": 149
    },
    "BRANCH": {
     "covered": 6,
@@ -596,26 +596,26 @@
   },
   "com/vanipy/bidik/TeleprompterScript.kt": {
    "INSTRUCTION": {
-    "covered": 344,
-    "total": 397
+    "covered": 337,
+    "total": 337
    },
    "BRANCH": {
-    "covered": 17,
-    "total": 18
+    "covered": 16,
+    "total": 16
    },
    "METHOD": {
-    "covered": 23,
+    "covered": 27,
     "total": 27
    },
    "LINE": {
-    "covered": 53,
+    "covered": 65,
     "total": 65
    }
   },
   "com/vanipy/bidik/TrimTimeline.kt": {
    "INSTRUCTION": {
-    "covered": 1145,
-    "total": 1379
+    "covered": 1118,
+    "total": 1349
    },
    "BRANCH": {
     "covered": 82,
