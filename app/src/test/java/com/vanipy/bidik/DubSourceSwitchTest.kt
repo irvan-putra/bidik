@@ -263,4 +263,78 @@ class DubSourceSwitchTest {
             MediaRecorder.AudioSource.MIC, recorder.currentSource)
         assertTrue("the take must keep writing", recorder.framesWritten > 0)
     }
+
+    /** A microphone factory whose readings share one clock with the player. */
+    private class CountingMics(private val amplitude: Int) {
+        val served = java.util.concurrent.atomic.AtomicInteger()
+        fun open(): DubRecorder.Mic = object : DubRecorder.Mic {
+            private var released = false
+            override fun start() = Unit
+            override fun read(buffer: ShortArray, offset: Int, count: Int): Int {
+                if (released) return 0
+                for (i in 0 until count) buffer[offset + i] = amplitude.toShort()
+                served.addAndGet(count)
+                return count
+            }
+            override fun release() { released = true }
+        }
+        fun playerMs(): Long = DubTimeline.msForFrames(served.get().toLong())
+    }
+
+    @Test
+    fun aTakeWithNoMeasurementToAskKeepsTheSourceItHas() {
+        val mics = CountingMics(30)
+        val recorder = DubRecorder(
+            spool(),
+            isPlaying = { true },
+            playerPositionMs = { mics.playerMs() },
+            limitMs = { 20_000L },
+            source = MediaRecorder.AudioSource.MIC,
+            mic = mics.open(),
+            openMic = { mics.open() }
+            // chooseSwitch left out on purpose: a take can run with no way to ask
+            // which other source answers.
+        )
+        recorder.prepare()
+        recorder.start()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (recorder.chunks < 20 && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+        }
+        recorder.stop()
+
+        assertTrue("the take must keep reading past the switch point, read ${recorder.chunks}",
+            recorder.chunks >= 20)
+        assertFalse("it must not claim to have switched", recorder.switchedSource)
+        assertEquals("it must stay on the source it had",
+            MediaRecorder.AudioSource.MIC, recorder.currentSource)
+    }
+
+    @Test
+    fun aSwitchTargetThatIsTheCurrentSourceChangesNothing() {
+        val mics = CountingMics(30)
+        val recorder = DubRecorder(
+            spool(),
+            isPlaying = { true },
+            playerPositionMs = { mics.playerMs() },
+            limitMs = { 20_000L },
+            source = MediaRecorder.AudioSource.MIC,
+            mic = mics.open(),
+            openMic = { mics.open() },
+            // A measurement that names the source already in use.
+            chooseSwitch = { MediaRecorder.AudioSource.MIC }
+        )
+        recorder.prepare()
+        recorder.start()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (recorder.chunks < 20 && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+        }
+        recorder.stop()
+
+        assertTrue("the take must keep reading past the switch point, read ${recorder.chunks}",
+            recorder.chunks >= 20)
+        assertFalse("naming the current source is not a switch", recorder.switchedSource)
+        assertEquals(MediaRecorder.AudioSource.MIC, recorder.currentSource)
+    }
 }

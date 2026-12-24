@@ -69,6 +69,18 @@ import kotlin.math.hypot
 class DubActivity : AppCompatActivity() {
 
     companion object {
+        /**
+         * Whether a reading takes over the held peak: it is at least as loud as
+         * the held one, or the hold has expired.
+         *
+         * The clock is a parameter rather than something this reads, because the
+         * expiry arm was measured only when the meter happened to run for more
+         * than a second and a half - which made DubActivity's coverage swing
+         * between runs on identical code. A pure question can be asked directly.
+         */
+        internal fun takesHold(peak: Int, held: Int, sinceHeldMs: Long): Boolean =
+            peak >= held || sinceHeldMs > LevelMeter.PEAK_HOLD_MS
+
         const val EXTRA_SOURCE = "source"
         const val EXTRA_DUBBED = "dubbed"
         const val EXTRA_ERROR = "error"
@@ -1086,7 +1098,7 @@ class DubActivity : AppCompatActivity() {
     /** Shows a reading on the meter, holding the loudest moment. */
     private fun pushMeter(peak: Int) {
         val now = System.currentTimeMillis()
-        if (peak >= meterHeld || now - meterHeldAt > LevelMeter.PEAK_HOLD_MS) {
+        if (takesHold(peak, meterHeld, now - meterHeldAt)) {
             meterHeld = peak
             meterHeldAt = now
         }
