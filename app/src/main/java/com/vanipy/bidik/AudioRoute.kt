@@ -3,6 +3,7 @@ package com.vanipy.bidik
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.AudioRecordingConfiguration
 
 /**
  * What the phone would record from, as numbers and fixed names.
@@ -88,21 +89,58 @@ internal object AudioRoute {
     }
 
     /**
+     * The AudioManager calls a snapshot needs, behind an interface. The
+     * platform really does throw from these (a recorder holding the audio
+     * service, a vendor build without the stream, a service that has gone
+     * away), and every one of those throws has its own fallback below. On
+     * a phone those arms run; in a test the only way to reach them is to
+     * hand this a source that throws, so that is what it takes.
+     */
+    internal interface Source {
+        fun inputDevices(): List<AudioDeviceInfo>
+        fun recordingConfigurations(): List<AudioRecordingConfiguration>
+        fun isBluetoothScoOn(): Boolean
+        fun mode(): Int
+        fun isMicrophoneMute(): Boolean
+        fun streamVolume(): Int
+        fun streamMaxVolume(): Int
+    }
+
+    private class ManagerSource(private val audio: AudioManager) : Source {
+        override fun inputDevices(): List<AudioDeviceInfo> =
+            audio.getDevices(AudioManager.GET_DEVICES_INPUTS).toList()
+
+        override fun recordingConfigurations(): List<AudioRecordingConfiguration> =
+            audio.activeRecordingConfigurations
+
+        override fun isBluetoothScoOn(): Boolean = audio.isBluetoothScoOn
+        override fun mode(): Int = audio.mode
+        override fun isMicrophoneMute(): Boolean = audio.isMicrophoneMute
+        override fun streamVolume(): Int = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        override fun streamMaxVolume(): Int = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+    }
+
+    /**
      * Reads the input path. [selectedType] is the device the recorder itself
      * reports, when a recorder is open; 0 when this is read before one is.
      */
     fun snapshot(context: Context, selectedType: Int = 0): Snapshot {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return Snapshot(0, selectedType, false, false, false, false, -1, false, -1, -1, 0, 0)
+        return snapshot(ManagerSource(audio), selectedType)
+    }
+
+    /** The reading itself, over any source. */
+    internal fun snapshot(source: Source, selectedType: Int = 0): Snapshot {
         val inputs = try {
-            audio.getDevices(AudioManager.GET_DEVICES_INPUTS).toList()
+            source.inputDevices()
         } catch (_: Exception) {
             emptyList()
         }
         var recorders = 0
         var sources = 0
         try {
-            for (config in audio.activeRecordingConfigurations) {
+            for (config in source.recordingConfigurations()) {
                 recorders++
                 sources += config.clientAudioSource
             }
@@ -121,27 +159,27 @@ internal object AudioRoute {
                     it.type == AudioDeviceInfo.TYPE_USB_HEADSET
             },
             sco = try {
-                audio.isBluetoothScoOn
+                source.isBluetoothScoOn()
             } catch (_: Exception) {
                 false
             },
             mode = try {
-                audio.mode
+                source.mode()
             } catch (_: Exception) {
                 -1
             },
             micMute = try {
-                audio.isMicrophoneMute
+                source.isMicrophoneMute()
             } catch (_: Exception) {
                 false
             },
             volume = try {
-                audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                source.streamVolume()
             } catch (_: Exception) {
                 -1
             },
             volumeMax = try {
-                audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                source.streamMaxVolume()
             } catch (_: Exception) {
                 -1
             },
