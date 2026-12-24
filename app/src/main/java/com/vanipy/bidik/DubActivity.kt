@@ -93,7 +93,7 @@ class DubActivity : AppCompatActivity() {
         private const val DRAG_SLOP_DP = 12f
 
         /** How long a playing picture may sit at zero before we say so. */
-        private const val STALL_MS = 2_000L
+        internal const val STALL_MS = 2_000L
 
         /** What the meter says while the microphone has not answered yet. */
         internal const val CHECKING_NOTE = "checking the microphone..."
