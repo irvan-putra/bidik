@@ -14,8 +14,9 @@ com/vanipy/bidik/Mp4Trimmer.kt | MediaExtractor + MediaCodec + MediaMuxer; measu
 com/vanipy/bidik/Mp4ExactTrimmer.kt | MediaCodec re-encode + Image frames; measured in coverage-device.yml
 com/vanipy/bidik/Mp4VideoAudio.kt | MediaExtractor + MediaCodec + MediaMuxer muxing; measured in coverage-device.yml
 com/vanipy/bidik/SoundCleaner.kt | MediaCodec + the Rnnoise JNI denoiser; measured in coverage-device.yml
-com/vanipy/bidik/Rnnoise.kt | JNI bindings to the native denoiser; measured in coverage-device.yml
+com/vanipy/bidik/Rnnoise.kt | JNI bindings to the native denoiser, loaded and driven through SoundCleaner, which SoundCleanerTest measures in coverage-device.yml
 com/vanipy/bidik/AppAudioRecorder.kt | AudioRecord + AudioPlaybackCaptureConfiguration; measured in coverage-device.yml
 com/vanipy/bidik/FrameDecoder.kt | MediaMetadataRetriever frame pulls; measured in coverage-device.yml
 com/vanipy/bidik/DubMuxer.kt | MediaCodec + MediaMuxer; measured in coverage-device.yml
 com/vanipy/bidik/GifExporter.kt | MediaMetadataRetriever frame pulls + Bitmap encode; measured in coverage-device.yml
+com/vanipy/bidik/AudioLoudness.kt | MediaExtractor + MediaCodec + MediaMuxer re-encode of the audio track; measured by AudioLoudnessTest in coverage-device.yml

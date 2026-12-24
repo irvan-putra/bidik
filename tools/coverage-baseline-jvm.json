@@ -18,24 +18,6 @@
     "total": 48
    }
   },
-  "com/vanipy/bidik/AudioLoudness.kt": {
-   "INSTRUCTION": {
-    "covered": 53,
-    "total": 1218
-   },
-   "BRANCH": {
-    "covered": 0,
-    "total": 108
-   },
-   "METHOD": {
-    "covered": 7,
-    "total": 33
-   },
-   "LINE": {
-    "covered": 10,
-    "total": 235
-   }
-  },
   "com/vanipy/bidik/AudioRoute.kt": {
    "INSTRUCTION": {
     "covered": 358,
