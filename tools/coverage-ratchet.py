@@ -71,9 +71,12 @@ JVM_REPORT = "app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml"
 JVM_BASELINE = "tools/coverage-baseline-jvm.json"
 DEVICE_LIST = "tools/device-only.txt"
 
-COUNTERS = ("INSTRUCTION", "BRANCH", "FUNCTION", "LINE")
+# JaCoCo's XML calls the function counter METHOD; Gradle's verification rules
+# call the same counter FUNCTION. The report is read here, so the XML name is
+# what counts, and it is printed as "functions" because that is the measure.
+COUNTERS = ("INSTRUCTION", "BRANCH", "METHOD", "LINE")
 LABEL = {"INSTRUCTION": "instructions", "BRANCH": "branches",
-         "FUNCTION": "functions", "LINE": "lines"}
+         "METHOD": "functions", "LINE": "lines"}
 
 
 def read_report(path):
