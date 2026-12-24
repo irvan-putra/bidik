@@ -62,6 +62,7 @@ a set of exemptions: those files still have to reach 100% in the merged run.
 import argparse
 import json
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -70,6 +71,7 @@ DEFAULT_BASELINE = "tools/coverage-baseline.json"
 JVM_REPORT = "app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml"
 JVM_BASELINE = "tools/coverage-baseline-jvm.json"
 DEVICE_LIST = "tools/device-only.txt"
+ANDROID_TEST_DIR = "app/src/androidTest"
 
 # JaCoCo's XML calls the function counter METHOD; Gradle's verification rules
 # call the same counter FUNCTION. The report is read here, so the XML name is
@@ -111,6 +113,35 @@ def read_device_list(path):
             name, _, why = line.partition("|")
             entries[name.strip()] = why.strip()
     return entries
+
+
+def android_test_classes(root=ANDROID_TEST_DIR):
+    """Every test class name that exists under app/src/androidTest."""
+    names = set()
+    for dirpath, _, files in os.walk(root):
+        for f in files:
+            if f.endswith(".kt") or f.endswith(".java"):
+                names.add(f.rsplit(".", 1)[0])
+    return names
+
+
+def unmeasured_device_entries(device, root=ANDROID_TEST_DIR):
+    """Device entries that do not name an androidTest class that exists.
+
+    The device list is where a file is measured, not an exemption, so an entry
+    that names no test - or names one that is not there - is a file nobody
+    measures. That fails the check rather than sitting in the list quietly.
+    """
+    classes = android_test_classes(root)
+    problems = []
+    for name, why in sorted(device.items()):
+        named = [w for w in re.findall(r"[A-Za-z_][A-Za-z0-9_]*", why) if w.endswith("Test")]
+        if not named:
+            problems.append(f"{name}: the entry names no androidTest class")
+        elif not any(n in classes for n in named):
+            problems.append(f"{name}: names {', '.join(named)}, "
+                            f"which is not under {root}/")
+    return problems
 
 
 def summary(total):
@@ -216,6 +247,15 @@ def check_jvm(args):
         for n in stale:
             print(f"  {n}")
         print("Delete the entry if the file is gone, or fix its path.")
+        return 1
+
+    unmeasured = unmeasured_device_entries(device)
+    if unmeasured:
+        print("tools/device-only.txt has entries nothing measures:")
+        for n in unmeasured:
+            print(f"  {n}")
+        print("Every entry names the androidTest class that measures it, and that class "
+              "has to exist. The device list is where a file is measured, not an exemption.")
         return 1
 
     if args.update:
