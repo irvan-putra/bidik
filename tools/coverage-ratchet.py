@@ -195,6 +195,13 @@ def check_merged(args):
     return 0
 
 
+def ratio(counter):
+    """Covered over total for one counter, whose tuple is (missed, covered)."""
+    missed, covered = counter
+    total = covered + missed
+    return (covered / total) if total else 1.0
+
+
 def check_jvm(args):
     if not os.path.exists(args.report):
         print(f"no JVM report at {args.report}: run :app:jacocoTestReport first")
@@ -218,18 +225,28 @@ def check_jvm(args):
         except FileNotFoundError:
             old = {"files": {}}
         lowered = []
-        for n, c in jvm_files.items():
+        for n, c in sorted(jvm_files.items()):
             for t in COUNTERS:
-                if c[t][1] < old["files"].get(n, {}).get(t, 0):
-                    lowered.append(f"{n} {LABEL[t]}: {old['files'][n][t]} -> {c[t][1]}")
+                was = old["files"].get(n, {}).get(t)
+                if isinstance(was, dict) and (
+                        (was["covered"] / was["total"] if was["total"] else 1.0)
+                        > ratio(c[t]) + 1e-12):
+                    lowered.append(f"{n} {LABEL[t]}: "
+                                   f"{was['covered']}/{was['total']} -> {c[t][1]}/{sum(c[t])}")
         if lowered and not args.force:
             print("refusing to lower the JVM baseline:")
             for n in lowered:
                 print("  " + n)
-            print("A ratchet only goes up. Fix the regression, or use --force for a deletion.")
+            print("A ratchet only goes up. Fix the regression, or use --force for a deletion, "
+                  "naming the file and the reason in the commit.")
             return 1
+        if lowered:
+            print("--force lowered the JVM baseline, and this is what it lowered:")
+            for n in lowered:
+                print("  " + n)
         with open(args.baseline, "w") as fh:
-            json.dump({"files": {n: {t: c[t][1] for t in COUNTERS}
+            json.dump({"files": {n: {t: {"covered": c[t][1], "total": sum(c[t])}
+                                     for t in COUNTERS}
                                  for n, c in sorted(jvm_files.items())}}, fh, indent=1)
             fh.write("\n")
         print(f"JVM baseline written: {len(jvm_files)} files, "
@@ -249,12 +266,15 @@ def check_jvm(args):
     for n in sorted(jvm_files):
         c = jvm_files[n]
         for t in COUNTERS:
-            missed = c[t][0]
-            if missed:
-                short.append(f"{n} {LABEL[t]}: {missed} not covered")
-            recorded = base["files"].get(n, {}).get(t)
-            if recorded is not None and c[t][1] < recorded:
-                dropped.append(f"{n} {LABEL[t]}: {recorded} -> {c[t][1]} covered")
+            if c[t][0]:
+                short.append(f"{n} {LABEL[t]}: {c[t][0]} not covered")
+            was = base["files"].get(n, {}).get(t)
+            if isinstance(was, dict):
+                was_ratio = was["covered"] / was["total"] if was["total"] else 1.0
+                now_ratio = ratio(c[t])
+                if now_ratio < was_ratio - 1e-12:
+                    dropped.append(f"{n} {LABEL[t]}: {100.0 * was_ratio:.2f}% -> "
+                                   f"{100.0 * now_ratio:.2f}%")
 
     if unclassified:
         print("these source files are in neither set: not in the JVM baseline and not in "
