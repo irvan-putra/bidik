@@ -42,7 +42,7 @@ internal class DubRecorder(
      * switch to, or null to stay. The recorder has already released the
      * microphone when this is called, so a measurement inside it is honest.
      */
-    private val chooseSwitch: ((Int) -> Int?)? = null
+    private val chooseSwitch: ((Int, Int) -> Int?)? = null
 ) {
     /**
      * The one thing the recorder needs from the sound source: interleaved
@@ -240,7 +240,7 @@ internal class DubRecorder(
                         // to itself, and the spool is written by the player's
                         // clock, so the take carries on where it left off.
                         closeRecord()
-                        chooseSwitch?.invoke(previous)
+                        chooseSwitch?.invoke(previous, micPeak)
                     } catch (_: Exception) {
                         null
                     }
