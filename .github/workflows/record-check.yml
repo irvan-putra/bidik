@@ -22,7 +22,10 @@ permissions:
 
 concurrency:
   group: record-check
-  cancel-in-progress: true
+  # A push no longer cancels the run already in flight: the run that proves
+  # a check can go red has to finish, and cancelling it throws the proof
+  # away. Two emulator jobs can overlap for a few minutes after a push.
+  cancel-in-progress: false
 
 jobs:
   record:
