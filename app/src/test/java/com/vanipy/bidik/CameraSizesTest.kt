@@ -45,5 +45,20 @@ class CameraSizesTest {
         assertEquals(720, size(1280, 720).short)
         assertEquals(1280, size(1280, 720).long)
         assertEquals(720, size(720, 1280).short)
+        // The pair itself is reported as the phone gave it: toString prints it
+        // into the export, and a swapped pair would name a size the phone does
+        // not have.
+        assertEquals(1280, size(1280, 720).width)
+        assertEquals(720, size(1280, 720).height)
+        assertEquals("1280x720", size(1280, 720).toString())
+    }
+
+    @Test
+    fun aTieOnTheShortSideTakesTheSmallerFile() {
+        // Two sizes the same distance from 720p, neither of them 16:9, so the
+        // choice falls back to the nearest short side and then to the smaller
+        // long side: the same picture for a smaller file.
+        val chosen = CameraSizes.choose(listOf(size(800, 600), size(720, 600)))
+        assertEquals("720x600", chosen.toString())
     }
 }

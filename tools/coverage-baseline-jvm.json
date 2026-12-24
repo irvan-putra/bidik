@@ -38,18 +38,18 @@
   },
   "com/vanipy/bidik/CameraSizes.kt": {
    "INSTRUCTION": {
-    "covered": 88,
+    "covered": 99,
     "total": 99
    },
    "BRANCH": {
     "covered": 8,
     "total": 8
    },
-   "METHOD": {
-    "covered": 6,
+   "LINE": {
+    "covered": 9,
     "total": 9
    },
-   "LINE": {
+   "METHOD": {
     "covered": 9,
     "total": 9
    }
