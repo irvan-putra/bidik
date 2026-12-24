@@ -634,6 +634,49 @@ class ScreenRecordTest {
     }
 
     /**
+     * A file the retriever accepts but cannot give a clip duration for. A
+     * still image is the everyday case: the loop search has nothing to
+     * sample, so it must answer with an empty analysis rather than a crash
+     * or a zero-length loop.
+     */
+    @Test
+    fun aStillImageHasNoClipDurationSoTheLoopSearchReturnsEmpty() {
+        val jpeg = File(context.cacheDir, "loop-still.jpg")
+        val bmp = Bitmap.createBitmap(
+            LoopAnalyzer.GRID_W, LoopAnalyzer.GRID_H, Bitmap.Config.ARGB_8888
+        )
+        jpeg.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        bmp.recycle()
+
+        val sampler = LoopSampler()
+        try {
+            sampler.open(jpeg)
+            assertNull("a still image reported a clip duration", sampler.durationMs())
+        } finally {
+            sampler.close()
+        }
+
+        val analysis = LoopSampler.analyzeClip(jpeg)
+        assertEquals("a still image was sampled as a clip", 0, analysis.sampledFrames)
+        assertEquals(0, analysis.totalFrames)
+        assertTrue(
+            "a still image produced loop candidates: ${analysis.result.candidates}",
+            analysis.result.candidates.isEmpty()
+        )
+    }
+
+    /**
+     * A retriever that was never pointed at a clip throws when asked for a
+     * frame. The sampler has to turn that into null: the search treats a
+     * missing frame as "nothing to compare" and keeps what it already had,
+     * and one undecodable frame must never take the whole recording down.
+     */
+    @Test
+    fun aRetrieverWithNoClipAnswersNullInsteadOfThrowing() {
+        assertNull(LoopSampler.sampleGrid(MediaMetadataRetriever(), 0L))
+    }
+
+    /**
      * The sound options produce real captured audio: with game sound
      * on, a loud sine played by the test app (USAGE_MEDIA, capturable
      * by policy) must land in the MP4 as a non-silent AAC track, and
