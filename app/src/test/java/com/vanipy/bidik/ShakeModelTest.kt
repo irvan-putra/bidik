@@ -118,4 +118,17 @@ class ShakeModelTest {
         val have = model.scale * (kotlin.math.cos(rad) + kotlin.math.sin(rad))
         assertTrue("cover gap: need $need have $have", have >= need - 1e-3)
     }
+
+    @Test
+    fun aModelWithNoSamplesFallsBackToPlainGravity() {
+        // Nothing has been fed in, so the resting estimate is still zero and the
+        // roll has no meaningful baseline: advanceFrame must use gravity rather
+        // than a rest value of nothing.
+        val model = ShakeModel()
+        frames(model, 10)
+        assertEquals(0f, model.offsetX, 0.004f)
+        assertEquals(0f, model.offsetY, 0.004f)
+        assertEquals(0f, model.rotationDeg, 0.004f)
+        assertTrue("scale ${model.scale}", model.scale >= 1f)
+    }
 }

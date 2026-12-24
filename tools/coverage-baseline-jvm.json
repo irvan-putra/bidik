@@ -25,8 +25,8 @@
    "LINE": 9
   },
   "com/vanipy/bidik/CaptureDiagnosis.kt": {
-   "INSTRUCTION": 108,
-   "BRANCH": 19,
+   "INSTRUCTION": 106,
+   "BRANCH": 18,
    "METHOD": 9,
    "LINE": 27
   },
@@ -181,8 +181,8 @@
    "LINE": 188
   },
   "com/vanipy/bidik/ShakeModel.kt": {
-   "INSTRUCTION": 229,
-   "BRANCH": 3,
+   "INSTRUCTION": 230,
+   "BRANCH": 4,
    "METHOD": 7,
    "LINE": 36
   },
