@@ -82,4 +82,16 @@ class MicDeviceProbeProbeTest {
         assertEquals(0, reading.peak)
         assertEquals(1, fake.released)
     }
+
+    @Test
+    fun withNoReadingsAtAllTheVerdictSaysNoSourceCouldBeOpened() {
+        // The empty case is a state the export really reaches on a phone that
+        // refuses every source, and it was covered only when some other test
+        // happened to reach it: MicDeviceProbe's verdict line swung between two
+        // whole-suite runs on identical code.
+        assertEquals(
+            "no microphone source could be opened",
+            MicDeviceProbe.verdict(emptyList())
+        )
+    }
 }
