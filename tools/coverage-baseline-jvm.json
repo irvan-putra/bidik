@@ -362,20 +362,20 @@
   },
   "com/vanipy/bidik/MainActivity.kt": {
    "INSTRUCTION": {
-    "covered": 1078,
-    "total": 5455
+    "covered": 1157,
+    "total": 5505
    },
    "BRANCH": {
-    "covered": 14,
+    "covered": 16,
     "total": 261
    },
    "METHOD": {
-    "covered": 21,
-    "total": 110
+    "covered": 27,
+    "total": 115
    },
    "LINE": {
-    "covered": 176,
-    "total": 807
+    "covered": 189,
+    "total": 817
    }
   },
   "com/vanipy/bidik/MicCapture.kt": {
