@@ -218,19 +218,19 @@
   },
   "com/vanipy/bidik/ExportProgress.kt": {
    "INSTRUCTION": {
-    "covered": 510,
-    "total": 536
+    "covered": 531,
+    "total": 531
    },
    "BRANCH": {
-    "covered": 33,
-    "total": 42
+    "covered": 38,
+    "total": 40
    },
    "METHOD": {
-    "covered": 16,
+    "covered": 18,
     "total": 18
    },
    "LINE": {
-    "covered": 67,
+    "covered": 68,
     "total": 68
    }
   },

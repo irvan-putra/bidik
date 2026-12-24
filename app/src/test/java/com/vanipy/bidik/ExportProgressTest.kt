@@ -83,4 +83,72 @@ class ExportProgressTest {
         assertEquals("7 s", ExportProgress.duration(7000))
         assertEquals("1 min 05 s", ExportProgress.duration(65_000))
     }
+
+    @Test
+    fun aProgressWithNoClockOfItsOwnStillReportsElapsedTime() {
+        val p = ExportProgress("Exporting")
+        val s = p.snapshot()
+        assertEquals("Exporting", s.title)
+        assertTrue("elapsed ${s.elapsed}", s.elapsed.endsWith("elapsed"))
+    }
+
+    @Test
+    fun advancingWithNoPlanKeepsTheOpeningStage() {
+        val p = progress()
+        p.advance()
+        val s = p.snapshot()
+        assertEquals("opening the recording", s.stage)
+        assertEquals(-1, s.percent)
+    }
+
+    @Test
+    fun advancingPastTheLastPlannedStageKeepsItsName() {
+        val p = progress()
+        p.plan(listOf("writing the file"))
+        p.advance()
+        p.advance()
+        val s = p.snapshot()
+        assertTrue("stage ${s.stage}", s.stage.contains("writing the file"))
+    }
+
+    @Test
+    fun framesThatGoBackwardsLeaveTheEtaUnestimated() {
+        val p = progress()
+        p.plan(listOf("a"))
+        p.advance()
+        now = 1000
+        p.frames(50, 400)
+        now = 2000
+        p.frames(50, 400)
+        now = 3000
+        p.frames(10, 400)
+        val s = p.snapshot()
+        assertEquals("estimating time left...", s.eta)
+    }
+
+    @Test
+    fun thePlainTextLeavesOutLinesThatHaveNothingToSay() {
+        val p = progress()
+        val before = p.snapshot().text()
+        assertEquals("Re-encoding MP4: opening the recording\n0 s elapsed", before)
+        p.plan(listOf("writing the file"))
+        p.advance()
+        now = 2000
+        p.frames(10, 100)
+        val during = p.snapshot().text()
+        assertTrue("during ${during.replace("\n", " | ")}", during.contains("frame 10 of 100"))
+        assertTrue(during.contains("frames/s") || during.contains("measuring speed"))
+    }
+
+    @Test
+    fun framesThatDoNotMoveLeaveTheEtaUnestimated() {
+        val p = progress()
+        p.plan(listOf("a"))
+        p.advance()
+        now = 1000
+        p.frames(20, 400)
+        now = 2000
+        p.frames(20, 400)
+        assertEquals("estimating time left...", p.snapshot().eta)
+    }
 }
