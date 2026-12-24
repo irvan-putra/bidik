@@ -731,6 +731,17 @@ class DubActivity : AppCompatActivity() {
      */
     internal var newRetriever: () -> MediaMetadataRetriever = { MediaMetadataRetriever() }
 
+    /**
+     * Waiting for the sweep to let go of the microphone before a take starts.
+     *
+     * A seam over the wait, because the interrupt arm below it is a state a
+     * phone reaches when the screen is torn down mid-wait, and a test thread
+     * cannot be interrupted without taking the rest of the run with it.
+     */
+    internal var awaitProbe: () -> Boolean = {
+        probeFinished.await(2, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
     internal var deviceDetails: (android.content.Context) -> List<String> = { context ->
         MicDeviceProbe.devices(context).map { MicDeviceProbe.deviceDetail(it) }
     }
@@ -1293,7 +1304,7 @@ class DubActivity : AppCompatActivity() {
             probeAbort = true
             if (probeStarted) {
                 try {
-                    probeFinished.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                    awaitProbe()
                 } catch (_: InterruptedException) {
                     Thread.currentThread().interrupt()
                 }
