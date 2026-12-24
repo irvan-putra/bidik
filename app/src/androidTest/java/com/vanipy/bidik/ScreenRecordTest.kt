@@ -113,6 +113,10 @@ class ScreenRecordTest {
                 Intent(context, ScreenRecordService::class.java)
                     .setAction(ScreenRecordService.ACTION_STOP)
             )
+            // Kept after the wait below turned out to be a no-op: a recording
+            // that was still running when the test ended must not still be
+            // writing while the next test's setUp deletes its files.
+            Thread.sleep(2_000)
         }
         awaitServiceStopped()
         scenario?.close()
@@ -133,6 +137,11 @@ class ScreenRecordTest {
      * status went missing in one run and were present in the next, on identical
      * code. Waiting on the service, not on the recording name, is the difference
      * between a test that proves the finish path ran and one that races it.
+     *
+     * Known limitation, measured: on API 34 getRunningServices can answer with an
+     * empty list even for this app's own service, so this wait usually returns on
+     * its first check. It is a best-effort guard, not the thing that makes the
+     * measurement deterministic - the cancel test below is.
      */
     private fun awaitServiceStopped(timeoutMs: Long = 20_000) {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -235,6 +244,41 @@ class ScreenRecordTest {
      * broadcast state stays "starting" during the countdown, and the
      * saved video's duration tracks only the time after it.
      */
+    /**
+     * A stop during the start-delay countdown cancels the take.
+     *
+     * This is the branch that made the device coverage swing: the finish path
+     * deletes the partial file and broadcasts STATE_CANCELED, and nothing in the
+     * suite reached it on purpose. Whether it was measured came down to whether
+     * some take happened to end without a usable file, which is why
+     * ScreenRecordService lines 430 to 441 were covered in one run and missed in
+     * the next on identical code. A canceled take is a state the app really has,
+     * so it gets its own test instead of being left to luck.
+     */
+    @Test
+    fun aStopDuringTheCountdownCancelsInsteadOfSavingAnEmptyClip() {
+        RecordOptions.setDelaySeconds(context, 5)
+        val states = recordStatusStates()
+        val before = recordingsPresent()
+        launchMain()
+        clickAppButton("Screen recording")
+        startCapture()
+        clickFirstSystemOption(10_000, "Entire screen")
+        val accepted = clickFirstSystemOption(30_000, "Share screen", "Start now", "START NOW")
+        assertTrue("consent dialog never appeared: " + windowDump(), accepted)
+
+        assertTrue("expected the countdown state, got $states",
+            waitForState(states, ScreenRecordService.STATE_STARTING, 10_000))
+        context.startService(
+            Intent(context, ScreenRecordService::class.java)
+                .setAction(ScreenRecordService.ACTION_STOP)
+        )
+        assertTrue("a stop during the countdown must cancel the take, saw $states",
+            waitForState(states, ScreenRecordService.STATE_CANCELED, 15_000))
+        assertEquals("a canceled take must leave no recording behind",
+            before, recordingsPresent())
+    }
+
     @Test
     fun delayedStartTrimsClipStart() {
         RecordOptions.setDelaySeconds(context, 5)
