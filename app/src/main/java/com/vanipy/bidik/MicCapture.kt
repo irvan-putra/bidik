@@ -18,14 +18,28 @@ import android.media.MediaRecorder
  * Plain 16-bit mono, which is what every caller here wants: the probe
  * measures a peak and the dub writes frames on the timeline.
  */
+/**
+ * What a probe needs from a microphone session, so a test can hand it one that answers
+ * without an AudioRecord. [MicCapture] is the real implementation and the only one the app
+ * builds; the interface exists because opening a microphone is the one thing a JVM test
+ * cannot do, and every arm of the probe's loop deserves to be proven.
+ */
+internal interface MicSession {
+    fun open(): Boolean
+    fun start(): Boolean
+    fun read(buffer: ShortArray, offset: Int, count: Int): Int
+    fun routedType(): Int
+    fun release()
+}
+
 internal class MicCapture(
     private val source: Int = MediaRecorder.AudioSource.MIC,
     private val sampleRate: Int = MicProbe.SAMPLE_RATE
-) {
+) : MicSession {
     private var record: AudioRecord? = null
 
     /** Opens the microphone. Returns false when the phone refuses it. */
-    fun open(): Boolean {
+    override fun open(): Boolean {
         val min = AudioRecord.getMinBufferSize(
             sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
@@ -52,7 +66,7 @@ internal class MicCapture(
     }
 
     /** Starts capture. Returns false when the phone refuses to start it. */
-    fun start(): Boolean {
+    override fun start(): Boolean {
         val opened = record ?: return false
         return try {
             opened.startRecording()
@@ -63,7 +77,7 @@ internal class MicCapture(
     }
 
     /** Reads up to [count] samples into [buffer] at [offset]; 0 or less is nothing. */
-    fun read(buffer: ShortArray, offset: Int, count: Int): Int =
+    override fun read(buffer: ShortArray, offset: Int, count: Int): Int =
         record?.read(buffer, offset, count) ?: 0
 
     /**
@@ -72,13 +86,13 @@ internal class MicCapture(
      * wrong device and a dead reading from the right one look identical in
      * the level alone.
      */
-    fun routedType(): Int = try {
+    override fun routedType(): Int = try {
         record?.routedDevice?.type ?: 0
     } catch (_: Exception) {
         0
     }
 
-    fun release() {
+    override fun release() {
         val opened = record
         record = null
         if (opened == null) return

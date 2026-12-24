@@ -92,8 +92,13 @@ internal object MicDeviceProbe {
     }
 
     /** Reads one source for [millis] and reports what it answered. */
-    fun probe(source: Int, millis: Int = 300, sampleRate: Int): Reading {
-        val capture = MicCapture(source, sampleRate)
+    fun probe(
+        source: Int,
+        millis: Int = 300,
+        sampleRate: Int,
+        session: () -> MicSession = { MicCapture(source, sampleRate) },
+    ): Reading {
+        val capture = session()
         if (!capture.open()) return Reading(source, -1, 0)
         if (!capture.start()) {
             capture.release()
