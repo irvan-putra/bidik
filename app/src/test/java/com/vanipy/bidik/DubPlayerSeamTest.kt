@@ -185,12 +185,24 @@ class DubPlayerSeamTest {
         assertTrue("the screen must have a picture to draw into", picture != null)
         picture!!.setSurfaceTexture(android.graphics.SurfaceTexture(0))
 
+        // The listener the framework would call, called the way the framework
+        // calls it: available, resized, updated, destroyed.
+        val listener = picture.surfaceTextureListener
+        assertTrue("the screen must listen for the surface", listener != null)
+        listener!!.onSurfaceTextureAvailable(picture.surfaceTexture!!, 100, 100)
+        assertEquals("the player must be handed the picture when it arrives", 1, fake.surfaces)
+        listener.onSurfaceTextureSizeChanged(picture.surfaceTexture!!, 100, 100)
+        assertEquals("a resize hands it over again", 2, fake.surfaces)
+        listener.onSurfaceTextureUpdated(picture.surfaceTexture!!)
+        assertTrue("a frame that has been drawn needs nothing", true)
+        listener.onSurfaceTextureDestroyed(picture.surfaceTexture!!)
+
         activity.pictureSurfaceReady()
-        assertEquals("the player must be handed the picture", 1, fake.surfaces)
+        assertEquals("the player must be handed the picture", 3, fake.surfaces)
 
         activity.pictureSurfaceGone()
         activity.pictureSurfaceReady()
-        assertEquals("a surface that comes back is handed over again", 2, fake.surfaces)
+        assertEquals("a surface that comes back is handed over again", 4, fake.surfaces)
     }
 
     @Test

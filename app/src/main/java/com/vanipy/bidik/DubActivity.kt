@@ -1400,9 +1400,6 @@ class DubActivity : AppCompatActivity() {
                 recorder.loudChunks, recorder.chunks
             )
         )
-        if (recorder.hasFailed) {
-            DiagLog.log(this, "dub", "failed", detail = "category=operation_failed")
-        }
         // A silent take he knows about costs a retry. A silent file he finds
         // out about afterwards costs his morning.
         announceSilentTake(recorder.micPeak)
