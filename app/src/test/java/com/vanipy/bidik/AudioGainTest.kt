@@ -78,6 +78,34 @@ class AudioGainTest {
     }
 
     @Test
+    fun aPeakThatIsNotANumberIsLeftAlone() {
+        // A measurement that divided by nothing can come back NaN. The
+        // guard has to catch it, because NaN fails every comparison and
+        // would otherwise sail through to a gain of NaN.
+        assertEquals(1.0, AudioGain.gainFor(Double.NaN), 1e-9)
+    }
+
+    @Test
+    fun anEmptyBufferHasNoLevel() {
+        assertEquals(0.0, PcmLevels.rms(ShortArray(0)), 1e-9)
+        assertEquals(0.0, PcmLevels.rms(ShortArray(8), count = 0), 1e-9)
+        assertEquals(
+            Double.NEGATIVE_INFINITY,
+            PcmLevels.rmsDb(ShortArray(0)),
+            1e-9
+        )
+    }
+
+    @Test
+    fun theRmsLevelOfAKnownBufferIsWhatItSays() {
+        // A constant buffer has an RMS equal to its own amplitude.
+        val half = ShortArray(16) { (Short.MAX_VALUE / 2).toShort() }
+        val expected = (Short.MAX_VALUE / 2).toDouble() / Short.MAX_VALUE
+        assertEquals(expected, PcmLevels.rms(half), 1e-6)
+        assertEquals(AudioGain.dbOf(expected), PcmLevels.rmsDb(half), 1e-6)
+    }
+
+    @Test
     fun theLevelsOfAKnownBufferAreWhatTheySay() {
         val full = ShortArray(100) { if (it % 2 == 0) Short.MAX_VALUE else Short.MIN_VALUE }
         assertEquals(1.0, PcmLevels.peak(full), 0.0001)
