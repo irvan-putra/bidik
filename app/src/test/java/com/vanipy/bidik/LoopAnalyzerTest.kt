@@ -130,4 +130,36 @@ class LoopAnalyzerTest {
         assertTrue("sampled ${analysis.sampledFrames}", analysis.sampledFrames <= 12)
         assertFalse(analysis.stoppedEarly)
     }
+
+    @Test
+    fun aCancelAfterTheCoarsePassReturnsWhatItMatched() {
+        // Enough periodic frames for a candidate, then cancelled before the
+        // refine pass can spend more time on it.
+        val sampler: (Long) -> ByteArray? = { timeUs -> grid((timeUs / 200_000L % 4L).toInt()) }
+        var sampled = 0
+        val analysis = LoopAnalyzer.analyze(
+            File("clip.mp4"),
+            durationMs = 5_000L,
+            sampler = { timeUs -> sampled++; sampler(timeUs) },
+            shouldStop = { sampled > 12 },
+        )
+        assertTrue(analysis.cancelled)
+        assertTrue("a cancelled scan still matched something", analysis.result.candidates.isNotEmpty())
+    }
+
+    @Test
+    fun aSamplerThatStopsDuringTheRefinePassKeepsTheCoarseAnswer() {
+        // Periodic for long enough to find the loop, then nothing to refine with.
+        val sampler: (Long) -> ByteArray? = { timeUs ->
+            if (timeUs < 3_000_000L) grid((timeUs / 200_000L % 4L).toInt()) else null
+        }
+        val analysis = LoopAnalyzer.analyze(
+            File("clip.mp4"),
+            durationMs = 5_000L,
+            sampler = sampler,
+        )
+        assertFalse(analysis.cancelled)
+        assertFalse(analysis.stoppedEarly)
+        assertTrue("the coarse answer survives", analysis.result.candidates.isNotEmpty())
+    }
 }
