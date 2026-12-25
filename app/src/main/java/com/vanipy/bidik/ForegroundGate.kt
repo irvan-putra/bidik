@@ -17,7 +17,9 @@ package com.vanipy.bidik
  * and for the loop search, which is not an export.
  */
 object ForegroundGate {
-    @Volatile var foreground: Boolean = true
+    @JvmField
+    @Volatile
+    var foreground: Boolean = true
 
     /** Blocks the calling worker while the app is in the background. */
     fun await(sleepMs: Long = 250L) {
