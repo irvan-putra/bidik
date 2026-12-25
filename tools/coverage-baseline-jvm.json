@@ -594,6 +594,28 @@
     "total": 68
    }
   },
+  "com/vanipy/bidik/OverlayDrag.kt": {
+   "INSTRUCTION": {
+    "missed": 0,
+    "covered": 57,
+    "total": 57
+   },
+   "BRANCH": {
+    "missed": 0,
+    "covered": 4,
+    "total": 4
+   },
+   "METHOD": {
+    "missed": 0,
+    "covered": 5,
+    "total": 5
+   },
+   "LINE": {
+    "missed": 0,
+    "covered": 5,
+    "total": 5
+   }
+  },
   "com/vanipy/bidik/RecordOptions.kt": {
    "INSTRUCTION": {
     "missed": 0,
@@ -706,14 +728,14 @@
   },
   "com/vanipy/bidik/TeleprompterActivity.kt": {
    "INSTRUCTION": {
-    "missed": 1975,
-    "covered": 2795,
-    "total": 4770
+    "missed": 1969,
+    "covered": 2717,
+    "total": 4686
    },
    "BRANCH": {
-    "missed": 197,
-    "covered": 88,
-    "total": 285
+    "missed": 194,
+    "covered": 83,
+    "total": 277
    },
    "METHOD": {
     "missed": 66,
@@ -722,30 +744,30 @@
    },
    "LINE": {
     "missed": 386,
-    "covered": 498,
-    "total": 884
+    "covered": 499,
+    "total": 885
    }
   },
   "com/vanipy/bidik/TeleprompterLayout.kt": {
    "INSTRUCTION": {
     "missed": 0,
-    "covered": 167,
-    "total": 167
+    "covered": 294,
+    "total": 294
    },
    "BRANCH": {
     "missed": 0,
-    "covered": 8,
-    "total": 8
+    "covered": 12,
+    "total": 12
    },
    "METHOD": {
     "missed": 0,
-    "covered": 10,
-    "total": 10
+    "covered": 17,
+    "total": 17
    },
    "LINE": {
     "missed": 0,
-    "covered": 20,
-    "total": 20
+    "covered": 41,
+    "total": 41
    }
   },
   "com/vanipy/bidik/TeleprompterScript.kt": {
