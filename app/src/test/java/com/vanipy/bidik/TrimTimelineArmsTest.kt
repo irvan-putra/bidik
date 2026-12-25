@@ -209,4 +209,33 @@ class TrimTimelineArmsTest {
             Thread.sleep(10)
         }
     }
+
+    /**
+     * A replacement skips a thumbnail that is already gone.
+     *
+     * The cache can hold a bitmap something else has recycled - the screen
+     * hands one back when a take is thrown away - and the post that replaces
+     * the cache has to leave that one alone rather than recycle it a second
+     * time. The arm is the skip, so the test puts a dead bitmap in the cache
+     * and then asks for a new size.
+     */
+    @Test
+    fun aReplacementSkipsAThumbnailThatIsAlreadyGone() {
+        val view = strip()
+        view.setSource(Frames(wideFrame()))
+        view.layout(0, 0, 540, 96)
+        idleUntil { view.loadedSlots() > 0 }
+        val cache = thumbsOf(view)
+        assertTrue("the first size decoded something", cache.isNotEmpty())
+        val dead = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888)
+        dead.recycle()
+        cache[0] = dead
+        val live = cache[1] ?: error("the first size decoded one slot")
+
+        view.layout(0, 0, 1_080, 192)
+        idleUntil { view.loadedSlots() == 4 && thumbsOf(view).values.none { it === live } }
+
+        assertTrue("the live thumbnail from the first size is let go", live.isRecycled)
+        assertTrue("the dead one is still recycled, not resurrected", dead.isRecycled)
+    }
 }
