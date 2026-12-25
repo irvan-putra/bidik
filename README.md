@@ -59,7 +59,7 @@ Ideas, not built yet.
 
 ## License
 
-GNU General Public License v3.0. See
+GNU Affero General Public License v3.0. See
 [LICENSE](LICENSE).
 
 ---
