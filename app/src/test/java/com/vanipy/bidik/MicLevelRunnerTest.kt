@@ -26,9 +26,16 @@ class MicLevelRunnerTest {
      */
     @Test
     fun theDefaultMeasurementIsTheRealOne() {
-        val runner = MicLevelRunner(MediaRecorder.AudioSource.MIC, 16_000) { _ -> }
+        // The real measurement either publishes a level or fails and ends the
+        // thread. Both are proof it was called, so this waits for whichever
+        // happens instead of sleeping 200 ms and hoping the call had landed.
+        val published = java.util.concurrent.CountDownLatch(1)
+        val runner = MicLevelRunner(MediaRecorder.AudioSource.MIC, 16_000) { _ -> published.countDown() }
         runner.start()
-        Thread.sleep(200)
+        val deadline = System.currentTimeMillis() + 10_000
+        while (runner.isRunning && published.count > 0L && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+        }
         runner.stop()
 
         assertFalse(

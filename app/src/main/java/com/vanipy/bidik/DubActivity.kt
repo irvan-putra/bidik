@@ -1491,6 +1491,10 @@ class DubActivity : AppCompatActivity() {
      */
     internal fun recorderRouteForTest(): Int = recorder?.routedType() ?: 0
 
+    /** How many chunks the take has read: the evidence a test needs that the
+     *  recorder has actually run, instead of sleeping and hoping it has. */
+    internal fun recorderChunksForTest(): Int = recorder?.chunks ?: 0
+
     /** What the player does when the picture ends, for the tests. */
     internal fun pictureEndedForTest() = onPictureEnded()
 
