@@ -195,7 +195,11 @@ class TrimTimelineView @JvmOverloads constructor(
         val src = source ?: return 0
         if (widthPx <= 0 || heightPx <= 0) return 0
         val first = src.frameAt(0L, heightPx) ?: return 0
-        val aspect = if (first.height > 0) first.width.toFloat() / first.height else 1f
+        // A Bitmap cannot have zero height, so this needs no branch: the max is
+        // a statement about the division rather than a guard for a case that
+        // cannot arrive, and a frame that somehow came back one pixel high
+        // would be laid out as a single-pixel-tall strip instead of crashing.
+        val aspect = first.width.toFloat() / maxOf(1, first.height)
         if (!first.isRecycled) first.recycle()
         val slotW = max(1f, heightPx * aspect)
         return max(4, ceil(widthPx / slotW).toInt())
