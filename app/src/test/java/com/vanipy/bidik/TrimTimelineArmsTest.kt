@@ -116,4 +116,97 @@ class TrimTimelineArmsTest {
         view.setSource(Frames(wideFrame()))
         assertTrue("the cache is emptied", thumbsOf(view).isEmpty())
     }
+
+    /**
+     * A layout with no size on either side loads nothing.
+     *
+     * The strip is laid out at zero width when a screen gives it no room yet,
+     * and the guard that answers is the difference between a blank strip and a
+     * division by a width that does not exist.
+     */
+    @Test
+    fun aLayoutWithNoSizeLoadsNothing() {
+        val view = strip()
+        val source = Frames(wideFrame())
+        view.setSource(source)
+        view.layout(0, 0, 540, 96)
+        idleUntil { view.loadedSlots() > 0 }
+        assertEquals("four slots at the first size", 4, view.loadedSlots())
+        val before = view.loadedSlots()
+        view.layout(0, 0, 0, 0)
+        idleUntil { false }
+        assertEquals("a strip with no width keeps what it had", before, view.loadedSlots())
+    }
+
+    /**
+     * A second size replaces the thumbnails rather than piling on top of them.
+     *
+     * The post that lands recycles what the cache held before it puts the new
+     * frames in. Without that arm the old bitmaps are dropped on the floor and
+     * the strip keeps whatever the first size decoded.
+     */
+    @Test
+    fun aSecondSizeReplacesTheThumbnailsItHad() {
+        val view = strip()
+        view.setSource(Frames(wideFrame()))
+        view.layout(0, 0, 540, 96)
+        idleUntil { view.loadedSlots() > 0 }
+        val first = thumbsOf(view).values.toList()
+        assertTrue("the first size decoded something", first.isNotEmpty())
+
+        view.layout(0, 0, 1_080, 192)
+        idleUntil { view.loadedSlots() == 4 && thumbsOf(view).values.none { it in first } }
+
+        assertTrue(
+            "the thumbnails from the first size are let go",
+            first.all { it.isRecycled }
+        )
+    }
+
+    /**
+     * A touch on a strip that sits inside a screen tells that screen to stop
+     * intercepting: a scroll view above it would otherwise take the drag.
+     *
+     * The strip on its own has no parent, so the arm only runs when it is put
+     * inside one - which is how the app builds it.
+     */
+    /** A parent that says whether it was told to stop intercepting. */
+    private class WatchingParent(context: android.content.Context) : android.widget.FrameLayout(context) {
+        val told: MutableList<Boolean> = ArrayList()
+
+        override fun requestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {
+            told.add(disallowIntercept)
+            super.requestDisallowInterceptTouchEvent(disallowIntercept)
+        }
+    }
+
+    @Test
+    fun aTouchInsideAScreenStopsItInterceptingTheDrag() {
+        val parent = WatchingParent(ApplicationProvider.getApplicationContext())
+        val view = strip()
+        parent.addView(view, 540, 96)
+        view.setSource(Frames(wideFrame()))
+        parent.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(540, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(96, android.view.View.MeasureSpec.EXACTLY)
+        )
+        parent.layout(0, 0, 540, 96)
+        idleUntil { view.loadedSlots() > 0 }
+
+        val down = android.view.MotionEvent.obtain(0L, 0L, android.view.MotionEvent.ACTION_DOWN, 100f, 40f, 0)
+        view.dispatchTouchEvent(down)
+        assertTrue(
+            "the screen above the strip is told to stop intercepting the drag: ${parent.told}",
+            parent.told.contains(true)
+        )
+    }
+
+    /** Runs the main looper until the condition holds or ten seconds pass. */
+    private fun idleUntil(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!condition() && System.currentTimeMillis() < deadline) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
+    }
 }
