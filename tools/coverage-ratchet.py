@@ -372,17 +372,18 @@ def check_jvm(args):
               "record it with --mode jvm --update.")
         return 1
     if dropped:
-        print("the JVM gate dropped:")
+        print("the JVM gate went backwards: coverage fell below its record")
         for d in dropped:
             print("  " + d)
+        print("This is a regression. Raise the coverage; do not lower the record.")
         return 1
     if behind:
-        print("the JVM gate rose above its record:")
+        print("the JVM gate rose above its record: coverage improved and the record "
+              "has not been raised yet")
         for b in behind:
             print("  " + b)
-        print("Coverage went up and the record did not follow. Run "
-              "tools/coverage-ratchet.py --mode jvm --update and commit the baseline "
-              "in the same change.")
+        print("This is not a regression. Run tools/coverage-ratchet.py --mode jvm "
+              "--update and commit the baseline in the same change.")
         return 1
     if short:
         print(f"the JVM gate is not at 100% yet: {len(short)} counters short "
