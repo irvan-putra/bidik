@@ -20,21 +20,30 @@ behind a file that improved. Each source file is checked against its own
 recorded figure, so a new file starts at its real number (and fails if
 that number is zero) instead of disappearing into an average.
 
+What is recorded
+----------------
+The figure kept per file per counter is how many are MISSED, not the ratio
+covered. A ratio punishes deleting covered code - the numerator and the
+denominator both fall and the fraction drops - so a ratio ratchet argues
+against removing code nobody needs, which is the opposite of what this gate
+is for. Missed counts have no such failure: deleting covered code leaves them
+unchanged, deleting uncovered code lowers them, and new uncovered code raises
+them. It also means there is nothing to force: the gate has no legitimate
+override.
+
 Raising the baseline
 --------------------
-`--update` rewrites the baseline from the report it just read. It only
-ever raises a figure: a run that comes in lower is a regression, and
-recording it would be the same as lowering the gate. `--force` exists for
-the one legitimate case - a source file was deleted or renamed and its
-entry has to go - and it is meant to be used by hand, with the deletion
-in the same commit.
+`--update` rewrites the baseline from the report it just read. It only ever
+lowers a figure: a run that misses more than the record is a regression, and
+recording it would be the same as lowering the gate. A file that is deleted
+or renamed simply drops out of the record on the next `--update`.
 
-The check also fails when the report is ABOVE the record. A ratchet that
-only refuses to go down is a floor, not a ratchet: it can sit still while
-coverage climbs and then wave through a later drop back to the old floor.
-So a run that covers more lines than the baseline records is red until the
-baseline is raised with `--update` and committed in the same change. That
-is what makes "only ever up" true instead of remembered.
+The check also fails when the report misses LESS than the record. A ratchet
+that only refuses to go down is a floor, not a ratchet: it can sit still
+while coverage climbs and then wave through a later drop back to the old
+floor. So a run that misses less than the baseline records is red until the
+baseline is raised with `--update` and committed in the same change. That is
+what makes "only ever up" true instead of remembered.
 
 Usage
 -----
@@ -167,32 +176,24 @@ def check_merged(args):
                 old = json.load(fh)
         except FileNotFoundError:
             old = {"files": {}}
-        lowered = []
+        worse = []
         for n, c in sorted(files.items()):
             for t in COUNTERS:
                 entry = old["files"].get(n)
-                # A baseline written before the ratio change holds a plain
-                # covered-line count, which has no total to compare against.
-                was = entry.get(t) if isinstance(entry, dict) else None
-                if isinstance(was, dict) and (
-                        (was["covered"] / was["total"] if was["total"] else 1.0)
-                        > ratio(c[t]) + 1e-12):
-                    lowered.append(f"{n} {LABEL[t]}: "
-                                   f"{was['covered']}/{was['total']} -> {c[t][1]}/{sum(c[t])}")
-        if lowered and not args.force:
-            print("refusing to lower the merged baseline:")
-            for n in lowered:
+                was = missed_of(entry.get(t) if isinstance(entry, dict) else None)
+                if was is not None and c[t][0] > was:
+                    worse.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
+        if worse:
+            print("refusing to raise the merged record: these are missed more often than it "
+                  "allows")
+            for n in worse:
                 print("  " + n)
-            print("A ratchet only goes up. Cover the lines, or use --force for a split or a "
-                  "deletion, naming the file and the reason in the commit.")
+            print("A ratchet only goes up. Cover what is missed; there is no override.")
             return 1
-        if lowered:
-            print("--force lowered the merged baseline, and this is what it lowered:")
-            for n in lowered:
-                print("  " + n)
         with open(args.baseline, "w") as fh:
             json.dump({"classes": sorted(files),
-                       "files": {n: {t: {"covered": c[t][1], "total": sum(c[t])}
+                       "files": {n: {t: {"missed": c[t][0], "covered": c[t][1],
+                                         "total": sum(c[t])}
                                      for t in COUNTERS}
                                  for n, c in sorted(files.items())}}, fh, indent=1)
             fh.write("\n")
@@ -229,40 +230,39 @@ def check_merged(args):
                   "from a run whose class set you can vouch for.")
             return 1
 
-    zero, dropped, behind = [], [], []
+    zero, dropped, behind, gone = [], [], [], []
     for n in sorted(files):
         c = files[n]
         for t in COUNTERS:
             if sum(c[t]) and c[t][1] == 0:
                 zero.append(f"{n} {LABEL[t]}: 0 covered")
             entry = base["files"].get(n)
-            was = entry.get(t) if isinstance(entry, dict) else None
-            if isinstance(was, dict):
-                was_ratio = was["covered"] / was["total"] if was["total"] else 1.0
-                now_ratio = ratio(c[t])
-                if now_ratio < was_ratio - 1e-12:
-                    dropped.append(f"{n} {LABEL[t]}: {100.0 * was_ratio:.2f}% -> "
-                                   f"{100.0 * now_ratio:.2f}%")
-                elif now_ratio > was_ratio + 1e-12:
-                    behind.append(f"{n} {LABEL[t]}: {100.0 * was_ratio:.2f}% -> "
-                                  f"{100.0 * now_ratio:.2f}%")
+            was = missed_of(entry.get(t) if isinstance(entry, dict) else None)
+            if was is not None:
+                if c[t][0] > was:
+                    dropped.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
+                elif c[t][0] < was:
+                    behind.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
     for n in sorted(base["files"]):
         if n not in files:
-            dropped.append(f"{n}: gone from the report")
+            gone.append(f"{n}: gone from the report")
 
-    if zero or dropped:
+    if zero or dropped or gone:
         print(f"coverage ratchet FAILED ({summary(total)})")
         for z in zero:
             print("  " + z)
         for d in dropped:
             print("  " + d)
-        print("Nothing may drop and nothing may sit at zero. Raise it, do not lower the gate.")
+        for g in gone:
+            print("  " + g)
+        print("More is missed than the record allows, or a file it recorded is gone. Cover "
+              "it; do not lower the gate.")
         return 1
     if behind:
         print(f"coverage ratchet did not rise ({summary(total)})")
         for b in behind:
             print("  " + b)
-        print("Coverage went up and the record did not follow. Run "
+        print("Less is missed than the record says and the record has not been raised. Run "
               "tools/coverage-ratchet.py --update and commit the baseline in the same change.")
         return 1
     print(f"coverage ratchet ok: {summary(total)}, {len(files)} files, "
@@ -270,11 +270,20 @@ def check_merged(args):
     return 0
 
 
-def ratio(counter):
-    """Covered over total for one counter, whose tuple is (missed, covered)."""
-    missed, covered = counter
-    total = covered + missed
-    return (covered / total) if total else 1.0
+def missed_of(entry):
+    """How many one recorded counter missed, in either baseline shape.
+
+    Baselines written before the switch to missed counts hold covered and
+    total; the missed figure is the difference. Both are read, so an old
+    baseline keeps working until the next --update rewrites it.
+    """
+    if not isinstance(entry, dict):
+        return None
+    if "missed" in entry:
+        return entry["missed"]
+    if "covered" in entry and "total" in entry:
+        return entry["total"] - entry["covered"]
+    return None
 
 
 def check_jvm(args):
@@ -308,28 +317,22 @@ def check_jvm(args):
                 old = json.load(fh)
         except FileNotFoundError:
             old = {"files": {}}
-        lowered = []
+        worse = []
         for n, c in sorted(jvm_files.items()):
             for t in COUNTERS:
-                was = old["files"].get(n, {}).get(t)
-                if isinstance(was, dict) and (
-                        (was["covered"] / was["total"] if was["total"] else 1.0)
-                        > ratio(c[t]) + 1e-12):
-                    lowered.append(f"{n} {LABEL[t]}: "
-                                   f"{was['covered']}/{was['total']} -> {c[t][1]}/{sum(c[t])}")
-        if lowered and not args.force:
-            print("refusing to lower the JVM baseline:")
-            for n in lowered:
+                was = missed_of(old["files"].get(n, {}).get(t))
+                if was is not None and c[t][0] > was:
+                    worse.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
+        if worse:
+            print("refusing to raise the JVM record: these are missed more often than it "
+                  "allows")
+            for n in worse:
                 print("  " + n)
-            print("A ratchet only goes up. Fix the regression, or use --force for a deletion, "
-                  "naming the file and the reason in the commit.")
+            print("A ratchet only goes up. Cover what is missed; there is no override.")
             return 1
-        if lowered:
-            print("--force lowered the JVM baseline, and this is what it lowered:")
-            for n in lowered:
-                print("  " + n)
         with open(args.baseline, "w") as fh:
-            json.dump({"files": {n: {t: {"covered": c[t][1], "total": sum(c[t])}
+            json.dump({"files": {n: {t: {"missed": c[t][0], "covered": c[t][1],
+                                         "total": sum(c[t])}
                                      for t in COUNTERS}
                                  for n, c in sorted(jvm_files.items())}}, fh, indent=1)
             fh.write("\n")
@@ -352,16 +355,12 @@ def check_jvm(args):
         for t in COUNTERS:
             if c[t][0]:
                 short.append(f"{n} {LABEL[t]}: {c[t][0]} not covered")
-            was = base["files"].get(n, {}).get(t)
-            if isinstance(was, dict):
-                was_ratio = was["covered"] / was["total"] if was["total"] else 1.0
-                now_ratio = ratio(c[t])
-                if now_ratio < was_ratio - 1e-12:
-                    dropped.append(f"{n} {LABEL[t]}: {100.0 * was_ratio:.2f}% -> "
-                                   f"{100.0 * now_ratio:.2f}%")
-                elif now_ratio > was_ratio + 1e-12:
-                    behind.append(f"{n} {LABEL[t]}: {100.0 * was_ratio:.2f}% -> "
-                                  f"{100.0 * now_ratio:.2f}%")
+            was = missed_of(base["files"].get(n, {}).get(t))
+            if was is not None:
+                if c[t][0] > was:
+                    dropped.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
+                elif c[t][0] < was:
+                    behind.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
 
     if unclassified:
         print("these source files are in neither set: not in the JVM baseline and not in "
@@ -375,7 +374,8 @@ def check_jvm(args):
         print("the JVM gate went backwards: coverage fell below its record")
         for d in dropped:
             print("  " + d)
-        print("This is a regression. Raise the coverage; do not lower the record.")
+        print("More is missed than the record allows. This is a regression: raise the "
+              "coverage; do not lower the record.")
         return 1
     if behind:
         print("the JVM gate rose above its record: coverage improved and the record "
@@ -406,7 +406,6 @@ def main():
     ap.add_argument("--baseline")
     ap.add_argument("--device-list", default=DEVICE_LIST)
     ap.add_argument("--update", action="store_true")
-    ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
     if args.mode == "jvm":
         args.report = args.report or JVM_REPORT
