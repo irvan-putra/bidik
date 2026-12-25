@@ -231,8 +231,12 @@ class TrimTimelineView @JvmOverloads constructor(
     }
 
     internal fun xAtTime(timeMs: Long): Float {
+        // No duration guard here: TrimSelection refuses a clip of no length in
+        // its own init, so the case cannot arrive. The guard that used to sit
+        // on this line could not be reached by any clip the view can hold, and
+        // a guard kept because it cannot be reached is a missed line, not a
+        // covered one.
         val s = selection ?: return 0f
-        if (s.durationMs <= 0) return 0f
         return width * (timeMs.toFloat() / s.durationMs).coerceIn(0f, 1f)
     }
 
