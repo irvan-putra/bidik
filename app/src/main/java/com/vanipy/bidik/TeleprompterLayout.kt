@@ -78,6 +78,61 @@ object TeleprompterLayout {
         return if (wanted <= maxPx) COUNTDOWN_TEXT_SP else maxPx / scaledDensity
     }
 
+    /** Where the script block and the countdown land on a given screen. */
+    data class OverlayBox(
+        val width: Int,
+        val height: Int,
+        val left: Int,
+        val top: Int,
+        val numeralTop: Int
+    )
+
+    /**
+     * The whole overlay fit for one screen: the block's size and position and
+     * the numeral's top, from the numbers the screen has.
+     *
+     * This was a dozen lines of arithmetic inside the teleprompter screen,
+     * mixed in with the two view updates that consume it. The arithmetic is
+     * here now, where the rest of the geometry already lived, and the screen
+     * only applies the answer.
+     */
+    fun overlayBox(
+        screenWidthPx: Int,
+        screenHeightPx: Int,
+        panelTopPx: Int,
+        controlsHidden: Boolean,
+        marginPx: Int,
+        gapPx: Int,
+        minBlockPx: Int,
+        minFreeWidthPx: Int,
+        widthPercent: Int,
+        offsetX: Int,
+        offsetY: Int
+    ): OverlayBox {
+        val panelLimit = if (panelTopPx > 0) panelTopPx else (screenHeightPx * 2 / 3)
+        // The block's height follows the space above the panel, and stays the
+        // same when the controls go away, so hiding them never resizes the
+        // script under his hands.
+        val baseH = (panelLimit - marginPx - gapPx).coerceAtLeast(minBlockPx)
+        // How far down it may go: to just above the panel while the controls
+        // show, and over the whole picture once they are hidden, which is
+        // where the lens is when the phone is held low.
+        val bottom = if (controlsHidden) screenHeightPx - marginPx else panelLimit
+        val rangeH = (bottom - marginPx).coerceAtLeast(minBlockPx)
+        val freeW = (screenWidthPx - 2 * marginPx).coerceAtLeast(minFreeWidthPx)
+        val height = overlayHeight(baseH)
+        val width = widthPx(freeW, widthPercent)
+        val (x, y) = clampOffset(offsetX, offsetY, width, height, freeW, rangeH)
+        val numeralHeight = countdownHeightPx(screenHeightPx)
+        return OverlayBox(
+            width = width,
+            height = height,
+            left = marginPx + x,
+            top = marginPx + y,
+            numeralTop = countdownTop(marginPx, bottom, numeralHeight, screenHeightPx, marginPx)
+        )
+    }
+
     /** How tall the overlay may be inside [freeHeightPx]. */
     fun overlayHeight(freeHeightPx: Int, fraction: Float = 0.62f): Int =
         (freeHeightPx * fraction).toInt().coerceAtLeast(0)
