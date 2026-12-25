@@ -115,4 +115,16 @@ class TeleprompterLayoutTest {
     fun anOverlayBiggerThanItsSpaceIsPinnedToTheCorner() {
         assertEquals(0 to 0, TeleprompterLayout.clampOffset(120, 120, 900, 700, 800, 600))
     }
+
+    @Test
+    fun theCountdownKeepsItsWantedSizeWhenTheScreenIsTallEnough() {
+        // 96sp at density 2 is 192px; a fifth of 1200 is 240, so it fits.
+        assertEquals(96f, TeleprompterLayout.countdownTextSp(1_200, 2f), 0.001f)
+    }
+
+    @Test
+    fun theCountdownShrinksToAFifthOfAShortScreen() {
+        // A fifth of 400 is 80px; at density 2 that is 40sp, not 96.
+        assertEquals(40f, TeleprompterLayout.countdownTextSp(400, 2f), 0.001f)
+    }
 }
