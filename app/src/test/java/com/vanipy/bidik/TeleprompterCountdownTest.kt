@@ -194,6 +194,32 @@ class TeleprompterCountdownTest {
     }
 
     @Test
+    fun aDeviceClosedUnderThePreviewIsNotACrash() {
+        val activity = withACamera()
+        val device = field<CameraDevice?>(activity, "camera")
+        assertNotNull(device)
+        // A camera taken by another app closes under the preview. The screen
+        // then builds a request on a device that is gone: that throws, and the
+        // catch must keep it in the diagnostics rather than let it reach the
+        // camera thread. On a phone this is the same path as the "taken by
+        // another app" callback, which is why it is worth driving.
+        val close = TeleprompterActivity::class.java.getDeclaredMethod("closeCamera")
+        close.isAccessible = true
+        close.invoke(activity)
+        val before = status(activity)
+
+        val preview = TeleprompterActivity::class.java.getDeclaredMethod(
+            "startPreview", CameraDevice::class.java
+        )
+        preview.isAccessible = true
+        preview.invoke(activity, device)
+        idle(activity)
+
+        assertEquals("a dead device changed what the screen says", before, status(activity))
+        assertFalse("a dead device started a clip", field<Boolean>(activity, "recording"))
+    }
+
+    @Test
     fun openingTwiceKeepsTheCameraItAlreadyHas() {
         val activity = withACamera()
         val first = field<CameraDevice?>(activity, "camera")
