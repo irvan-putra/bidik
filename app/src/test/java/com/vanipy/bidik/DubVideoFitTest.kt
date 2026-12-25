@@ -62,6 +62,28 @@ class DubVideoFitTest {
     }
 
     @Test
+    fun aThreeQuarterTurnFitsLikeAQuarterTurn() {
+        // 270 asks the same shape question as 90 - the stored width becomes
+        // the drawn height - but the screen still has to be told which way to
+        // turn, or a clip recorded the other way up comes out upside down.
+        val quarter = DubVideoFit.fit(1920, 1080, 1080, 1920, rotationDegrees = 90)!!
+        val threeQuarters = DubVideoFit.fit(1920, 1080, 1080, 1920, rotationDegrees = 270)!!
+        assertEquals("same shape, same width scale", quarter.scaleX, threeQuarters.scaleX, 0.0001f)
+        assertEquals("same shape, same height scale", quarter.scaleY, threeQuarters.scaleY, 0.0001f)
+        assertEquals("the turn carried is the one the file asked for", 270, threeQuarters.rotationDegrees)
+    }
+
+    @Test
+    fun aTurnedPortraitClipFillsALandscapeBox() {
+        // Stored 1080x1920 and turned a quarter: the shape that has to fit the
+        // 1920x1080 box is 1920x1080, which is the box exactly. Fitting the
+        // stored shape instead would have shrunk it to a third of the width.
+        val fit = DubVideoFit.fit(1080, 1920, 1920, 1080, rotationDegrees = 270)!!
+        assertEquals(1f, fit.scaleX, 0.0001f)
+        assertEquals(1f, fit.scaleY, 0.0001f)
+    }
+
+    @Test
     fun nothingToFitIsNotAFit() {
         assertNull("a player that has not reported a frame", DubVideoFit.fit(0, 0, 1080, 1920, 0))
         assertNull("a box that has not been laid out", DubVideoFit.fit(1920, 1080, 0, 0, 0))
