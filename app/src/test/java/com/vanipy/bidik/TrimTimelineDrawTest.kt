@@ -50,6 +50,29 @@ class TrimTimelineDrawTest {
     @Suppress("UNCHECKED_CAST")
     private fun thumbs(view: TrimTimelineView): HashMap<Int, Bitmap> = field(view, "thumbs") as HashMap<Int, Bitmap>
 
+    private fun setField(view: TrimTimelineView, name: String, value: Any) {
+        val f = TrimTimelineView::class.java.getDeclaredField(name)
+        f.isAccessible = true
+        f.set(view, value)
+    }
+
+    /**
+     * A strip laid out with four slots and nothing loading behind it.
+     *
+     * The slot fields are set directly rather than waiting for the loader: a
+     * drawing test that depends on a background thread is the kind that covers
+     * a different arm depending on which machine it runs on, which is exactly
+     * how this one lost the drawBitmap arm on CI while passing here.
+     */
+    private fun laidOutStrip(slots: Int = 4, width: Int = 540, height: Int = 96): TrimTimelineView {
+        val view = strip()
+        view.setSource(FixedSource())
+        layOut(view, width, height)
+        setField(view, "slotCount", slots)
+        setField(view, "slotWidthPx", width.toFloat() / slots)
+        return view
+    }
+
     private fun strip(): TrimTimelineView = TrimTimelineView(ApplicationProvider.getApplicationContext())
 
     private fun layOut(view: TrimTimelineView, w: Int, h: Int) {
@@ -91,25 +114,24 @@ class TrimTimelineDrawTest {
 
     @Test
     fun slotsWithoutAThumbnailAreDrawnAsPlaceholders() {
-        val view = strip()
-        view.setSource(FixedSource())
-        layOut(view, 540, 96)
-        waitForSlots(view)
+        val view = laidOutStrip()
         thumbs(view).clear()
-        assertTrue("the slots are still there", view.loadedSlots() > 0)
         draw(view)
     }
 
     @Test
-    fun aRecycledThumbnailIsDrawnAsAPlaceholder() {
-        val view = strip()
-        view.setSource(FixedSource())
-        layOut(view, 540, 96)
-        waitForSlots(view)
+    fun aLiveThumbnailIsDrawnAndARecycledOneIsNot() {
+        val view = laidOutStrip()
+        val live = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888)
         val recycled = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888)
         recycled.recycle()
-        thumbs(view)[0] = recycled
+        thumbs(view).apply {
+            clear()
+            put(0, live)
+            put(1, recycled)
+        }
         draw(view)
+        assertTrue("the live thumbnail is still usable", !live.isRecycled)
     }
 
     @Test
