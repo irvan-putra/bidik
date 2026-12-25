@@ -140,14 +140,26 @@ class TeleprompterCountdownTest {
         beginCountdown(activity)
         assertTrue("the countdown did not start", field<Boolean>(activity, "counting"))
 
-        // Four seconds of the screen's own clock: the three numeral steps,
-        // then the tick that hands over to the recording.
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(4))
-        idle(activity)
+        // One second at a time, and stop stepping the moment the clip starts.
+        // A single four-second idle used to do this, and how many timer posts
+        // landed inside that window depended on where the clock fell: one run
+        // covered the tape's own re-post and the next did not, which moved the
+        // coverage record by three instructions. Stepping in fixed seconds and
+        // stopping on the handover makes the count the test's decision.
+        repeat(TeleprompterScript.COUNTDOWN_SECONDS + 1) {
+            if (field<Boolean>(activity, "recording")) return@repeat
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+            idle(activity)
+        }
 
         assertFalse("the screen is still counting", field<Boolean>(activity, "counting"))
         assertTrue("the clip never started", field<Boolean>(activity, "recording"))
         assertNotNull(field<Any?>(activity, "recorder"))
+        // End it here rather than letting the tape run on the clock, so the
+        // number of ticker posts this test causes is fixed.
+        val stop = TeleprompterActivity::class.java.getDeclaredMethod("stopRecording")
+        stop.isAccessible = true
+        stop.invoke(activity)
     }
 
     @Test
