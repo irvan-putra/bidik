@@ -141,7 +141,9 @@ internal object MicDeviceProbe {
     fun verdict(readings: List<Reading>): String {
         if (readings.isEmpty()) return "no microphone source could be opened"
         if (readings.all { it.peak < 0 }) return "every microphone source refused to open"
-        val loudest = readings.maxByOrNull { it.peak } ?: return "no microphone source could be opened"
+        // Empty returned above, so there is always a loudest: reduce keeps the
+        // sentence honest without a null arm that can never run.
+        val loudest = readings.reduce { a, b -> if (b.peak > a.peak) b else a }
         val roomOnly = readings.filter { it.peak > 0 }
         return when {
             roomOnly.isEmpty() -> "every microphone source read digital silence"
