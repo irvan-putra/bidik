@@ -728,23 +728,23 @@
   },
   "com/vanipy/bidik/TeleprompterActivity.kt": {
    "INSTRUCTION": {
-    "missed": 1969,
-    "covered": 2717,
+    "missed": 1422,
+    "covered": 3264,
     "total": 4686
    },
    "BRANCH": {
-    "missed": 194,
-    "covered": 83,
+    "missed": 165,
+    "covered": 112,
     "total": 277
    },
    "METHOD": {
-    "missed": 66,
-    "covered": 50,
+    "missed": 50,
+    "covered": 66,
     "total": 116
    },
    "LINE": {
-    "missed": 386,
-    "covered": 499,
+    "missed": 274,
+    "covered": 611,
     "total": 885
    }
   },
