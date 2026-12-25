@@ -772,14 +772,14 @@
   },
   "com/vanipy/bidik/TrimTimeline.kt": {
    "INSTRUCTION": {
-    "missed": 10,
-    "covered": 1289,
-    "total": 1299
+    "missed": 6,
+    "covered": 1286,
+    "total": 1292
    },
    "BRANCH": {
-    "missed": 14,
-    "covered": 123,
-    "total": 137
+    "missed": 11,
+    "covered": 122,
+    "total": 133
    },
    "METHOD": {
     "missed": 0,
@@ -788,8 +788,8 @@
    },
    "LINE": {
     "missed": 0,
-    "covered": 205,
-    "total": 205
+    "covered": 204,
+    "total": 204
    }
   }
  }
