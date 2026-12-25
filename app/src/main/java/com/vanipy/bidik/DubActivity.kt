@@ -208,7 +208,21 @@ class DubActivity : AppCompatActivity() {
     private var dragBaseY = 0
 
     /** Where the clock reads from; the tests replace this. */
-    internal var positionSource: () -> Long = { player?.currentPosition?.toLong() ?: 0L }
+    internal var positionSource: () -> Long = ::playerPositionOrZero
+
+    /**
+     * The default clock, with its two answers on two lines.
+     *
+     * It was a one-line lambda - `player?.currentPosition?.toLong() ?: 0L` -
+     * and the gate could not tell the two arms apart: the line read as covered
+     * when one arm ran and missed when the other did, whichever test happened
+     * to be in the suite that day. Two lines make each answer visible, and each
+     * has a test that asks for it.
+     */
+    private fun playerPositionOrZero(): Long {
+        val open = player ?: return 0L
+        return open.currentPosition.toLong()
+    }
 
     /**
      * The muxer the save runs through.
