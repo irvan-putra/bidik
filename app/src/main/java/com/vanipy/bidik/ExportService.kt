@@ -94,7 +94,9 @@ class ExportService : Service() {
         const val NOTIFICATION_ID = 4322
         private const val CHANNEL_ID = "export"
 
-        @Volatile internal var progress: ExportProgress? = null
+        @JvmField
+        @Volatile
+        internal var progress: ExportProgress? = null
 
         /** True while the service is (about to be) holding the process foreground. */
         @Volatile internal var keepAlive: Boolean = false

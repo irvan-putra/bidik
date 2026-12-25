@@ -23,7 +23,7 @@ import java.io.RandomAccessFile
  * without a phone.
  */
 internal class DubSpool(
-    val file: File,
+    private val file: File,
     val sampleRate: Int = DubTimeline.SAMPLE_RATE,
     val channels: Int = DubTimeline.CHANNELS,
     // How the scratch file is opened. A parameter so the two failure paths -

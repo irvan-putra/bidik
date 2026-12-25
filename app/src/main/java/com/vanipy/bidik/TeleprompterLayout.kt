@@ -23,7 +23,7 @@ object TeleprompterLayout {
     }
 
     /** Widths the Width button cycles through, as a share of the free width. */
-    val WIDTH_PERCENTS = intArrayOf(100, 60, 40)
+    private val WIDTH_PERCENTS = intArrayOf(100, 60, 40)
 
     /** The next width share after [current]. */
     fun nextWidthPercent(current: Int): Int {
