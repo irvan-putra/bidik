@@ -23,12 +23,15 @@ class DubRecorderContractTest {
         var released = 0
             private set
         var throwOnRelease = false
+        var reads = 0
+            private set
 
         override fun start() {
             starts++
         }
 
         override fun read(buffer: ShortArray, offset: Int, count: Int): Int {
+            reads++
             Thread.sleep(2)
             return 0
         }
@@ -54,6 +57,21 @@ class DubRecorderContractTest {
         openMic = open
     )
 
+    /**
+     * Waits until the capture thread has taken a reading.
+     *
+     * Without this, stop() can land before the thread's first iteration, so
+     * whether the loop body ran at all is a race - and a race in a test is a
+     * counter that moves between two runs of the same commit, which is exactly
+     * what the same-commit check caught in this file on 2b86b56.
+     */
+    private fun awaitFirstRead(mic: FakeMic) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (mic.reads == 0 && System.currentTimeMillis() < deadline) Thread.sleep(5)
+        assertTrue("the capture thread must take a reading before the test stops it",
+            mic.reads > 0)
+    }
+
     @Test
     fun preparingTwiceDoesNotOpenASecondMicrophone() {
         val mic = FakeMic()
@@ -61,6 +79,7 @@ class DubRecorderContractTest {
         r.prepare()
         r.prepare()
         r.start()
+        awaitFirstRead(mic)
         r.stop()
         assertEquals("the source already open is the one that starts", 1, mic.starts)
         assertEquals("and it is let go of once", 1, mic.released)
@@ -88,6 +107,7 @@ class DubRecorderContractTest {
         val r = recorder(mic)
         r.prepare()
         r.start()
+        awaitFirstRead(mic)
         // The take ends either way: a phone whose microphone will not close
         // must not leave the screen believing a recording is still running.
         r.stop()
@@ -100,6 +120,7 @@ class DubRecorderContractTest {
         val r = recorder(mic = null, open = { mic })
         r.prepare()
         r.start()
+        awaitFirstRead(mic)
         r.stop()
         assertTrue("the supplied microphone is the one that ran", mic.starts == 1)
         assertTrue("and the one that was released", mic.released == 1)
