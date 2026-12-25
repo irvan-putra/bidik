@@ -998,6 +998,10 @@ class TeleprompterActivity : AppCompatActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             != PackageManager.PERMISSION_GRANTED
         ) {
+            // A refused countdown is not a countdown: leave the flag where it
+            // was found, so a reader added later does not find the screen
+            // saying it is counting when nothing is.
+            counting = false
             statusLine.text = "bidik needs the camera to record this clip"
             return
         }

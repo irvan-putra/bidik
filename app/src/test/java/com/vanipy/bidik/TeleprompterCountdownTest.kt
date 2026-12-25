@@ -46,6 +46,16 @@ import java.time.Duration
 @Config(sdk = [34])
 class TeleprompterCountdownTest {
 
+    /**
+     * The preview as a test can have it. On a phone this view is a real
+     * SurfaceView whose surface appears once the window is laid out and takes
+     * its size from `holder.setFixedSize` in `applyPreviewShape`; here the
+     * holder returns the surface the test was given, which is a real
+     * `Surface(SurfaceTexture(0))` with no window behind it. Every arm these
+     * tests cover is the screen's own decision about that surface - whether
+     * it has one, whether it is valid - not a claim about how a phone
+     * composes the preview.
+     */
     private class PreviewSurfaceView(ctx: Context, private val real: Surface?) : SurfaceView(ctx) {
         private val fake = object : SurfaceHolder {
             override fun getSurface(): Surface? = real
@@ -176,10 +186,9 @@ class TeleprompterCountdownTest {
         beginCountdown(activity)
 
         assertEquals("bidik needs the camera to record this clip", status(activity))
-        // The screen says why and leaves the button where the user can press
-        // it again after granting. It does leave its own `counting` flag set,
-        // which is the code as it stands: nothing reads it until the next
-        // Start, and this test does not pin that down either way.
+        // A refused countdown must not leave the screen saying it is counting.
+        assertFalse("the screen was left counting after a refusal",
+            field<Boolean>(activity, "counting"))
         assertTrue("the Start button was disabled for a clip that never started",
             field<android.view.View>(activity, "startBtn").isEnabled)
     }
