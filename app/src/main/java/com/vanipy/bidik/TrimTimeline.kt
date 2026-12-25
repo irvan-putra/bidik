@@ -152,7 +152,9 @@ class TrimTimelineView @JvmOverloads constructor(
      * that may never be observable. Every other test in the file leaves this
      * alone, so the real handler is still the one measured there.
      */
-    internal var postToMain: ((Runnable) -> Boolean)? = null
+    // @JvmField so a write is a field write and no accessor is generated:
+    // the only readers are the loader below and the tests that hold the post.
+    @JvmField internal var postToMain: ((Runnable) -> Boolean)? = null
 
     /** The test's post when it has one, the real handler otherwise. */
     private fun postToMainOrHandler(task: Runnable): Boolean =
