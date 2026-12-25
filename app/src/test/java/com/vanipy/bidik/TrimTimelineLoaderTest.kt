@@ -130,25 +130,26 @@ class TrimTimelineLoaderTest {
 
     @Test
     fun aReleaseBeforeThePostRunsHandsBackWhatTheThreadLoaded() {
-        val source = GatedSource()
+        // The ordering is built, not hoped for: the loader is held on its last
+        // frame, a release is queued on the main looper while it is held, and
+        // only then is the loader let go. Its post therefore lands *behind* the
+        // release in the same queue, so the post always meets a generation that
+        // has moved - the arm where the thread finished but the screen moved on
+        // before its thumbnails could be shown.
+        val source = GatedSource(blockOnCall = 5)
         val view = strip()
         view.setSource(source)
-        // Drain the looper BEFORE the layout, not after: idling after the layout
-        // can run the loader's post before the release, which is how this test
-        // covered the normal path on one run and the stale one on another.
-        val main = shadowOf(Looper.getMainLooper())
-        main.idle()
         layOut(view, 540, 96)
 
-        // The post is queued, not run: the main looper is paused, so waiting for
-        // it to have work is the whole proof that the thread got that far, and
-        // nothing else can have queued it.
-        val deadline = System.currentTimeMillis() + 10_000
-        while (main.isIdle && System.currentTimeMillis() < deadline) Thread.sleep(5)
-        assertTrue("the loader queued its post", !main.isIdle)
+        assertTrue("the loader reached its last frame", source.reachedBlock.await(10, TimeUnit.SECONDS))
+        android.os.Handler(Looper.getMainLooper()).post { view.release() }
+        source.openTheGate()
 
-        view.release()
-        main.idle()
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!source.handed.all { it.isRecycled } && System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
 
         assertTrue("the queued thumbnails are recycled", source.handed.all { it.isRecycled })
         assertEquals("and the cache stays empty", 0, view.loadedSlots())
