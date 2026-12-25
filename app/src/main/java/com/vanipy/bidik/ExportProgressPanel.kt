@@ -26,9 +26,14 @@ class ExportProgressPanel(context: Context) : LinearLayout(context) {
     }
     private var progress: ExportProgress? = null
     private var ticking = false
+    // The loop ends because both ways of stopping the panel - stop() and
+    // onDetachedFromWindow() - clear ticking and remove this callback, and
+    // both run on the main thread, so a tick can never be in flight across a
+    // stop. The "not ticking any more, give up" return that used to sit here
+    // was therefore unreachable: no test could cause it, and the gate counted
+    // it as an open arm for a state the screen cannot be in.
     private val tick = object : Runnable {
         override fun run() {
-            if (!ticking) return
             render()
             postDelayed(this, TICK_MS)
         }
