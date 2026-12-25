@@ -259,7 +259,10 @@ class TrimTimelineView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (w == oldw && h == oldh) return
+        // No "same size" guard here: Android calls this only from View's own
+        // size-change path, so the callback cannot arrive with the size it
+        // already has. A guard for a case the framework does not send is a
+        // line the gate can never cover.
         val src = source ?: return
         if (w <= 0 || h <= 0) return
         val gen = ++loadGeneration
