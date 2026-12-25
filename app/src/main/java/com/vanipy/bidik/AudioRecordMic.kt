@@ -18,19 +18,22 @@ package com.vanipy.bidik
 internal class AudioRecordMic(
     private val sampleRate: Int,
     private val channels: Int,
-    private val source: Int
+    private val source: Int,
+    // The session this mic speaks to. The app builds the real one; a test hands in a session that
+    // opens and then refuses to start, which is the arm no emulator produces and the reason this
+    // class used to be listed as device-only.
+    private val session: MicSession = MicCapture(source, sampleRate)
 ) : DubRecorder.Mic {
-    private val capture = MicCapture(source, sampleRate)
 
     override fun start() {
-        check(capture.open()) { "the microphone was refused" }
-        check(capture.start()) { "the microphone was refused" }
+        check(session.open()) { "the microphone was refused" }
+        check(session.start()) { "the microphone was refused" }
     }
 
     override fun read(buffer: ShortArray, offset: Int, count: Int): Int =
-        capture.read(buffer, offset, count)
+        session.read(buffer, offset, count)
 
-    override fun release() = capture.release()
+    override fun release() = session.release()
 
-    fun routedType(): Int = capture.routedType()
+    fun routedType(): Int = session.routedType()
 }
