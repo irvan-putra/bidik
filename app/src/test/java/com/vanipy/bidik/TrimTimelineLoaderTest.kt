@@ -133,14 +133,16 @@ class TrimTimelineLoaderTest {
         val source = GatedSource()
         val view = strip()
         view.setSource(source)
+        // Drain the looper BEFORE the layout, not after: idling after the layout
+        // can run the loader's post before the release, which is how this test
+        // covered the normal path on one run and the stale one on another.
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
         layOut(view, 540, 96)
 
         // The post is queued, not run: the main looper is paused, so waiting for
-        // it to have work is the whole proof that the thread got that far.
-        val main = shadowOf(Looper.getMainLooper())
-        // Drain whatever another test left queued, so the task this waits for
-        // can only be the loader's post and not someone else's leftover.
-        main.idle()
+        // it to have work is the whole proof that the thread got that far, and
+        // nothing else can have queued it.
         val deadline = System.currentTimeMillis() + 10_000
         while (main.isIdle && System.currentTimeMillis() < deadline) Thread.sleep(5)
         assertTrue("the loader queued its post", !main.isIdle)
