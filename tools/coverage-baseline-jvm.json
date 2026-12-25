@@ -110,15 +110,15 @@
   },
   "com/vanipy/bidik/DubActivity.kt": {
    "INSTRUCTION": {
-    "covered": 4281,
-    "total": 4424
+    "covered": 4278,
+    "total": 4418
    },
    "BRANCH": {
-    "covered": 204,
-    "total": 262
+    "covered": 202,
+    "total": 260
    },
    "METHOD": {
-    "covered": 134,
+    "covered": 135,
     "total": 148
    },
    "LINE": {
@@ -146,7 +146,7 @@
   },
   "com/vanipy/bidik/DubRecorder.kt": {
    "INSTRUCTION": {
-    "covered": 563,
+    "covered": 567,
     "total": 601
    },
    "BRANCH": {
@@ -158,14 +158,14 @@
     "total": 27
    },
    "LINE": {
-    "covered": 113,
+    "covered": 115,
     "total": 117
    }
   },
   "com/vanipy/bidik/DubSpool.kt": {
    "INSTRUCTION": {
     "covered": 370,
-    "total": 373
+    "total": 370
    },
    "BRANCH": {
     "covered": 36,
@@ -173,7 +173,7 @@
    },
    "METHOD": {
     "covered": 17,
-    "total": 18
+    "total": 17
    },
    "LINE": {
     "covered": 64,
@@ -204,7 +204,7 @@
     "total": 87
    },
    "BRANCH": {
-    "covered": 15,
+    "covered": 16,
     "total": 18
    },
    "METHOD": {
@@ -254,34 +254,34 @@
   },
   "com/vanipy/bidik/ExportService.kt": {
    "INSTRUCTION": {
-    "covered": 328,
-    "total": 330
+    "covered": 323,
+    "total": 323
    },
    "BRANCH": {
     "covered": 18,
     "total": 18
    },
    "METHOD": {
-    "covered": 16,
-    "total": 17
+    "covered": 15,
+    "total": 15
    },
    "LINE": {
-    "covered": 67,
-    "total": 67
+    "covered": 66,
+    "total": 66
    }
   },
   "com/vanipy/bidik/ForegroundGate.kt": {
    "INSTRUCTION": {
-    "covered": 29,
-    "total": 31
+    "covered": 26,
+    "total": 26
    },
    "BRANCH": {
     "covered": 4,
     "total": 4
    },
    "METHOD": {
-    "covered": 4,
-    "total": 5
+    "covered": 3,
+    "total": 3
    },
    "LINE": {
     "covered": 9,
@@ -380,8 +380,8 @@
   },
   "com/vanipy/bidik/MainActivity.kt": {
    "INSTRUCTION": {
-    "covered": 1118,
-    "total": 4977
+    "covered": 1119,
+    "total": 4978
    },
    "BRANCH": {
     "covered": 16,
@@ -597,7 +597,7 @@
   "com/vanipy/bidik/TeleprompterLayout.kt": {
    "INSTRUCTION": {
     "covered": 147,
-    "total": 149
+    "total": 147
    },
    "BRANCH": {
     "covered": 6,
@@ -605,7 +605,7 @@
    },
    "METHOD": {
     "covered": 9,
-    "total": 10
+    "total": 9
    },
    "LINE": {
     "covered": 17,
