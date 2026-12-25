@@ -111,6 +111,9 @@ internal class DubRecorder(
      * meter can show the take's own level rather than a second reading of
      * the microphone.
      */
+    // @JvmField so a write is a field write and no getter is generated: the
+    // only reader is the loop below, in this file. Nothing reflects over it.
+    @JvmField
     @Volatile var onLevel: ((Int) -> Unit)? = null
 
     /** The input device the take is actually recording from, 0 when unknown. */
