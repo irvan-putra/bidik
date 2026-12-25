@@ -88,6 +88,49 @@ class SystemBarsTest {
         assertEquals(even(dimen("navigation_bar_height")), bands.bottomPx)
     }
 
+    /** A window manager that refuses to report metrics, as a phone can. */
+    private class NoMetricsWindowManager : android.view.WindowManager {
+        override fun addView(view: android.view.View, params: android.view.ViewGroup.LayoutParams) = Unit
+        override fun updateViewLayout(view: android.view.View, params: android.view.ViewGroup.LayoutParams) = Unit
+        override fun removeView(view: android.view.View) = Unit
+        override fun removeViewImmediate(view: android.view.View) = Unit
+        @Deprecated("Deprecated in Java")
+        override fun getDefaultDisplay(): android.view.Display =
+            throw IllegalStateException("no display here")
+        override fun getCurrentWindowMetrics(): android.view.WindowMetrics =
+            throw IllegalStateException("the platform refused the metrics")
+        override fun getMaximumWindowMetrics(): android.view.WindowMetrics =
+            throw IllegalStateException("the platform refused the metrics")
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun aMetricsReadThatFailsStillAsksTheDisplayForRotation() {
+        // The metrics read fails, as it can on a phone, but the context does
+        // have a display: the rotation must come from it rather than being
+        // assumed upright, or a landscape recording crops a bottom band that
+        // is not there.
+        shadowOf(ShadowDisplay.getDefaultDisplay()).setRotation(Surface.ROTATION_90)
+        val activity = org.robolectric.Robolectric
+            .buildActivity(android.app.Activity::class.java).setup().get()
+        val wrapped = object : android.content.ContextWrapper(activity) {
+            override fun getSystemService(name: String): Any? =
+                if (name == Context.WINDOW_SERVICE) NoMetricsWindowManager()
+                else super.getSystemService(name)
+
+            // A ContextWrapper is not itself associated with a display, so the
+            // activity's is handed through explicitly.
+            @Suppress("DEPRECATION")
+            override fun getDisplay(): android.view.Display? =
+                activity.windowManager.defaultDisplay
+        }
+
+        val bands = SystemBars.bands(wrapped)
+
+        assertEquals("landscape dropped the bottom band", 0, bands.bottomPx)
+        assertEquals(even(dimen("status_bar_height")), bands.topPx)
+    }
+
     @Test
     @Config(sdk = [34])
     fun aDimensionThePlatformDoesNotHaveIsZero() {
