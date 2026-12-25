@@ -53,6 +53,12 @@ run's report for the same head SHA and refuses, naming every counter that
 moved, before any ratchet logic runs. With no earlier report - a first run, a
 re-run, a force-push - it says the comparison is skipped and carries on.
 
+A re-run is never its own second measurement: GitHub keeps the run id across
+attempts, and the workflow excludes this run by id, so re-running a red build
+prints the skip line rather than the comparison. Two *separate* runs of the
+same head SHA are what compare - a push and a workflow_dispatch, or two
+dispatches.
+
 Usage
 -----
     python3 tools/coverage-ratchet.py                  # merged gate (CI, device + JVM)
