@@ -871,14 +871,16 @@ class TeleprompterActivity : AppCompatActivity() {
         if (camera != null) return
         val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
         try {
-            // Which camera to open is CameraPick's question; the screen only
-            // reads the manager and carries the answer into its own fields.
-            val choice = CameraPick.choose(manager.cameraIdList.toList()) { cameraId ->
-                manager.getCameraCharacteristics(cameraId)
-                    .get(CameraCharacteristics.LENS_FACING)
+            val ids = manager.cameraIdList
+            val front = ids.firstOrNull {
+                manager.getCameraCharacteristics(it)
+                    .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
             }
-            frontFacing = choice.front
-            val id = choice.id
+            frontFacing = front != null
+            val id = front ?: ids.firstOrNull {
+                manager.getCameraCharacteristics(it)
+                    .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+            }
             if (id == null) {
                 statusLine.text = "this phone reports no camera"
                 return
