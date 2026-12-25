@@ -157,6 +157,26 @@ class DubPlayerSeamTest {
         return controller.get()
     }
 
+    /**
+     * The default clock, with a player behind it.
+     *
+     * The other half of this seam: DubOpenTest asks it with no player and gets
+     * zero, which covers the null arm. This asks the arm that reads the player,
+     * which was the one the gate saw covered on some runs and missed on others,
+     * because it ran only when a test happened to leave the seam alone.
+     */
+    @Test
+    fun theDefaultClockReadsThePlayerWhenThereIsOne() {
+        val fake = FakePlayer().apply { positionMs = 7_500 }
+        val activity = openWith(fake, "seam-20261216-202321-clock.mp4")
+
+        assertEquals(
+            "the default clock reads the player's own position",
+            7_500L,
+            activity.positionSource()
+        )
+    }
+
     @Test
     fun aPreparedPlayerGivesTheScreenItsDurationAndShape() {
         val fake = FakePlayer()

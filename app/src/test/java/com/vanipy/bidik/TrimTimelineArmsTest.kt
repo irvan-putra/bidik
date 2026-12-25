@@ -32,6 +32,13 @@ class TrimTimelineArmsTest {
 
     private fun strip(): TrimTimelineView = TrimTimelineView(ApplicationProvider.getApplicationContext())
 
+    @Suppress("UNCHECKED_CAST")
+    private fun thumbsOf(view: TrimTimelineView): HashMap<Int, Bitmap> {
+        val f = TrimTimelineView::class.java.getDeclaredField("thumbs")
+        f.isAccessible = true
+        return f.get(view) as HashMap<Int, Bitmap>
+    }
+
     private fun wideFrame(width: Int = 1_000, height: Int = 160): Bitmap =
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
 
@@ -78,5 +85,35 @@ class TrimTimelineArmsTest {
         view.setSource(Frames(wideFrame()))
         assertEquals("no width yet", 0L, view.timeAtX(100f))
         assertEquals("no width yet", 0f, view.xAtTime(1_000L))
+    }
+
+    @Test
+    fun aClipWithNoDurationIsRefused() {
+        val thrown = try {
+            TrimSelection(0L)
+            null
+        } catch (e: IllegalArgumentException) {
+            e
+        }
+        assertTrue("a clip of no length is not a selection", thrown != null)
+        assertTrue("and it says why: ${thrown?.message}", thrown?.message?.contains("positive") == true)
+    }
+
+    @Test
+    fun settingASpanBeforeAClipIsChosenAnswersNothing() {
+        val view = strip()
+        view.setSpan(1_000L, 2_000L)
+        assertEquals("no clip, so no time", 0L, view.timeAtX(10f))
+    }
+
+    @Test
+    fun aSourceSetOverARecycledThumbnailLeavesItAlone() {
+        val view = strip()
+        view.setSource(Frames(wideFrame()))
+        val dead = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888)
+        dead.recycle()
+        thumbsOf(view)[0] = dead
+        view.setSource(Frames(wideFrame()))
+        assertTrue("the cache is emptied", thumbsOf(view).isEmpty())
     }
 }
