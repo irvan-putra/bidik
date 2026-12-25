@@ -17,9 +17,16 @@ object CameraPick {
     class Choice(val id: String?, val front: Boolean)
 
     fun choose(ids: List<String>, facing: (String) -> Int?): Choice {
-        val front = ids.firstOrNull { facing(it) == CameraCharacteristics.LENS_FACING_FRONT }
-        if (front != null) return Choice(front, true)
-        val back = ids.firstOrNull { facing(it) == CameraCharacteristics.LENS_FACING_BACK }
-        return Choice(back, false)
+        // Two plain loops rather than two firstOrNull calls: the same
+        // preference and the same number of questions to the phone - the back
+        // cameras are only asked about when no front one answered - and each
+        // answer is a line of its own, which is what the gate can see.
+        for (id in ids) {
+            if (facing(id) == CameraCharacteristics.LENS_FACING_FRONT) return Choice(id, true)
+        }
+        for (id in ids) {
+            if (facing(id) == CameraCharacteristics.LENS_FACING_BACK) return Choice(id, false)
+        }
+        return Choice(null, false)
     }
 }
