@@ -113,8 +113,8 @@
   "com/vanipy/bidik/DiagLog.kt": {
    "INSTRUCTION": {
     "missed": 0,
-    "covered": 1012,
-    "total": 1012
+    "covered": 1005,
+    "total": 1005
    },
    "BRANCH": {
     "missed": 0,
@@ -128,8 +128,8 @@
    },
    "LINE": {
     "missed": 0,
-    "covered": 152,
-    "total": 152
+    "covered": 151,
+    "total": 151
    }
   },
   "com/vanipy/bidik/DubActivity.kt": {
@@ -249,8 +249,8 @@
     "total": 87
    },
    "BRANCH": {
-    "missed": 2,
-    "covered": 16,
+    "missed": 1,
+    "covered": 17,
     "total": 18
    },
    "METHOD": {
@@ -354,8 +354,8 @@
   },
   "com/vanipy/bidik/GifEncoder.kt": {
    "INSTRUCTION": {
-    "missed": 78,
-    "covered": 1041,
+    "missed": 39,
+    "covered": 1080,
     "total": 1119
    },
    "BRANCH": {
@@ -364,13 +364,13 @@
     "total": 76
    },
    "METHOD": {
-    "missed": 3,
-    "covered": 13,
+    "missed": 0,
+    "covered": 16,
     "total": 16
    },
    "LINE": {
-    "missed": 5,
-    "covered": 141,
+    "missed": 0,
+    "covered": 146,
     "total": 146
    }
   },
@@ -420,35 +420,35 @@
   },
   "com/vanipy/bidik/LoopAnalyzer.kt": {
    "INSTRUCTION": {
-    "missed": 66,
-    "covered": 879,
-    "total": 945
+    "missed": 38,
+    "covered": 870,
+    "total": 908
    },
    "BRANCH": {
-    "missed": 18,
-    "covered": 86,
-    "total": 104
+    "missed": 15,
+    "covered": 83,
+    "total": 98
    },
    "METHOD": {
-    "missed": 3,
+    "missed": 1,
     "covered": 16,
-    "total": 19
+    "total": 17
    },
    "LINE": {
-    "missed": 6,
+    "missed": 2,
     "covered": 124,
-    "total": 130
+    "total": 126
    }
   },
   "com/vanipy/bidik/LoopFinder.kt": {
    "INSTRUCTION": {
-    "missed": 21,
-    "covered": 1829,
+    "missed": 19,
+    "covered": 1831,
     "total": 1850
    },
    "BRANCH": {
-    "missed": 16,
-    "covered": 218,
+    "missed": 14,
+    "covered": 220,
     "total": 234
    },
    "METHOD": {
@@ -486,46 +486,46 @@
   },
   "com/vanipy/bidik/MicCapture.kt": {
    "INSTRUCTION": {
-    "missed": 71,
-    "covered": 165,
+    "missed": 26,
+    "covered": 210,
     "total": 236
    },
    "BRANCH": {
-    "missed": 8,
-    "covered": 14,
+    "missed": 5,
+    "covered": 17,
     "total": 22
    },
    "METHOD": {
-    "missed": 3,
-    "covered": 7,
+    "missed": 0,
+    "covered": 10,
     "total": 10
    },
    "LINE": {
-    "missed": 17,
-    "covered": 49,
+    "missed": 12,
+    "covered": 54,
     "total": 66
    }
   },
   "com/vanipy/bidik/MicDeviceProbe.kt": {
    "INSTRUCTION": {
-    "missed": 228,
-    "covered": 453,
-    "total": 681
+    "missed": 21,
+    "covered": 438,
+    "total": 459
    },
    "BRANCH": {
-    "missed": 34,
-    "covered": 43,
-    "total": 77
+    "missed": 3,
+    "covered": 54,
+    "total": 57
    },
    "METHOD": {
-    "missed": 6,
-    "covered": 27,
-    "total": 33
+    "missed": 0,
+    "covered": 22,
+    "total": 22
    },
    "LINE": {
-    "missed": 39,
-    "covered": 76,
-    "total": 115
+    "missed": 3,
+    "covered": 67,
+    "total": 70
    }
   },
   "com/vanipy/bidik/MicLevelRunner.kt": {
@@ -574,24 +574,24 @@
   },
   "com/vanipy/bidik/MotionLog.kt": {
    "INSTRUCTION": {
-    "missed": 30,
-    "covered": 372,
-    "total": 402
+    "missed": 14,
+    "covered": 379,
+    "total": 393
    },
    "BRANCH": {
-    "missed": 6,
-    "covered": 30,
+    "missed": 4,
+    "covered": 32,
     "total": 36
    },
    "METHOD": {
-    "missed": 5,
-    "covered": 12,
-    "total": 17
+    "missed": 1,
+    "covered": 10,
+    "total": 11
    },
    "LINE": {
     "missed": 4,
-    "covered": 63,
-    "total": 67
+    "covered": 64,
+    "total": 68
    }
   },
   "com/vanipy/bidik/RecordOptions.kt": {
@@ -772,23 +772,23 @@
   },
   "com/vanipy/bidik/TrimTimeline.kt": {
    "INSTRUCTION": {
-    "missed": 183,
-    "covered": 1118,
-    "total": 1301
+    "missed": 59,
+    "covered": 1236,
+    "total": 1295
    },
    "BRANCH": {
-    "missed": 57,
-    "covered": 82,
+    "missed": 35,
+    "covered": 104,
     "total": 139
    },
    "METHOD": {
-    "missed": 3,
-    "covered": 27,
-    "total": 30
+    "missed": 0,
+    "covered": 28,
+    "total": 28
    },
    "LINE": {
-    "missed": 15,
-    "covered": 190,
+    "missed": 1,
+    "covered": 204,
     "total": 205
    }
   }
