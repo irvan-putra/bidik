@@ -87,7 +87,7 @@ class TrimTimelineRenderTest {
 
         // A picked span: dim overlay outside, handles inside.
         var notified: Triple<Long, Long, Boolean>? = null
-        view.listener = { s, e, scrubbing, _ -> notified = Triple(s, e, scrubbing) }
+        view.setListener { s, e, scrubbing, _ -> notified = Triple(s, e, scrubbing) }
         view.setSpan(1000, 3000)
         assertEquals(Triple(1000L, 3000L, false), notified)
         render(view, 540, 96, File("build/reports/bidik-trim-span.png"))
@@ -121,7 +121,7 @@ class TrimTimelineRenderTest {
         view.layout(0, 0, 600, 96)
         view.setSpan(1200, 4800) // start handle x=120, end handle x=480
         var previewMs = -1L
-        view.listener = { _, _, _, p -> previewMs = p }
+        view.setListener { _, _, _, p -> previewMs = p }
 
         fun touch(action: Int, x: Float) {
             val ev = android.view.MotionEvent.obtain(0L, 0L, action, x, 48f, 0)

@@ -70,17 +70,6 @@ class MicCaptureRealTest {
     }
 
     @Test
-    fun measureSpeechReadsBothWindows() {
-        val speech = MicDeviceProbe.measureSpeech(
-            MediaRecorder.AudioSource.MIC, roomMillis = 40, speakMillis = 80, sampleRate = 16_000
-        )
-        assertEquals("the source it was asked about", MediaRecorder.AudioSource.MIC, speech.source)
-        assertTrue("the speak window read at least one chunk", speech.chunks > 0)
-        assertEquals("digital silence is never loud", 0, speech.loudChunks)
-        assertTrue("and the verdict says so", MicDeviceProbe.speechVerdict(speech).contains("silent"))
-    }
-
-    @Test
     fun devicesIsAnsweredFromTheSystemService() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         assertTrue("an empty list is still an answer", MicDeviceProbe.devices(context).size >= 0)
@@ -91,32 +80,6 @@ class MicCaptureRealTest {
      * own source hook. This is the one path where the peak actually clears
      * [MicProbe.SILENT_PEAK] and the chunk is counted as loud.
      */
-    @Test
-    fun aLoudReadIsCountedAsALoudChunk() {
-        ShadowAudioRecord.setSource(object : ShadowAudioRecord.AudioRecordSource {
-            override fun readInShortArray(
-                audioData: ShortArray,
-                offset: Int,
-                size: Int,
-                blocking: Boolean
-            ): Int {
-                java.util.Arrays.fill(audioData, offset, offset + size, 3_000.toShort())
-                return size
-            }
-        })
-        val speech = MicDeviceProbe.measureSpeech(
-            MediaRecorder.AudioSource.MIC, roomMillis = 20, speakMillis = 40, sampleRate = 16_000
-        )
-        assertTrue("the speak window read chunks: ${speech.chunks}", speech.chunks > 0)
-        assertEquals("every chunk cleared the bar", speech.chunks, speech.loudChunks)
-        assertEquals("the loudest sample is the one the source gave", 3_000, speech.speechPeak)
-        assertEquals(
-            "both windows were loud, so it is a voice only just above the room",
-            "the microphone hears a voice, only barely above the room",
-            MicDeviceProbe.speechVerdict(speech)
-        )
-    }
-
     @Test
     fun measurePeakWithItsOwnDefaultsRuns() {
         val peak = MicCapture.measurePeak(MediaRecorder.AudioSource.MIC)

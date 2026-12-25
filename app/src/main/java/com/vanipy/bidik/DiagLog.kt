@@ -102,9 +102,6 @@ object DiagLog {
             Regex("source=(?:default|mic|camcorder|voice_recognition|voice_communication|" +
                 "unprocessed|other)\\(-?\\d+\\) peak=-?\\d+ routed=(?:none|builtin_mic|bt_sco|" +
                 "wired_headset|usb_device|usb_headset|telephony|fm_tuner|other)\\(-?\\d+\\)"),
-            Regex("source=(?:default|mic|camcorder|voice_recognition|voice_communication|" +
-                "unprocessed|other)\\(-?\\d+\\) room=-?\\d+ speech=-?\\d+ " +
-                "chunks=\\d+ loud=\\d+"),
             Regex("input=(?:none|builtin_mic|bt_sco|wired_headset|usb_device|usb_headset|" +
                 "telephony|fm_tuner|other)\\(-?\\d+\\) id=\\d+ name=[A-Za-z0-9 _-]{1,32}"),
             Regex("inputs=\\d+ selected=(?:none|builtin_mic|bt_sco|wired_headset|usb_device|" +
