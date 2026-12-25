@@ -152,7 +152,11 @@ class TrimTimelineView @JvmOverloads constructor(
      * that may never be observable. Every other test in the file leaves this
      * alone, so the real handler is still the one measured there.
      */
-    internal var postToMain: (Runnable) -> Boolean = { mainHandler.post(it) }
+    internal var postToMain: ((Runnable) -> Boolean)? = null
+
+    /** The test's post when it has one, the real handler otherwise. */
+    private fun postToMainOrHandler(task: Runnable): Boolean =
+        postToMain?.invoke(task) ?: mainHandler.post(task)
     @Volatile private var loadGeneration = 0
 
     fun setSource(source: FrameSource) {
@@ -268,10 +272,10 @@ class TrimTimelineView @JvmOverloads constructor(
                 loaded.values.forEach { if (!it.isRecycled) it.recycle() }
                 return@Thread
             }
-            postToMain {
+            postToMainOrHandler {
                 if (gen != loadGeneration) {
                     loaded.values.forEach { if (!it.isRecycled) it.recycle() }
-                    return@postToMain
+                    return@postToMainOrHandler
                 }
                 thumbs.values.forEach { if (!it.isRecycled) it.recycle() }
                 thumbs.clear()
