@@ -140,6 +140,19 @@ class TrimTimelineView @JvmOverloads constructor(
      *  nothing shown yet, fall back to the start handle. */
     private var restPreviewMs = -1L
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /**
+     * Where the loader's finished thumbnails go.
+     *
+     * A seam, because the ordering between the thread finishing and the screen
+     * moving on is the whole point of the stale check inside the post: a test
+     * that races the clock can only hope to land between them. Handing the
+     * post to the test lets it hold both ends - the post exists, then the
+     * generation moves, then the post runs - instead of polling for a moment
+     * that may never be observable. Every other test in the file leaves this
+     * alone, so the real handler is still the one measured there.
+     */
+    internal var postToMain: (Runnable) -> Boolean = { mainHandler.post(it) }
     @Volatile private var loadGeneration = 0
 
     fun setSource(source: FrameSource) {
@@ -255,10 +268,10 @@ class TrimTimelineView @JvmOverloads constructor(
                 loaded.values.forEach { if (!it.isRecycled) it.recycle() }
                 return@Thread
             }
-            mainHandler.post {
+            postToMain {
                 if (gen != loadGeneration) {
                     loaded.values.forEach { if (!it.isRecycled) it.recycle() }
-                    return@post
+                    return@postToMain
                 }
                 thumbs.values.forEach { if (!it.isRecycled) it.recycle() }
                 thumbs.clear()
