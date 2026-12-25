@@ -750,7 +750,9 @@ class DubActivity : AppCompatActivity() {
         DubRecorder(
             spool,
             isPlaying = { playing },
-            playerPositionMs = { player?.currentPosition?.toLong() ?: 0L },
+            // Through the screen's own seam, not a second copy of it: a test
+            // that moves the player now moves what the recorder reads too.
+            playerPositionMs = { positionSource() },
             limitMs = { durationMs },
             source = source,
             chooseSwitch = { from, peak -> otherSourceIfItAnswers(from, peak) }
