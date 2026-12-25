@@ -92,11 +92,11 @@
   },
   "com/vanipy/bidik/DiagLog.kt": {
    "INSTRUCTION": {
-    "covered": 993,
-    "total": 1016
+    "covered": 1012,
+    "total": 1012
    },
    "BRANCH": {
-    "covered": 50,
+    "covered": 60,
     "total": 60
    },
    "METHOD": {
@@ -104,8 +104,8 @@
     "total": 18
    },
    "LINE": {
-    "covered": 156,
-    "total": 156
+    "covered": 152,
+    "total": 152
    }
   },
   "com/vanipy/bidik/DubActivity.kt": {
