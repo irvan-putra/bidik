@@ -131,8 +131,16 @@ internal class MotionLog(
  * sensor thread writes them.
  */
 internal class MotionTrace {
+    // @JvmField on all three: the capture thread reads them and this class
+    // writes them, so the public setters had no caller at all and the getters
+    // are field reads either way. Nothing reflects over them and the class is
+    // never serialised - checked, because a diagnostic dump is exactly the
+    // kind of thing that would.
+    @JvmField
     @Volatile var tiltX = 0f
+    @JvmField
     @Volatile var tiltY = 0f
+    @JvmField
     @Volatile var energy = 0f
 
     fun onSample(x: Float, y: Float, z: Float) {

@@ -160,6 +160,31 @@ class MotionLogTest {
     }
 
     @Test
+    fun stoppingALogThatNeverStartedIsHarmless() {
+        // No accelerometer: start() returned before there was a thread, and the
+        // stop must not join one that was never made.
+        val log = MotionLog(context(), partial()) { 1_000_000_000L }
+        assertFalse(log.start())
+        assertFalse("a log that never started cannot have saved anything", log.stop(save = true))
+    }
+
+    @Test
+    fun aTakeWhoseFileWasClearedAwayIsNotSaved() {
+        // The cache can be cleared underneath a recording. The samples went to
+        // a file that is no longer there, so the stop reports nothing saved and
+        // leaves nothing behind rather than claiming a log it cannot produce.
+        addAccelerometer()
+        val log = MotionLog(context(), partial()) { 1_000_000_000L }
+        assertTrue(log.start())
+        log.onSensorChanged(event(0f, 0f, 9.81f))
+        assertTrue("the sample should have been written", partial().exists())
+
+        assertTrue(partial().delete())
+        assertFalse("a file that is gone is not a saved log", log.stop(save = true))
+        assertFalse(partial().exists())
+    }
+
+    @Test
     fun aWriteThatFailsStopsTheLogInsteadOfCrashing() {
         addAccelerometer()
         val log = MotionLog(context(), partial()) { 1_000_000_000L }
