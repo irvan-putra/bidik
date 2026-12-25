@@ -200,4 +200,50 @@ class TrimTimelineDrawTest {
         up.recycle()
         draw(view)
     }
+
+    @Test
+    fun draggingAStartHandleMovesTheSelectionWithTheFinger() {
+        val view = laidOutStrip()
+        view.setSpan(1_000L, 3_000L)
+        var last: Triple<Long, Long, Boolean>? = null
+        view.setListener { start, end, scrubbing, _ -> last = Triple(start, end, scrubbing) }
+
+        val down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 90f, 48f, 0)
+        assertTrue("a touch on the start handle is taken", view.onTouchEvent(down))
+        down.recycle()
+
+        val move = MotionEvent.obtain(0L, 10L, MotionEvent.ACTION_MOVE, 140f, 48f, 0)
+        assertTrue(view.onTouchEvent(move))
+        move.recycle()
+
+        val up = MotionEvent.obtain(0L, 20L, MotionEvent.ACTION_UP, 140f, 48f, 0)
+        assertTrue(view.onTouchEvent(up))
+        up.recycle()
+
+        val notified = last
+        assertTrue("the handle followed the finger", notified != null && notified.first > 1_000L)
+    }
+
+    @Test
+    fun anActionTheStripDoesNotHandleIsLeftToTheView() {
+        val view = laidOutStrip()
+        view.setSpan(1_000L, 3_000L)
+        val hover = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_HOVER_MOVE, 200f, 48f, 0)
+        val taken = view.onTouchEvent(hover)
+        hover.recycle()
+        assertTrue("a view that is not clickable does not consume a hover", !taken)
+    }
+
+    @Test
+    fun aNewSourceRecyclesWhatTheOldOneLeftBehind() {
+        val view = laidOutStrip()
+        val leftover = Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888)
+        thumbs(view).apply {
+            clear()
+            put(0, leftover)
+        }
+        view.setSource(FixedSource())
+        assertTrue("the old thumbnails are handed back", leftover.isRecycled)
+        assertTrue("and the cache starts empty", thumbs(view).isEmpty())
+    }
 }
