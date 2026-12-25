@@ -3,6 +3,7 @@ package com.vanipy.bidik
 import android.content.Context
 import org.json.JSONObject
 import java.io.File
+import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -215,15 +216,19 @@ object DiagLog {
 
     private val clockFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
 
-    /** The wall-clock time of an entry's timestamp, or the timestamp itself. */
-    private fun clockOf(iso8601: String): String =
-        try {
-            val parsed = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
-                .parse(iso8601)
-            if (parsed == null) iso8601 else clockFormat.format(parsed)
-        } catch (_: Exception) {
-            iso8601
-        }
+    /**
+     * The wall-clock time of an entry's timestamp, or the timestamp itself.
+     *
+     * Parsed through a ParsePosition rather than the throwing overload: that
+     * gives one failure path (null) instead of three (null, ParseException,
+     * and a catch that answered the same way as the null check). The answer
+     * for anything unreadable is the same as before - the stamp as written.
+     */
+    private fun clockOf(iso8601: String): String {
+        val parsed = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
+            .parse(iso8601, ParsePosition(0)) ?: return iso8601
+        return clockFormat.format(parsed)
+    }
 
     /** The stamp a header and an export file name share. */
     fun stamp(): String =
