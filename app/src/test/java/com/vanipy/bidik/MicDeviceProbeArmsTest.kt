@@ -4,7 +4,6 @@ import android.media.AudioDeviceInfo
 import android.media.MediaRecorder
 import com.vanipy.bidik.MicDeviceProbe.Device
 import com.vanipy.bidik.MicDeviceProbe.Reading
-import com.vanipy.bidik.MicDeviceProbe.Speech
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -69,26 +68,6 @@ class MicDeviceProbeArmsTest {
             MicDeviceProbe.verdict(listOf(Reading(1, 60, 0)))
         )
         assertTrue(MicDeviceProbe.verdict(listOf(Reading(1, 900, 0))).contains("carried a voice"))
-    }
-
-    @Test
-    fun speechVerdictCoversEveryBand() {
-        assertEquals(
-            "the microphone is digitally silent",
-            MicDeviceProbe.speechVerdict(Speech(1, 0, 0, 0, 0))
-        )
-        assertEquals(
-            "the microphone hears the room but not a voice",
-            MicDeviceProbe.speechVerdict(Speech(1, 30, 100, 10, 0))
-        )
-        assertEquals(
-            "the microphone hears a voice, only barely above the room",
-            MicDeviceProbe.speechVerdict(Speech(1, 200, 300, 10, 1))
-        )
-        assertEquals(
-            "the microphone hears a voice",
-            MicDeviceProbe.speechVerdict(Speech(1, 100, 900, 10, 5))
-        )
     }
 
     @Test

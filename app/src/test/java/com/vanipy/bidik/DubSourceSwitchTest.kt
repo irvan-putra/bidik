@@ -337,4 +337,42 @@ class DubSourceSwitchTest {
         assertFalse("naming the current source is not a switch", recorder.switchedSource)
         assertEquals(MediaRecorder.AudioSource.MIC, recorder.currentSource)
     }
+
+    /**
+     * A player that dies mid-take ends the take instead of the app.
+     *
+     * This is the arm the loop's own catch exists for, and until now nothing
+     * reached it on purpose: the other tests that fail a take do it through
+     * the half-second read deadline, which is a race against the clock. Here
+     * the player's clock throws on the first chunk, so the catch runs once,
+     * in the same place, every run - and the take still reports that nothing
+     * was recorded rather than taking the app down with it.
+     */
+    @Test
+    fun aPlayerThatDiesMidTakeFailsTheTakeInsteadOfTheApp() {
+        // start() reads the player's clock once itself, so the failure is armed
+        // only after the take is running: from then on the next read throws.
+        val playerDead = java.util.concurrent.atomic.AtomicBoolean(false)
+        val recorder = DubRecorder(
+            spool(),
+            isPlaying = { true },
+            playerPositionMs = {
+                if (playerDead.get()) throw IllegalStateException("the player died") else 0L
+            },
+            limitMs = { 20_000L },
+            source = MediaRecorder.AudioSource.MIC,
+            mic = FakeMic(9_000)
+        )
+        recorder.prepare()
+        recorder.start()
+        playerDead.set(true)
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!recorder.hasFailed && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+        }
+        recorder.stop()
+
+        assertTrue("a take whose player died must report failure", recorder.hasFailed)
+        assertFalse("and it must not claim to have moved to another source", recorder.switchedSource)
+    }
 }

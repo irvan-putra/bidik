@@ -642,7 +642,7 @@ class MainActivity : AppCompatActivity() {
                 // Dialog already dismissed; nothing to show the frame on.
             }
         }
-        timeline.listener = { startMs, endMs, _, previewMs ->
+        timeline.setListener { startMs, endMs, _, previewMs ->
             startField.setText(msToFrame(startMs).toString())
             endField.setText(msToFrame(endMs).toString())
             showFrameAt(previewMs)

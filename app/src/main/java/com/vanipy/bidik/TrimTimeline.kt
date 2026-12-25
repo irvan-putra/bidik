@@ -93,7 +93,14 @@ class TrimTimelineView @JvmOverloads constructor(
      *  snapping back to the start handle (the 0.1.10 phone bug: the
      *  preview always fell back to the start frame on release, so an
      *  end-handle drag never seemed to change it). */
-    var listener: ((Long, Long, Boolean, Long) -> Unit)? = null
+    private var listener: ((Long, Long, Boolean, Long) -> Unit)? = null
+
+    /** Where the host hears about every visible change; nothing reads it
+     *  back, so it is set through a function rather than a property whose
+     *  getter no caller would ever use. */
+    fun setListener(listener: ((Long, Long, Boolean, Long) -> Unit)?) {
+        this.listener = listener
+    }
 
     private val selectionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(0xF5, 0x9E, 0x0B)
@@ -149,8 +156,6 @@ class TrimTimelineView @JvmOverloads constructor(
         requestLayout()
         invalidate()
     }
-
-    fun selection(): TrimSelection? = selection
 
     /** Loaded thumbnail slots; internal for host tests. */
     internal fun loadedSlots(): Int = slotCount
