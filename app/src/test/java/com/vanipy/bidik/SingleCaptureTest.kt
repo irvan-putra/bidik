@@ -51,9 +51,12 @@ class SingleCaptureTest {
     @Test
     fun theDubAndTheCameraProbeBothUseTheSharedCapture() {
         val byName = sources().associateBy { it.name }
-        val dub = byName.getValue("DubRecorder.kt").readText()
+        // The dub's microphone moved to its own file when the recorder was
+        // split from the device half; the invariant is that it still captures
+        // through the one shared capture, not which file it sits in.
+        val dubMic = byName.getValue("AudioRecordMic.kt").readText()
         val probe = byName.getValue("MicProbe.kt").readText()
-        assertTrue("the dub recorder must capture through MicCapture", dub.contains("MicCapture("))
+        assertTrue("the dub recorder must capture through MicCapture", dubMic.contains("MicCapture("))
         assertTrue("the camera probe must capture through MicCapture", probe.contains("MicCapture."))
     }
 }
