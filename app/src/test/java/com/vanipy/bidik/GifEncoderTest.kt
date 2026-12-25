@@ -1,7 +1,9 @@
 package com.vanipy.bidik
 
 import java.io.ByteArrayOutputStream
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -200,5 +202,61 @@ class GifEncoderTest {
     @Test(expected = IllegalArgumentException::class)
     fun rejectsEmptyAnimation() {
         encode(8, 8, emptyList())
+    }
+
+    @Test
+    fun theDefaultIsADitheredPalette() {
+        // mapToPalette's dither argument defaults to on, and a Kotlin default is
+        // a separate function from the four-argument call: nothing had ever
+        // called it the way a caller who leaves the argument out would.
+        val pixels = twoTonePixels(8, 8)
+        val explicit = GifEncoder.mapToPalette(pixels, 8, 8, dither = true)
+        val defaulted = GifEncoder.mapToPalette(pixels, 8, 8)
+        assertArrayEquals(explicit, defaulted)
+    }
+
+    @Test
+    fun writeLoopsByDefault() {
+        // The same default on the whole-animation call: omitting loop must give
+        // a looping GIF, which is what every export wants.
+        val out = ByteArrayOutputStream()
+        val frames = listOf(GifEncoder.mapToPalette(twoTonePixels(8, 8), 8, 8))
+        GifEncoder.write(out, 8, 8, frames, 10)
+        val reader = Reader(out.toByteArray()).also { it.parse() }
+        assertTrue("the default must be a looping animation", reader.loopsForever)
+    }
+
+    @Test
+    fun theStreamingWriterLoopsByDefaultToo() {
+        val out = ByteArrayOutputStream()
+        val writer = GifEncoder.Writer(out, 8, 8, 10)
+        writer.writeFrame(GifEncoder.mapToPalette(twoTonePixels(8, 8), 8, 8))
+        writer.finish()
+        val reader = Reader(out.toByteArray()).also { it.parse() }
+        assertTrue(reader.loopsForever)
+        assertEquals(1, reader.frames.size)
+    }
+
+    @Test
+    fun aDitheredRampSpreadsIntoItsNeighboursAndStopsAtTheEdges() {
+        // A smooth ramp dithered across a whole image: the error has to spread
+        // in all four directions, and the edge columns have nowhere to spread
+        // to. Those bounds had never run, and getting them wrong writes outside
+        // the frame rather than failing loudly.
+        val w = 16
+        val h = 16
+        val ramp = IntArray(w * h) { i ->
+            val v = (i % w) * 16
+            (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        val plain = GifEncoder.mapToPalette(ramp, w, h, dither = false)
+        val dithered = GifEncoder.mapToPalette(ramp, w, h, dither = true)
+
+        assertEquals("every pixel gets an index", w * h, dithered.size)
+        assertFalse(
+            "dithering a ramp must change the indices, or it never ran",
+            plain.contentEquals(dithered)
+        )
+        assertArrayEquals(dithered, GifEncoder.mapToPalette(ramp, w, h, dither = true))
     }
 }
