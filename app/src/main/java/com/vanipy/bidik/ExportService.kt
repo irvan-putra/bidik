@@ -94,6 +94,10 @@ class ExportService : Service() {
         const val NOTIFICATION_ID = 4322
         private const val CHANNEL_ID = "export"
 
+        // @JvmField for the same reason as ForegroundGate.foreground: the
+        // getter had no caller, because reads in this module go straight to
+        // the field. Nothing reflects over it; tests write it and build()
+        // reads it.
         @JvmField
         @Volatile
         internal var progress: ExportProgress? = null
