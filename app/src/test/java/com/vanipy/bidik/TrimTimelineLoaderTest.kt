@@ -183,6 +183,10 @@ class TrimTimelineLoaderTest {
 
         layOut(view, 540, 96)
 
+        // The strip has no same-size guard to fall back on any more: Android
+        // only reports a size change when the size changed, so this asserts
+        // the framework's contract as the strip relies on it rather than an
+        // early return of our own.
         assertEquals("the same size asks for nothing", callsAfterFirstLoad, source.calls)
         assertEquals(4, view.loadedSlots())
     }
