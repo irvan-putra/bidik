@@ -220,6 +220,25 @@ class TeleprompterCountdownTest {
     }
 
     @Test
+    fun aCameraFailureIsWrittenToTheDiagnostics() {
+        // The catch that calls this runs only when the camera service refuses
+        // a request, which neither the shadowed device nor the shadowed
+        // session will do: a closed device and a released surface were both
+        // tried and neither makes the request throw. So the body is a function
+        // of its own and this proves it, rather than a test pretending to
+        // reach the catch.
+        val log = java.io.File(app().filesDir, "logs/events.log")
+        val before = if (log.exists()) log.readText() else ""
+
+        logCameraFailure(app(), IllegalStateException("the camera refused"))
+
+        assertTrue("the failure was not written", log.exists())
+        val after = log.readText()
+        assertTrue("nothing was added to the diagnostics", after.length > before.length)
+        assertTrue("the entry does not name the camera: ${after.takeLast(200)}", after.contains("camera"))
+    }
+
+    @Test
     fun openingTwiceKeepsTheCameraItAlreadyHas() {
         val activity = withACamera()
         val first = field<CameraDevice?>(activity, "camera")
