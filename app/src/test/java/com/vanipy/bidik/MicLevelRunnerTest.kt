@@ -59,6 +59,8 @@ class MicLevelRunnerTest {
         }
 
         runner.start()
+        // Waits for the runner's thread to end itself; the deadline is only a
+        // bound on how long this will wait, never what it asserts.
         val deadline = System.currentTimeMillis() + 10_000
         while (runner.isRunning && System.currentTimeMillis() < deadline) Thread.sleep(20)
 
