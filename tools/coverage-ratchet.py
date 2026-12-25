@@ -45,6 +45,14 @@ floor. So a run that misses less than the baseline records is red until the
 baseline is raised with `--update` and committed in the same change. That is
 what makes "only ever up" true instead of remembered.
 
+Two measurements of one commit
+------------------------------
+A counter that moves between two runs of the same commit is a test that
+depends on something it does not control. `--previous` takes the earlier
+run's report for the same head SHA and refuses, naming every counter that
+moved, before any ratchet logic runs. With no earlier report - a first run, a
+re-run, a force-push - it says the comparison is skipped and carries on.
+
 Usage
 -----
     python3 tools/coverage-ratchet.py                  # merged gate (CI, device + JVM)
@@ -170,6 +178,9 @@ def check_merged(args):
         return 1
     files, total = read_report(args.report)
 
+    if compare_two_measurements(args, files, "merged"):
+        return 1
+
     if args.update:
         try:
             with open(args.baseline) as fh:
@@ -270,6 +281,50 @@ def check_merged(args):
     return 0
 
 
+def compare_two_measurements(args, files, label, exclude=()):
+    """Refuse when two measurements of one commit do not agree.
+
+    A counter that moves between two runs of the same commit is a test that
+    depends on something it does not control - a timing, an order, a shared
+    fixture - and the ratchet cannot tell that apart from a real change in
+    coverage. The workflow hands in the previous run's report for the same head
+    SHA. When there is none, say so and carry on: a first run, a re-run and a
+    force-push all have nothing to compare against, and none of them is a
+    defect in the app.
+    """
+    if not args.previous:
+        print(f"no earlier measurement of this commit to compare against: the {label} "
+              f"same-commit check is skipped")
+        return 0
+    if not os.path.exists(args.previous):
+        print(f"no report at {args.previous}: the {label} same-commit check is skipped")
+        return 0
+    before, _ = read_report(args.previous)
+    before = {n: c for n, c in before.items() if n not in exclude}
+    moved = []
+    for n in sorted(set(files) | set(before)):
+        now, then = files.get(n), before.get(n)
+        if now is None or then is None:
+            moved.append(f"{n}: measured in only one of the two runs")
+            continue
+        for t in COUNTERS:
+            if now[t] != then[t]:
+                moved.append(f"{n} {LABEL[t]}: {then[t][0]} missed / {then[t][1]} covered "
+                             f"-> {now[t][0]} missed / {now[t][1]} covered")
+    if moved:
+        print(f"the same commit measured twice disagrees with itself "
+              f"({len(moved)} counters):")
+        for m in moved:
+            print("  " + m)
+        print("A counter that moves between two runs of one commit is a test that depends on "
+              "something it does not control. Fix the test: coverage by luck is not "
+              "coverage.")
+        return 1
+    print(f"the same commit measured twice agrees: {len(files)} files, every counter "
+          f"identical")
+    return 0
+
+
 def missed_of(entry):
     """How many one recorded counter missed, in either baseline shape.
 
@@ -293,6 +348,9 @@ def check_jvm(args):
     files, total = read_report(args.report)
     device = read_device_list(args.device_list)
     jvm_files = {n: c for n, c in files.items() if n not in device}
+
+    if compare_two_measurements(args, jvm_files, "JVM", exclude=device):
+        return 1
 
     stale = [n for n in device if n not in files]
     if stale:
@@ -405,6 +463,10 @@ def main():
     ap.add_argument("--report")
     ap.add_argument("--baseline")
     ap.add_argument("--device-list", default=DEVICE_LIST)
+    ap.add_argument("--previous",
+                    help="a second report of the same commit, from the previous run of "
+                         "the same workflow; a counter that differs between the two is "
+                         "refused as a measurement that depends on luck")
     ap.add_argument("--update", action="store_true")
     args = ap.parse_args()
     if args.mode == "jvm":

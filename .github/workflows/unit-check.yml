@@ -19,6 +19,8 @@ on:
 
 permissions:
   contents: read
+  # Read the previous run's coverage artifact, for the same-commit check below.
+  actions: read
 
 concurrency:
   # One group per ref: a shared group let a push on one branch cancel the run
@@ -45,13 +47,46 @@ jobs:
             ${{ runner.os }}-robolectric-
       - name: Unit tests under coverage
         run: ./gradlew :app:testDebugUnitTest :app:jacocoTestReport
+      # A counter that moves between two runs of one commit is a test that
+      # depends on something it does not control. The gate compares this run's
+      # report against the previous completed run for the same head SHA; with
+      # none to compare against - a first push, a re-run, a force-push - the
+      # gate says the comparison was skipped and carries on, because a missing
+      # earlier artifact is not a defect in the app.
+      - name: Find an earlier measurement of this commit
+        id: earlier
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/previous"
+          run_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/unit-check.yml/runs?head_sha=${GITHUB_SHA}&per_page=30" \
+            --jq "[.workflow_runs[] | select(.id != ${GITHUB_RUN_ID} and .status == \"completed\" and .conclusion != \"cancelled\")][0].id // empty")
+          if [ -z "$run_id" ]; then
+            echo "no earlier completed run of unit-check for this commit"
+            echo "previous=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          artifact_id=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/artifacts" \
+            --jq '[.artifacts[] | select(.name == "jvm-coverage-report")][0].id // empty')
+          if [ -z "$artifact_id" ]; then
+            echo "run ${run_id} has no jvm-coverage-report artifact"
+            echo "previous=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}/zip" > "$RUNNER_TEMP/previous.zip"
+          unzip -o -q "$RUNNER_TEMP/previous.zip" -d "$RUNNER_TEMP/previous"
+          echo "previous=$RUNNER_TEMP/previous/jacocoTestReport.xml" >> "$GITHUB_OUTPUT"
+
       - name: JVM coverage gate
         # 100% of instructions, branches, functions and lines for every file no
         # device API is needed for. Files that need a codec, MediaProjection,
         # AudioRecord or JNI are listed in tools/device-only.txt and are checked
         # by the merged gate in coverage-device.yml instead. A source file in
         # neither set fails this step.
-        run: python3 tools/coverage-ratchet.py --mode jvm
+        env:
+          PREVIOUS: ${{ steps.earlier.outputs.previous }}
+        run: python3 tools/coverage-ratchet.py --mode jvm --previous "$PREVIOUS"
       - name: Coverage by class
         if: always()
         run: |
