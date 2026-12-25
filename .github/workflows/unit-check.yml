@@ -135,6 +135,11 @@ jobs:
           SUMMARY
       - name: Run the coverage gate and show its verdict
         if: always()
+        # Gradle can sit on this verification for twenty minutes with nothing
+        # to show for it (seen on run 51717976632). A step that can hang forever
+        # is worse than one that fails: the failure names a problem, the hang
+        # just burns the job and leaves no artifact behind.
+        timeout-minutes: 10
         run: |
           set +e
           ./gradlew :app:jacocoTestCoverageVerification > "$RUNNER_TEMP/gate.log" 2>&1
