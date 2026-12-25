@@ -44,6 +44,28 @@
     "total": 86
    }
   },
+  "com/vanipy/bidik/CameraFailure.kt": {
+   "INSTRUCTION": {
+    "missed": 0,
+    "covered": 14,
+    "total": 14
+   },
+   "BRANCH": {
+    "missed": 0,
+    "covered": 0,
+    "total": 0
+   },
+   "METHOD": {
+    "missed": 0,
+    "covered": 1,
+    "total": 1
+   },
+   "LINE": {
+    "missed": 0,
+    "covered": 2,
+    "total": 2
+   }
+  },
   "com/vanipy/bidik/CameraSizes.kt": {
    "INSTRUCTION": {
     "missed": 0,
@@ -728,9 +750,9 @@
   },
   "com/vanipy/bidik/TeleprompterActivity.kt": {
    "INSTRUCTION": {
-    "missed": 892,
-    "covered": 3794,
-    "total": 4686
+    "missed": 883,
+    "covered": 3796,
+    "total": 4679
    },
    "BRANCH": {
     "missed": 129,
@@ -744,8 +766,8 @@
    },
    "LINE": {
     "missed": 148,
-    "covered": 737,
-    "total": 885
+    "covered": 736,
+    "total": 884
    }
   },
   "com/vanipy/bidik/TeleprompterLayout.kt": {
