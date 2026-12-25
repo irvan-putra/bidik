@@ -236,20 +236,20 @@
   },
   "com/vanipy/bidik/ExportProgressPanel.kt": {
    "INSTRUCTION": {
-    "covered": 336,
-    "total": 337
+    "covered": 332,
+    "total": 332
    },
    "BRANCH": {
-    "covered": 15,
-    "total": 16
+    "covered": 14,
+    "total": 14
    },
    "METHOD": {
     "covered": 7,
     "total": 7
    },
    "LINE": {
-    "covered": 54,
-    "total": 54
+    "covered": 53,
+    "total": 53
    }
   },
   "com/vanipy/bidik/ExportService.kt": {
