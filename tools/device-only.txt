@@ -15,6 +15,7 @@
 # progress, it is a gate that can never go green for a reason nobody can fix.
 #
 # package/File.kt | the device API it needs, and where its coverage is measured
+com/vanipy/bidik/AudioRecordMic.kt | MicCapture opened for the recorder: a real AudioRecord session and its two refused-microphone checks; measured by DubRecorderMicTest in coverage-device.yml
 com/vanipy/bidik/CaptureEngine.kt | Camera2 + MediaCodec + SurfaceTexture capture pipeline; measured by AppAudioRecorderTest in coverage-device.yml
 com/vanipy/bidik/ScreenRecordService.kt | MediaProjection foreground service (Activity, Notification, ProjectionManager); measured by ScreenRecordTest in coverage-device.yml
 com/vanipy/bidik/Mp4Trimmer.kt | MediaExtractor + MediaCodec + MediaMuxer; measured by Mp4TrimmerTest in coverage-device.yml

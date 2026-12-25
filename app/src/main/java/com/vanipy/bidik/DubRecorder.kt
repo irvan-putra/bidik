@@ -57,37 +57,6 @@ internal class DubRecorder(
         fun release()
     }
 
-    /** The phone's microphone as a [Mic]. */
-    /**
-     * The microphone, through the same capture the camera screen uses.
-     *
-     * This class used to build its own AudioRecord. On his phone that copy
-     * returned tens of counts while the camera screen's returned thousands
-     * from the same source at the same rate, and one evening of patching
-     * produced noise, silence and a take 40 dB down. There is no second
-     * capture any more: [MicCapture] is the only place a microphone is
-     * opened, and both screens go through it.
-     */
-    private class AudioRecordMic(
-        private val sampleRate: Int,
-        private val channels: Int,
-        private val source: Int
-    ) : Mic {
-        private val capture = MicCapture(source, sampleRate)
-
-        override fun start() {
-            check(capture.open()) { "the microphone was refused" }
-            check(capture.start()) { "the microphone was refused" }
-        }
-
-        override fun read(buffer: ShortArray, offset: Int, count: Int): Int =
-            capture.read(buffer, offset, count)
-
-        override fun release() = capture.release()
-
-        fun routedType(): Int = capture.routedType()
-    }
-
     private var record: Mic? = null
     private var thread: Thread? = null
 
