@@ -144,11 +144,22 @@ class TrimTimelineLoaderTest {
         layOut(view, 540, 96)
 
         assertTrue("the loader reached its last frame", source.reachedBlock.await(10, TimeUnit.SECONDS))
+        main.idle()
         source.openTheGate()
 
+        // Wait for the post to be in the queue, without running it. The busy
+        // flag is not evidence - a paused looper can look idle between two
+        // tasks - so ask the queue itself what it is holding.
         val deadline = System.currentTimeMillis() + 10_000
-        while (main.isIdle && System.currentTimeMillis() < deadline) Thread.sleep(5)
-        assertTrue("the loader queued its post", !main.isIdle)
+        while (main.nextScheduledTaskTime == java.time.Duration.ZERO &&
+            System.currentTimeMillis() < deadline
+        ) {
+            Thread.sleep(5)
+        }
+        assertTrue(
+            "the loader queued its post",
+            main.nextScheduledTaskTime != java.time.Duration.ZERO
+        )
 
         view.release()
         main.idle()
