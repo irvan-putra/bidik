@@ -160,6 +160,31 @@ class MotionLogTest {
     }
 
     @Test
+    fun aLogThatCannotBeOpenedDoesNotFailTheTake() {
+        // The parent directory is gone, so the CSV cannot be created. A
+        // diagnostic sidecar must never fail a recording: the take carries on,
+        // the live trace still moves, and the reason is kept rather than
+        // swallowed.
+        addAccelerometer()
+        val unopenable = File(context().cacheDir, "no-such-directory/clip.motion.csv.part")
+        val log = MotionLog(context(), unopenable) { 1_000_000_000L }
+
+        assertTrue("the take must start even with no CSV to write", log.start())
+        // A jolt well past gravity, so the trace has something to show.
+        log.onSensorChanged(event(0f, 0f, 20f))
+
+        assertTrue(
+            "the live trace must still be fed, which is what the overlay draws",
+            log.trace.energy > 0f
+        )
+        assertTrue(
+            "the reason must be recorded, not swallowed: ${log.csvFailure}",
+            log.csvFailure != null
+        )
+        assertFalse("a take with no CSV saved nothing", log.stop(save = true))
+    }
+
+    @Test
     fun stoppingALogThatNeverStartedIsHarmless() {
         // No accelerometer: start() returned before there was a thread, and the
         // stop must not join one that was never made.
