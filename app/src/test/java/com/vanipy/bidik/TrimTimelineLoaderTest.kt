@@ -130,26 +130,28 @@ class TrimTimelineLoaderTest {
 
     @Test
     fun aReleaseBeforeThePostRunsHandsBackWhatTheThreadLoaded() {
-        // The ordering is built, not hoped for: the loader is held on its last
-        // frame, a release is queued on the main looper while it is held, and
-        // only then is the loader let go. Its post therefore lands *behind* the
-        // release in the same queue, so the post always meets a generation that
-        // has moved - the arm where the thread finished but the screen moved on
-        // before its thumbnails could be shown.
+        // The ordering is held still at both ends. The loader is held on its
+        // last frame, so nothing is queued while the test gets ready; the gate
+        // is opened, and the test waits for the post to be queued before
+        // releasing. The release therefore always happens after the post exists
+        // and before it runs, which is the arm where the thread finished but
+        // the screen moved on before its thumbnails could be shown.
         val source = GatedSource(blockOnCall = 5)
         val view = strip()
         view.setSource(source)
+        val main = shadowOf(Looper.getMainLooper())
+        main.idle()
         layOut(view, 540, 96)
 
         assertTrue("the loader reached its last frame", source.reachedBlock.await(10, TimeUnit.SECONDS))
-        android.os.Handler(Looper.getMainLooper()).post { view.release() }
         source.openTheGate()
 
         val deadline = System.currentTimeMillis() + 10_000
-        while (!source.handed.all { it.isRecycled } && System.currentTimeMillis() < deadline) {
-            shadowOf(Looper.getMainLooper()).idle()
-            Thread.sleep(10)
-        }
+        while (main.isIdle && System.currentTimeMillis() < deadline) Thread.sleep(5)
+        assertTrue("the loader queued its post", !main.isIdle)
+
+        view.release()
+        main.idle()
 
         assertTrue("the queued thumbnails are recycled", source.handed.all { it.isRecycled })
         assertEquals("and the cache stays empty", 0, view.loadedSlots())
