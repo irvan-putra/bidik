@@ -64,4 +64,45 @@ class MicLevelRunnerTest {
         runner.stop()
         assertFalse(runner.isRunning)
     }
+
+    /**
+     * The peak marker lets go once its hold window has passed.
+     *
+     * The runner keeps the loudest chunk on the meter for a moment so a short
+     * sound is visible at all. If the hold never expired, the bar would show a
+     * peak that stopped being true a minute ago, and a screen would call a
+     * quiet microphone loud because it was loud once.
+     */
+    @Test
+    fun thePeakMarkerLetsGoAfterItsHoldWindow() {
+        var readings = 0
+        val states = java.util.Collections.synchronizedList(mutableListOf<LevelMeter.State>())
+        val runner = MicLevelRunner(
+            MediaRecorder.AudioSource.MIC,
+            16_000,
+            // One loud chunk, then nothing but the quiet room.
+            measure = { _, _, _ ->
+                readings++
+                if (readings == 1) 900 else 100
+            }
+        ) { s -> states += s }
+
+        runner.start()
+        val deadline = System.currentTimeMillis() + LevelMeter.PEAK_HOLD_MS + 4_000
+        var released = false
+        while (System.currentTimeMillis() < deadline && !released) {
+            Thread.sleep(20)
+            synchronized(states) {
+                released = states.any {
+                    it.peak == 100 && it.peakPercent == LevelMeter.percentFor(100)
+                }
+            }
+        }
+        runner.stop()
+
+        assertTrue(
+            "the marker must fall to the quiet chunk once the hold window has passed",
+            released
+        )
+    }
 }
