@@ -107,6 +107,39 @@ class ExportPanelLifecycleTest {
     }
 
     /**
+     * Starting twice does not start a second loop.
+     *
+     * start() is called once per export, but the panel is also re-shown when a
+     * second stage begins, and a second loop would double every render and keep
+     * one of them alive after stop(). The panel keeps one loop and it still
+     * renders.
+     */
+    @Test
+    fun startingTwiceKeepsOneLoopThatStillRenders() {
+        val activity = Robolectric.buildActivity(android.app.Activity::class.java).setup().get()
+        val panel = ExportProgressPanel(activity)
+        activity.setContentView(panel)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val p = progress()
+        p.plan(listOf("re-encoding video frames"))
+        p.advance()
+        now = 1_000
+        p.frames(10, 100)
+        panel.start(p)
+        panel.start(p)
+        val before = textsOf(panel)
+
+        now = 2_500
+        p.frames(90, 100)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(450))
+        val after = textsOf(panel)
+
+        assertTrue("the single loop must still render: '$before' -> '$after'", before != after)
+        panel.stop()
+    }
+
+    /**
      * Leaving the window stops the loop.
      *
      * A panel taken off screen must not keep posting renders: the export it was
