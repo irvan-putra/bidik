@@ -706,16 +706,23 @@ class TeleprompterActivity : AppCompatActivity() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - dragStartX
-                    val dy = event.rawY - dragStartY
-                    if (!dragged &&
-                        Math.hypot(dx.toDouble(), dy.toDouble()) > touchSlop
-                    ) {
-                        dragged = true
-                    }
+                    // Whether this is still a tap, and where the block goes if
+                    // it is a drag, is OverlayDrag's question; the screen only
+                    // carries the answer into its own fields.
+                    val move = OverlayDrag.move(
+                        startX = dragStartX,
+                        startY = dragStartY,
+                        baseX = dragBaseX,
+                        baseY = dragBaseY,
+                        x = event.rawX,
+                        y = event.rawY,
+                        slop = touchSlop,
+                        alreadyDragged = dragged
+                    )
+                    dragged = move.dragged
                     if (dragged) {
-                        overlayOffsetX = dragBaseX + dx.toInt()
-                        overlayOffsetY = dragBaseY + dy.toInt()
+                        overlayOffsetX = move.offsetX
+                        overlayOffsetY = move.offsetY
                         applyOverlayGeometry()
                     }
                     true
