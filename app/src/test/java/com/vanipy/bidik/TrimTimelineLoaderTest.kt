@@ -7,6 +7,7 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -130,39 +131,30 @@ class TrimTimelineLoaderTest {
 
     @Test
     fun aReleaseBeforeThePostRunsHandsBackWhatTheThreadLoaded() {
-        // The ordering is held still at both ends. The loader is held on its
-        // last frame, so nothing is queued while the test gets ready; the gate
-        // is opened, and the test waits for the post to be queued before
-        // releasing. The release therefore always happens after the post exists
-        // and before it runs, which is the arm where the thread finished but
-        // the screen moved on before its thumbnails could be shown.
+        // Both ends are held, and neither by timing. The loader hands its post
+        // to the test instead of to the looper, so the test knows the post
+        // exists before it moves the generation, and knows the thread has
+        // finished its own stale check because the post only arrives after it.
+        // Two earlier versions of this test raced the clock here - one polled
+        // the looper's busy flag, the next polled its queue - and both were
+        // observably wrong on the runner (runs 51758734781 and 51779537562).
         val source = GatedSource(blockOnCall = 5)
         val view = strip()
         view.setSource(source)
-        val main = shadowOf(Looper.getMainLooper())
-        main.idle()
+        val posted = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        view.postToMain = { queued ->
+            posted.offer(queued)
+            true
+        }
         layOut(view, 540, 96)
 
         assertTrue("the loader reached its last frame", source.reachedBlock.await(10, TimeUnit.SECONDS))
-        main.idle()
         source.openTheGate()
 
-        // Wait for the post to be in the queue, without running it. The busy
-        // flag is not evidence - a paused looper can look idle between two
-        // tasks - so ask the queue itself what it is holding.
-        val deadline = System.currentTimeMillis() + 10_000
-        while (main.nextScheduledTaskTime == java.time.Duration.ZERO &&
-            System.currentTimeMillis() < deadline
-        ) {
-            Thread.sleep(5)
-        }
-        assertTrue(
-            "the loader queued its post",
-            main.nextScheduledTaskTime != java.time.Duration.ZERO
-        )
-
+        val post = posted.poll(10, TimeUnit.SECONDS)
+        assertNotNull("the loader handed over its post", post)
         view.release()
-        main.idle()
+        post!!.run()
 
         assertTrue("the queued thumbnails are recycled", source.handed.all { it.isRecycled })
         assertEquals("and the cache stays empty", 0, view.loadedSlots())
