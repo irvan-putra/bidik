@@ -967,10 +967,7 @@ class TeleprompterActivity : AppCompatActivity() {
                                     "${TeleprompterScript.CLIP_MS / 1000} seconds"
                             }
                         } catch (e: Exception) {
-                            DiagLog.log(
-                                this@TeleprompterActivity, "camera", "failed",
-                                detail = "category=" + DiagLog.errorCategory(e)
-                            )
+                            logCameraFailure(this@TeleprompterActivity, e)
                         }
                     }
 
