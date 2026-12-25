@@ -138,6 +138,9 @@ class TrimTimelineLoaderTest {
         // The post is queued, not run: the main looper is paused, so waiting for
         // it to have work is the whole proof that the thread got that far.
         val main = shadowOf(Looper.getMainLooper())
+        // Drain whatever another test left queued, so the task this waits for
+        // can only be the loader's post and not someone else's leftover.
+        main.idle()
         val deadline = System.currentTimeMillis() + 10_000
         while (main.isIdle && System.currentTimeMillis() < deadline) Thread.sleep(5)
         assertTrue("the loader queued its post", !main.isIdle)
