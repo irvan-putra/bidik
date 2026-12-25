@@ -346,7 +346,7 @@ def check_jvm(args):
         return 1
 
     unclassified = [n for n in sorted(jvm_files) if n not in base["files"]]
-    short, dropped = [], []
+    short, dropped, behind = [], [], []
     for n in sorted(jvm_files):
         c = jvm_files[n]
         for t in COUNTERS:
@@ -359,6 +359,9 @@ def check_jvm(args):
                 if now_ratio < was_ratio - 1e-12:
                     dropped.append(f"{n} {LABEL[t]}: {100.0 * was_ratio:.2f}% -> "
                                    f"{100.0 * now_ratio:.2f}%")
+                elif now_ratio > was_ratio + 1e-12:
+                    behind.append(f"{n} {LABEL[t]}: {100.0 * was_ratio:.2f}% -> "
+                                  f"{100.0 * now_ratio:.2f}%")
 
     if unclassified:
         print("these source files are in neither set: not in the JVM baseline and not in "
@@ -372,6 +375,14 @@ def check_jvm(args):
         print("the JVM gate dropped:")
         for d in dropped:
             print("  " + d)
+        return 1
+    if behind:
+        print("the JVM gate rose above its record:")
+        for b in behind:
+            print("  " + b)
+        print("Coverage went up and the record did not follow. Run "
+              "tools/coverage-ratchet.py --mode jvm --update and commit the baseline "
+              "in the same change.")
         return 1
     if short:
         print(f"the JVM gate is not at 100% yet: {len(short)} counters short "

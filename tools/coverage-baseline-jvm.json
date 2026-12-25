@@ -92,7 +92,7 @@
   },
   "com/vanipy/bidik/DiagLog.kt": {
    "INSTRUCTION": {
-    "covered": 992,
+    "covered": 993,
     "total": 1016
    },
    "BRANCH": {
@@ -104,26 +104,26 @@
     "total": 18
    },
    "LINE": {
-    "covered": 155,
+    "covered": 156,
     "total": 156
    }
   },
   "com/vanipy/bidik/DubActivity.kt": {
    "INSTRUCTION": {
-    "covered": 3753,
-    "total": 4278
+    "covered": 4281,
+    "total": 4424
    },
    "BRANCH": {
-    "covered": 178,
-    "total": 264
+    "covered": 204,
+    "total": 262
    },
    "METHOD": {
-    "covered": 106,
-    "total": 126
+    "covered": 134,
+    "total": 148
    },
    "LINE": {
-    "covered": 733,
-    "total": 837
+    "covered": 848,
+    "total": 852
    }
   },
   "com/vanipy/bidik/DubAudio.kt": {
@@ -236,38 +236,38 @@
   },
   "com/vanipy/bidik/ExportProgressPanel.kt": {
    "INSTRUCTION": {
-    "covered": 309,
+    "covered": 336,
     "total": 337
    },
    "BRANCH": {
-    "covered": 13,
+    "covered": 15,
     "total": 16
    },
    "METHOD": {
-    "covered": 5,
+    "covered": 7,
     "total": 7
    },
    "LINE": {
-    "covered": 46,
+    "covered": 54,
     "total": 54
    }
   },
   "com/vanipy/bidik/ExportService.kt": {
    "INSTRUCTION": {
-    "covered": 270,
-    "total": 312
+    "covered": 328,
+    "total": 330
    },
    "BRANCH": {
     "covered": 18,
     "total": 18
    },
    "METHOD": {
-    "covered": 12,
-    "total": 13
+    "covered": 16,
+    "total": 17
    },
    "LINE": {
-    "covered": 53,
-    "total": 63
+    "covered": 67,
+    "total": 67
    }
   },
   "com/vanipy/bidik/ForegroundGate.kt": {
@@ -434,20 +434,20 @@
   },
   "com/vanipy/bidik/MicLevelRunner.kt": {
    "INSTRUCTION": {
-    "covered": 104,
-    "total": 107
+    "covered": 140,
+    "total": 140
    },
    "BRANCH": {
     "covered": 9,
     "total": 10
    },
    "METHOD": {
-    "covered": 5,
-    "total": 5
+    "covered": 7,
+    "total": 7
    },
    "LINE": {
-    "covered": 28,
-    "total": 31
+    "covered": 35,
+    "total": 35
    }
   },
   "com/vanipy/bidik/MicProbe.kt": {
@@ -578,8 +578,8 @@
   },
   "com/vanipy/bidik/TeleprompterActivity.kt": {
    "INSTRUCTION": {
-    "covered": 2806,
-    "total": 4783
+    "covered": 2809,
+    "total": 4786
    },
    "BRANCH": {
     "covered": 89,
