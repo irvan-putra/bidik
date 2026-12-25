@@ -62,6 +62,22 @@ object TeleprompterLayout {
     /** Numeral size that always fits a fifth of the screen, in pixels. */
     fun countdownHeightPx(screenHeight: Int): Int = (screenHeight * 0.2f).toInt()
 
+    /** The countdown numeral at full size; the ceiling is a fifth of the screen. */
+    const val COUNTDOWN_TEXT_SP = 96f
+
+    /**
+     * The numeral's text size for a screen: the wanted size when it fits in a
+     * fifth of the height, and a fifth of the height in sp when it does not.
+     *
+     * It lived in the screen until the screen's own logic was taken out of it.
+     * Two answers, so the caller no longer has to hold the arithmetic.
+     */
+    fun countdownTextSp(screenHeightPx: Int, scaledDensity: Float): Float {
+        val maxPx = countdownHeightPx(screenHeightPx)
+        val wanted = COUNTDOWN_TEXT_SP * scaledDensity
+        return if (wanted <= maxPx) COUNTDOWN_TEXT_SP else maxPx / scaledDensity
+    }
+
     /** How tall the overlay may be inside [freeHeightPx]. */
     fun overlayHeight(freeHeightPx: Int, fraction: Float = 0.62f): Int =
         (freeHeightPx * fraction).toInt().coerceAtLeast(0)

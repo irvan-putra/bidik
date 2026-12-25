@@ -294,7 +294,7 @@ class TeleprompterActivity : AppCompatActivity() {
             }
         }
         countdownText = TextView(this).apply {
-            textSize = COUNTDOWN_TEXT_SP
+            textSize = TeleprompterLayout.COUNTDOWN_TEXT_SP
             setTextColor(Color.WHITE)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setShadowLayer(12f, 0f, 4f, Color.BLACK)
@@ -852,12 +852,10 @@ class TeleprompterActivity : AppCompatActivity() {
         }
     }
 
-    /** The numeral at 96sp, but never taller than a fifth of the screen. */
+    /** The numeral's size, which is arithmetic and lives in TeleprompterLayout. */
     private fun countdownTextSp(): Float {
         val dm = resources.displayMetrics
-        val maxPx = TeleprompterLayout.countdownHeightPx(dm.heightPixels)
-        val wanted = COUNTDOWN_TEXT_SP * dm.scaledDensity
-        return if (wanted <= maxPx) COUNTDOWN_TEXT_SP else (maxPx / dm.scaledDensity)
+        return TeleprompterLayout.countdownTextSp(dm.heightPixels, dm.scaledDensity)
     }
 
     private fun updateWidthLabel() {
@@ -1392,7 +1390,6 @@ class TeleprompterActivity : AppCompatActivity() {
         private const val EMPTY_SCRIPT = "no script yet - type or paste one below"
 
         /** Numerals big enough to read from arm's length in one glance. */
-        private const val COUNTDOWN_TEXT_SP = 96f
 
         /** Every button in a row is this tall, so the row has one baseline. */
         private const val CELL_HEIGHT_DP = 46
