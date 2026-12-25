@@ -45,6 +45,18 @@ jobs:
           key: ${{ runner.os }}-robolectric-${{ hashFiles('app/build.gradle') }}
           restore-keys: |
             ${{ runner.os }}-robolectric-
+      # Gradle's own module cache: Robolectric's native runtime jar lives here,
+      # not in ~/.m2, and a cold fetch of it once failed the whole job with a
+      # 429 from Maven Central. A miss costs time, never a red, so the restore
+      # is allowed to fail.
+      - name: Cache Gradle dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        continue-on-error: true
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: ${{ runner.os }}-gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle', 'app/build.gradle', 'settings.gradle') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
       - name: Unit tests under coverage
         run: ./gradlew :app:testDebugUnitTest :app:jacocoTestReport
       # A counter that moves between two runs of one commit is a test that
