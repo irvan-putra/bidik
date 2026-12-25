@@ -63,6 +63,31 @@ class SystemBarsTest {
         assertEquals(even(dimen("status_bar_height")), bands.topPx)
     }
 
+    /**
+     * A context that answers no window service and no display.
+     *
+     * That is the state the window-metrics read fails in, and the one the
+     * null-safe fallbacks in bands() and rotation() exist for. The crop must
+     * come from the system dimens and the rotation must read as upright rather
+     * than guess.
+     */
+    private class NoWindowContext(base: Context) : android.content.ContextWrapper(base) {
+        override fun getSystemService(name: String): Any? =
+            if (name == Context.WINDOW_SERVICE) null else super.getSystemService(name)
+
+        override fun getDisplay(): android.view.Display? = null
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun aContextWithNoWindowServiceFallsBackToTheSystemDimens() {
+        val bands = SystemBars.bands(NoWindowContext(context()))
+
+        assertEquals(even(dimen("status_bar_height")), bands.topPx)
+        // No display means upright, so the portrait navigation bar applies.
+        assertEquals(even(dimen("navigation_bar_height")), bands.bottomPx)
+    }
+
     @Test
     @Config(sdk = [34])
     fun aDimensionThePlatformDoesNotHaveIsZero() {
