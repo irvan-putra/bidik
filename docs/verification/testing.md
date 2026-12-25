@@ -24,6 +24,17 @@ So: when you add a seam, add one test that does not replace it and says what
 the real default does. `MicLevelRunner`'s default measurement and
 `positionSource`'s default clock are the models.
 
+## One line, one answer
+
+JaCoCo counts lines, so two arms on one line cannot be told apart. A default
+like `player?.currentPosition?.toLong() ?: 0L` reads as covered when either
+arm runs and missed when neither does, and a test that covers "the default"
+covers whichever arm it happened to exercise. `positionSource` cost three
+attempts and two wrong reports before that was obvious.
+
+Put each answer on its own line - a named function with an early return - so
+the gate can see which arm ran. It is also easier to read.
+
 ## A test must state the condition it waits for
 
 `Thread.sleep(500)` is a guess about timing. Wait for the thing instead -
