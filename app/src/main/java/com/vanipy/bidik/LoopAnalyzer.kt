@@ -184,18 +184,21 @@ object LoopAnalyzer {
         skipTop: Int,
         skipBottom: Int,
         weights: DoubleArray,
-        onSample: ((done: Int, total: Int) -> Unit)? = null
+        // No default: every caller passes one, and a default nobody uses is a
+        // generated function with no caller - the gate counted it as uncovered
+        // code for a call the app cannot make.
+        onSample: (done: Int, total: Int) -> Unit
     ): LoopFinder.Candidate? {
         val perWindow = (2 * REFINE_WINDOW_MS / (1000L / FINE_FPS)).toInt() + 1
         var done = 0
         // With the seek fallback each fine frame is its own decode, so
         // this is the slow stage after sampling: report every frame.
         val startGrid = window(sample, coarse.startMs) { n ->
-            onSample?.invoke(done + n, 2 * perWindow)
+            onSample(done + n, 2 * perWindow)
         } ?: return null
         done += startGrid.size
         val endGrid = window(sample, coarse.endMs) { n ->
-            onSample?.invoke(done + n, 2 * perWindow)
+            onSample(done + n, 2 * perWindow)
         } ?: return null
         fun frameAt(t: Long, luma: ByteArray) =
             LoopFinder.Frame(t, GRID_W, GRID_H, luma, skipTop, skipBottom)
@@ -230,7 +233,8 @@ object LoopAnalyzer {
     private fun window(
         sample: (Long) -> ByteArray?,
         centerMs: Long,
-        onSample: ((Int) -> Unit)? = null
+        // Same as refine's: always supplied, so no default.
+        onSample: (Int) -> Unit
     ): List<Pair<Long, ByteArray>>? {
         val stepMs = 1000L / FINE_FPS
         val out = ArrayList<Pair<Long, ByteArray>>()
@@ -238,7 +242,7 @@ object LoopAnalyzer {
         while (t <= centerMs + REFINE_WINDOW_MS) {
             val grid = sample(t * 1000L) ?: return if (out.isEmpty()) null else out
             out.add(t to grid)
-            onSample?.invoke(out.size)
+            onSample(out.size)
             t += stepMs
         }
         return if (out.isEmpty()) null else out
