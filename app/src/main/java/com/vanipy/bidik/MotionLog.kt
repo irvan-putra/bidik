@@ -48,6 +48,18 @@ internal class MotionLog(
     @Volatile private var t0Nanos = -1L
     @Volatile private var samples = 0L
 
+    /**
+     * Why this take has no motion CSV, or null when it has one.
+     *
+     * A category from [DiagLog.errorCategory], so it is the same vocabulary the
+     * rest of the diagnostics use and carries no path or content. @JvmField so
+     * a reader outside this class does not leave a getter nobody calls in the
+     * count, the same as MotionTrace's fields.
+     */
+    @JvmField
+    @Volatile
+    internal var csvFailure: String? = null
+
     /** Opens the partial file and starts sampling. False when no sensor. */
     fun start(): Boolean {
         val sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return false
@@ -55,7 +67,16 @@ internal class MotionLog(
         // the shake effect rides the same sensor stream without a file.
         if (writeCsv) {
             partialFile.delete()
-            writer = partialFile.bufferedWriter()
+            try {
+                writer = partialFile.bufferedWriter()
+            } catch (e: Exception) {
+                // A diagnostic sidecar must never fail a take. The recording
+                // carries on without a CSV, and why it is missing is kept here
+                // so the diagnostics screen can say so instead of the user
+                // finding an empty file and no explanation.
+                csvFailure = DiagLog.errorCategory(e)
+                writer = null
+            }
         }
         val ht = HandlerThread("bidik-motion")
         ht.start()
