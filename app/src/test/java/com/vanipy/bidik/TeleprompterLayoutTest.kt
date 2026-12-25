@@ -127,4 +127,61 @@ class TeleprompterLayoutTest {
         // A fifth of 400 is 80px; at density 2 that is 40sp, not 96.
         assertEquals(40f, TeleprompterLayout.countdownTextSp(400, 2f), 0.001f)
     }
+
+    /** A phone-shaped screen with the panel taking the bottom third. */
+    private fun box(
+        controlsHidden: Boolean = false,
+        offsetY: Int = 0,
+        panelTopPx: Int = 1_600,
+        widthPercent: Int = 100
+    ): TeleprompterLayout.OverlayBox = TeleprompterLayout.overlayBox(
+        screenWidthPx = 1_080,
+        screenHeightPx = 2_400,
+        panelTopPx = panelTopPx,
+        controlsHidden = controlsHidden,
+        marginPx = 30,
+        gapPx = 20,
+        minBlockPx = 180,
+        minFreeWidthPx = 300,
+        widthPercent = widthPercent,
+        offsetX = 0,
+        offsetY = offsetY
+    )
+
+    @Test
+    fun theBlockStaysAboveThePanelWhileTheControlsShow() {
+        val box = box(offsetY = 100_000)
+        assertTrue(
+            "the block never runs down over the panel: top ${box.top} + height ${box.height}",
+            box.top + box.height <= 1_600
+        )
+    }
+
+    @Test
+    fun theBlockMayRunPastThePanelOnceTheControlsAreHidden() {
+        val shown = box(offsetY = 100_000)
+        val hidden = box(controlsHidden = true, offsetY = 100_000)
+        assertTrue(
+            "with the controls hidden the block may go lower than the panel: " +
+                "${hidden.top} against ${shown.top}",
+            hidden.top > shown.top
+        )
+    }
+
+    @Test
+    fun aNarrowerWidthShareLeavesTheBlockCentredOnItsOffset() {
+        val full = box(widthPercent = 100)
+        val narrow = box(widthPercent = 60)
+        assertTrue("a narrower block is narrower: ${narrow.width} against ${full.width}", narrow.width < full.width)
+        assertEquals("both start at the margin with no offset", 30, narrow.left)
+    }
+
+    @Test
+    fun aPanelThatHasNotBeenMeasuredFallsBackToTwoThirdsDown() {
+        val box = box(panelTopPx = 0)
+        assertTrue(
+            "the fallback keeps the block above two thirds of the screen",
+            box.top + box.height <= 2_400 * 2 / 3
+        )
+    }
 }

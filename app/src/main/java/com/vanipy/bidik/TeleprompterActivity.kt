@@ -659,37 +659,28 @@ class TeleprompterActivity : AppCompatActivity() {
     ) {
         if (!::promptScroll.isInitialized) return
         val dm = resources.displayMetrics
-        val panelLimit = if (panelTop > 0) panelTop else (dm.heightPixels * 2 / 3)
-        val margin = dp(12)
-        // The block's height follows the space above the panel, and stays the
-        // same when the controls go away, so hiding them never resizes the
-        // script under his hands.
-        val baseH = (panelLimit - margin - dp(8)).coerceAtLeast(dp(72))
-        // How far down it may go: to just above the panel while the controls
-        // show, and over the whole picture once they are hidden, which is
-        // where the lens is when the phone is held low.
-        val bottom = if (controlsHidden) dm.heightPixels - margin else panelLimit
-        val rangeH = (bottom - margin).coerceAtLeast(dp(72))
-        val freeW = (dm.widthPixels - 2 * margin).coerceAtLeast(dp(120))
-        val height = TeleprompterLayout.overlayHeight(baseH)
-        val width = TeleprompterLayout.widthPx(freeW, widthPercent)
-        val (x, y) = TeleprompterLayout.clampOffset(
-            overlayOffsetX, overlayOffsetY, width, height, freeW, rangeH
+        // The fit itself is arithmetic and lives in TeleprompterLayout; the
+        // screen hands over its numbers and applies the answer.
+        val box = TeleprompterLayout.overlayBox(
+            screenWidthPx = dm.widthPixels,
+            screenHeightPx = dm.heightPixels,
+            panelTopPx = panelTop,
+            controlsHidden = controlsHidden,
+            marginPx = dp(12),
+            gapPx = dp(8),
+            minBlockPx = dp(72),
+            minFreeWidthPx = dp(120),
+            widthPercent = widthPercent,
+            offsetX = overlayOffsetX,
+            offsetY = overlayOffsetY
         )
-        promptScroll.layoutParams = FrameLayout.LayoutParams(width, height).apply {
+        promptScroll.layoutParams = FrameLayout.LayoutParams(box.width, box.height).apply {
             gravity = Gravity.TOP or Gravity.START
-            leftMargin = margin + x
-            topMargin = margin + y
+            leftMargin = box.left
+            topMargin = box.top
         }
-        val numeralHeight = TeleprompterLayout.countdownHeightPx(dm.heightPixels)
         (countdownText.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.topMargin = TeleprompterLayout.countdownTop(
-                freeTop = margin,
-                freeBottom = bottom,
-                numeralHeight = numeralHeight,
-                screenHeight = dm.heightPixels,
-                margin = margin
-            )
+            lp.topMargin = box.numeralTop
             countdownText.layoutParams = lp
         }
     }
