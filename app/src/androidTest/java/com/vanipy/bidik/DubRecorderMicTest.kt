@@ -62,4 +62,35 @@ class DubRecorderMicTest {
         assertTrue("and the take must have written something", recorder.framesWritten > 0L)
         assertTrue("the spool must still hold the take", file.exists())
     }
+
+    /**
+     * A microphone the phone refuses throws, rather than starting a take that
+     * records nothing.
+     *
+     * This is the first of AudioRecordMic's two `check` calls: a sample rate
+     * the phone cannot open makes getMinBufferSize refuse it, so open() answers
+     * false and the check is what runs. The second check - a record that
+     * initializes and then refuses to start - needs a phone that does exactly
+     * that, which no emulator does; it is named in the device-only entry rather
+     * than pretended.
+     */
+    @Test
+    fun aRefusedSampleRateThrowsInsteadOfStarting() {
+        val mic = AudioRecordMic(
+            sampleRate = 0,
+            channels = 1,
+            source = android.media.MediaRecorder.AudioSource.MIC
+        )
+        var thrown: IllegalStateException? = null
+        try {
+            mic.start()
+        } catch (e: IllegalStateException) {
+            thrown = e
+        }
+        assertTrue("a refused microphone must throw rather than start", thrown != null)
+        assertTrue(
+            "and it must say what happened: ${thrown?.message}",
+            thrown?.message?.contains("refused") == true
+        )
+    }
 }
