@@ -134,24 +134,24 @@
   },
   "com/vanipy/bidik/DubActivity.kt": {
    "INSTRUCTION": {
-    "missed": 140,
-    "covered": 4278,
-    "total": 4418
+    "missed": 138,
+    "covered": 4289,
+    "total": 4427
    },
    "BRANCH": {
-    "missed": 58,
-    "covered": 202,
-    "total": 260
+    "missed": 57,
+    "covered": 205,
+    "total": 262
    },
    "METHOD": {
     "missed": 13,
-    "covered": 135,
-    "total": 148
+    "covered": 136,
+    "total": 149
    },
    "LINE": {
     "missed": 4,
-    "covered": 848,
-    "total": 852
+    "covered": 849,
+    "total": 853
    }
   },
   "com/vanipy/bidik/DubAudio.kt": {
@@ -772,13 +772,13 @@
   },
   "com/vanipy/bidik/TrimTimeline.kt": {
    "INSTRUCTION": {
-    "missed": 59,
-    "covered": 1236,
+    "missed": 43,
+    "covered": 1252,
     "total": 1295
    },
    "BRANCH": {
-    "missed": 35,
-    "covered": 104,
+    "missed": 27,
+    "covered": 112,
     "total": 139
    },
    "METHOD": {
