@@ -178,24 +178,24 @@
   },
   "com/vanipy/bidik/DubRecorder.kt": {
    "INSTRUCTION": {
-    "missed": 34,
-    "covered": 567,
-    "total": 601
+    "missed": 17,
+    "covered": 577,
+    "total": 594
    },
    "BRANCH": {
-    "missed": 7,
-    "covered": 61,
+    "missed": 2,
+    "covered": 66,
     "total": 68
    },
    "METHOD": {
-    "missed": 1,
-    "covered": 26,
-    "total": 27
+    "missed": 0,
+    "covered": 25,
+    "total": 25
    },
    "LINE": {
-    "missed": 2,
+    "missed": 1,
     "covered": 115,
-    "total": 117
+    "total": 116
    }
   },
   "com/vanipy/bidik/DubSpool.kt": {
@@ -535,8 +535,8 @@
     "total": 140
    },
    "BRANCH": {
-    "missed": 1,
-    "covered": 9,
+    "missed": 0,
+    "covered": 10,
     "total": 10
    },
    "METHOD": {
