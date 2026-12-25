@@ -684,13 +684,13 @@
   },
   "com/vanipy/bidik/SystemBars.kt": {
    "INSTRUCTION": {
-    "missed": 2,
-    "covered": 164,
+    "missed": 0,
+    "covered": 166,
     "total": 166
    },
    "BRANCH": {
-    "missed": 1,
-    "covered": 11,
+    "missed": 0,
+    "covered": 12,
     "total": 12
    },
    "METHOD": {
