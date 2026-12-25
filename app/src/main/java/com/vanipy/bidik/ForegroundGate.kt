@@ -17,6 +17,10 @@ package com.vanipy.bidik
  * and for the loop search, which is not an export.
  */
 object ForegroundGate {
+    // @JvmField so a read is a field read and no getter is generated: the
+    // accessor had no caller anywhere, and the gate counted it as uncovered
+    // code. Nothing reflects over this member and the object is never
+    // serialised, so the ABI change reaches no one.
     @JvmField
     @Volatile
     var foreground: Boolean = true
