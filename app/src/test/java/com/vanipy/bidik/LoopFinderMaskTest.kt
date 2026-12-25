@@ -55,4 +55,21 @@ class LoopFinderMaskTest {
     fun framesOfDifferentGridSizesAreRejected() {
         LoopFinder.similarity(frame(0, 20, w = 4, h = 6), frame(100, 20, w = 8, h = 6))
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun framesOfTheSameWidthButDifferentHeightsAreRejected() {
+        // The width check passes and the height check has to catch it: two
+        // grids of the same width are not the same grid.
+        LoopFinder.similarity(frame(0, 20, w = 4, h = 6), frame(100, 20, w = 4, h = 8))
+    }
+
+    @Test
+    fun aGridWithNoColumnsScoresZeroRatherThanDividingByNothing() {
+        // A frame with no columns has nothing to compare, which is the other
+        // way the cell count reaches zero. It scores nothing rather than
+        // dividing by it.
+        val a = LoopFinder.Frame(0, 0, 6, ByteArray(0), 0, 0)
+        val b = LoopFinder.Frame(100, 0, 6, ByteArray(0), 0, 0)
+        assertEquals(0.0, LoopFinder.similarity(a, b), 1e-9)
+    }
 }

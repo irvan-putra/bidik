@@ -88,5 +88,9 @@ class DubVideoFitTest {
         assertNull("a player that has not reported a frame", DubVideoFit.fit(0, 0, 1080, 1920, 0))
         assertNull("a box that has not been laid out", DubVideoFit.fit(1920, 1080, 0, 0, 0))
         assertNull("a negative size", DubVideoFit.fit(-1, 1080, 1080, 1920, 0))
+        // One side missing at a time, so each half of the guard is checked on
+        // its own rather than only the case where both are zero.
+        assertNull("a video with no height", DubVideoFit.fit(1920, 0, 1080, 1920, 0))
+        assertNull("a box with no width", DubVideoFit.fit(1920, 1080, 0, 1920, 0))
     }
 }
