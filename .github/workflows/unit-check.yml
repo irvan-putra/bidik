@@ -52,7 +52,9 @@ jobs:
       # report against the previous completed run for the same head SHA; with
       # none to compare against - a first push, a re-run, a force-push - the
       # gate says the comparison was skipped and carries on, because a missing
-      # earlier artifact is not a defect in the app.
+      # earlier artifact is not a defect in the app. A re-run is never its own
+      # second measurement: the run id is the same across attempts, so this
+      # step excludes it. Only two separate runs of the same head SHA compare.
       - name: Find an earlier measurement of this commit
         id: earlier
         continue-on-error: true
