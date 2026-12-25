@@ -172,6 +172,32 @@ def summary(total):
                      for t in COUNTERS)
 
 
+def gate_shortfalls(files, label):
+    """Every counter of every file at 100, or the gate fails naming what is missed.
+
+    No baseline, no record to update, nothing to lower: the only ways to green are to write the
+    test or to delete the code a test cannot reach.
+    """
+    short = []
+    for n in sorted(files):
+        for t in COUNTERS:
+            if files[n][t][0]:
+                short.append(f"{n} {LABEL[t]}: {files[n][t][0]} of {sum(files[n][t])} not covered")
+    if short:
+        print(f"coverage gate FAILED on {label}: not every measure is fully covered")
+        for message in short[:40]:
+            print("  " + message)
+        if len(short) > 40:
+            print(f"  ... and {len(short) - 40} more")
+        print(
+            "All four measures are required at 100 on every file this repository writes: write "
+            "the test, or delete the code a test cannot reach."
+        )
+        return 1
+    print(f"coverage gate ok on {label}: every measure is fully covered")
+    return 0
+
+
 def check_merged(args):
     """The merged gate: every file, JVM and device, at 100% of what it contains.
 
@@ -187,104 +213,7 @@ def check_merged(args):
     if compare_two_measurements(args, files, "merged"):
         return 1
 
-    if args.update:
-        try:
-            with open(args.baseline) as fh:
-                old = json.load(fh)
-        except FileNotFoundError:
-            old = {"files": {}}
-        worse = []
-        for n, c in sorted(files.items()):
-            for t in COUNTERS:
-                entry = old["files"].get(n)
-                was = missed_of(entry.get(t) if isinstance(entry, dict) else None)
-                if was is not None and c[t][0] > was:
-                    worse.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
-        if worse:
-            print("refusing to raise the merged record: these are missed more often than it "
-                  "allows")
-            for n in worse:
-                print("  " + n)
-            print("A ratchet only goes up. Cover what is missed; there is no override.")
-            return 1
-        with open(args.baseline, "w") as fh:
-            json.dump({"classes": sorted(files),
-                       "files": {n: {t: {"missed": c[t][0], "covered": c[t][1],
-                                         "total": sum(c[t])}
-                                     for t in COUNTERS}
-                                 for n, c in sorted(files.items())}}, fh, indent=1)
-            fh.write("\n")
-        print(f"merged baseline written: {len(files)} files, "
-              f"{total['LINE'][1]}/{sum(total['LINE'])} lines")
-        return 0
-
-    try:
-        with open(args.baseline) as fh:
-            base = json.load(fh)
-    except FileNotFoundError:
-        print(f"no merged baseline at {args.baseline}: run with --update once, deliberately")
-        return 1
-
-    # What the baseline measured, not only what it computed. A run that
-    # measures a different set of classes is a different fault from coverage
-    # falling, and reporting it as a drop sends the reader looking for a test
-    # that was never lost. The set is recorded on --update; a baseline written
-    # before it existed cannot be compared this way and says so.
-    recorded = base.get("classes")
-    if recorded is not None:
-        now = sorted(files)
-        added = [n for n in now if n not in set(recorded)]
-        missing = [n for n in recorded if n not in set(files)]
-        if added or missing:
-            print(f"the report measured a different set of classes than the baseline "
-                  f"({summary(total)})")
-            for n in added:
-                print(f"  {n}: in this report, not in the baseline")
-            for n in missing:
-                print(f"  {n}: in the baseline, not in this report")
-            print("This is not a coverage drop and the per-file comparison is skipped: "
-                  "the two runs did not measure the same code. Record a baseline only "
-                  "from a run whose class set you can vouch for.")
-            return 1
-
-    zero, dropped, behind, gone = [], [], [], []
-    for n in sorted(files):
-        c = files[n]
-        for t in COUNTERS:
-            if sum(c[t]) and c[t][1] == 0:
-                zero.append(f"{n} {LABEL[t]}: 0 covered")
-            entry = base["files"].get(n)
-            was = missed_of(entry.get(t) if isinstance(entry, dict) else None)
-            if was is not None:
-                if c[t][0] > was:
-                    dropped.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
-                elif c[t][0] < was:
-                    behind.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
-    for n in sorted(base["files"]):
-        if n not in files:
-            gone.append(f"{n}: gone from the report")
-
-    if zero or dropped or gone:
-        print(f"coverage ratchet FAILED ({summary(total)})")
-        for z in zero:
-            print("  " + z)
-        for d in dropped:
-            print("  " + d)
-        for g in gone:
-            print("  " + g)
-        print("More is missed than the record allows, or a file it recorded is gone. Cover "
-              "it; do not lower the gate.")
-        return 1
-    if behind:
-        print(f"coverage ratchet did not rise ({summary(total)})")
-        for b in behind:
-            print("  " + b)
-        print("Less is missed than the record says and the record has not been raised. Run "
-              "tools/coverage-ratchet.py --update and commit the baseline in the same change.")
-        return 1
-    print(f"coverage ratchet ok: {summary(total)}, {len(files)} files, "
-          f"every file at or above its record")
-    return 0
+    return gate_shortfalls(files, "the merged report")
 
 
 def compare_two_measurements(args, files, label, exclude=()):
@@ -375,92 +304,7 @@ def check_jvm(args):
               "has to exist. The device list is where a file is measured, not an exemption.")
         return 1
 
-    if args.update:
-        try:
-            with open(args.baseline) as fh:
-                old = json.load(fh)
-        except FileNotFoundError:
-            old = {"files": {}}
-        worse = []
-        for n, c in sorted(jvm_files.items()):
-            for t in COUNTERS:
-                was = missed_of(old["files"].get(n, {}).get(t))
-                if was is not None and c[t][0] > was:
-                    worse.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
-        if worse:
-            print("refusing to raise the JVM record: these are missed more often than it "
-                  "allows")
-            for n in worse:
-                print("  " + n)
-            print("A ratchet only goes up. Cover what is missed; there is no override.")
-            return 1
-        with open(args.baseline, "w") as fh:
-            json.dump({"files": {n: {t: {"missed": c[t][0], "covered": c[t][1],
-                                         "total": sum(c[t])}
-                                     for t in COUNTERS}
-                                 for n, c in sorted(jvm_files.items())}}, fh, indent=1)
-            fh.write("\n")
-        print(f"JVM baseline written: {len(jvm_files)} files, "
-              f"{sum(c['LINE'][1] for c in jvm_files.values())} covered lines")
-        return 0
-
-    try:
-        with open(args.baseline) as fh:
-            base = json.load(fh)
-    except FileNotFoundError:
-        print(f"no JVM baseline at {args.baseline}: run with --mode jvm --update once, "
-              f"deliberately")
-        return 1
-
-    unclassified = [n for n in sorted(jvm_files) if n not in base["files"]]
-    short, dropped, behind = [], [], []
-    for n in sorted(jvm_files):
-        c = jvm_files[n]
-        for t in COUNTERS:
-            if c[t][0]:
-                short.append(f"{n} {LABEL[t]}: {c[t][0]} not covered")
-            was = missed_of(base["files"].get(n, {}).get(t))
-            if was is not None:
-                if c[t][0] > was:
-                    dropped.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
-                elif c[t][0] < was:
-                    behind.append(f"{n} {LABEL[t]}: {was} missed -> {c[t][0]} missed")
-
-    if unclassified:
-        print("these source files are in neither set: not in the JVM baseline and not in "
-              "tools/device-only.txt")
-        for n in unclassified:
-            print(f"  {n}")
-        print("Classify it: add it to the device list with the device API it needs, or "
-              "record it with --mode jvm --update.")
-        return 1
-    if dropped:
-        print("the JVM gate went backwards: coverage fell below its record")
-        for d in dropped:
-            print("  " + d)
-        print("More is missed than the record allows. This is a regression: raise the "
-              "coverage; do not lower the record.")
-        return 1
-    if behind:
-        print("the JVM gate rose above its record: coverage improved and the record "
-              "has not been raised yet")
-        for b in behind:
-            print("  " + b)
-        print("This is not a regression. Run tools/coverage-ratchet.py --mode jvm "
-              "--update and commit the baseline in the same change.")
-        return 1
-    if short:
-        print(f"the JVM gate is not at 100% yet: {len(short)} counters short "
-              f"across {len({x.split(' ')[0] for x in short})} files")
-        for x in short:
-            print("  " + x)
-        print(f"{len(device)} files are device-only and checked by the merged gate in CI.")
-        return 1
-
-    jvm_total = {t: (0, sum(c[t][1] for c in jvm_files.values())) for t in COUNTERS}
-    print(f"JVM gate ok at 100%: {summary(jvm_total)}, {len(jvm_files)} files; "
-          f"{len(device)} device-only files are checked by the merged gate in CI")
-    return 0
+    return gate_shortfalls(jvm_files, "the JVM report")
 
 
 def main():
