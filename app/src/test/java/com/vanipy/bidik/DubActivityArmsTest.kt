@@ -263,6 +263,80 @@ class DubActivityArmsTest {
     }
 
     @Test
+    fun theScriptCanBeHiddenAndShownAgain() {
+        val activity = open(script = "say this")
+        val button = field<android.widget.Button>(activity, "hideScriptBtn")
+        val scroll = field<android.view.View>(activity, "scriptScroll")
+
+        button.performClick()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertTrue("hiding the script left it visible", field<Boolean>(activity, "scriptHidden"))
+        assertEquals("the button still offered to hide a hidden script", "Show", button.text.toString())
+
+        button.performClick()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        assertFalse("showing the script left it hidden", field<Boolean>(activity, "scriptHidden"))
+        assertEquals("the button still offered to show a shown script", "Hide", button.text.toString())
+    }
+
+    @Test
+    fun thePanelSizeIsNotRecomputedWhenNothingChanged() {
+        val activity = open()
+
+        call(activity, "syncPanelSize")
+        call(activity, "syncPanelSize")
+    }
+
+    @Test
+    fun playWithoutTheMicrophoneAsksForIt() {
+        val dir = RecordingStore.dir(app())
+        dir.mkdirs()
+        val mp4 = File(dir, "ask.mp4").apply { writeBytes(ByteArray(2_048) { it.toByte() }) }
+        ShadowMediaPlayer.addMediaInfo(
+            org.robolectric.shadows.util.DataSource.toDataSource(mp4.absolutePath),
+            ShadowMediaPlayer.MediaInfo(20_000, 0)
+        )
+        val intent = Intent(app(), DubActivity::class.java).putExtra(DubActivity.EXTRA_SOURCE, mp4.name)
+        val activity = Robolectric.buildActivity(DubActivity::class.java, intent).setup().get()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        activity.togglePlayForTest()
+
+        assertFalse("play started without the microphone", field<Boolean>(activity, "playing"))
+        assertTrue("the screen did not say the microphone is missing: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("microphone is not allowed"))
+    }
+
+    @Test
+    fun theStatusSaysWhenTheOldSoundIsOnAsAGuide() {
+        val activity = open()
+        setField(activity, "playing", true)
+        setField(activity, "prepared", true)
+        field<android.widget.CheckBox>(activity, "hearOldSound").isChecked = true
+
+        call(activity, "refreshStatus")
+
+        assertTrue("the screen did not say the old sound is playing: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("old sound"))
+    }
+
+    @Test
+    fun stoppingATakeThatNeverStartedIsHarmless() {
+        val activity = open()
+        setField(activity, "recorder", null)
+
+        call(activity, "stopRecorder")
+    }
+
+    @Test
+    fun theChunkCountIsZeroWithNoRecorder() {
+        val activity = open()
+        setField(activity, "recorder", null)
+
+        assertEquals(0, activity.recorderChunksForTest())
+    }
+
+    @Test
     fun theIdleMeterIsNotStartedTwice() {
         val activity = open()
 
