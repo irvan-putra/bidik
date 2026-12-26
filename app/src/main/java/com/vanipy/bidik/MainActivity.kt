@@ -268,6 +268,30 @@ class MainActivity : AppCompatActivity() {
         }
 
     /**
+     * The measurement behind a cleaned copy: the levels, whether cleaning is
+     * worth doing at all, and why not when it is not.
+     *
+     * A seam over [SoundCleaner.plan] for the same reason as the louder one: it
+     * reads a real track, and the two arms below it - nothing to clean, or a
+     * confirmation - are states his own recordings reach.
+     */
+    internal var planCleaner: (File) -> SoundCleaner.Plan = { file ->
+        SoundCleaner.plan(file)
+    }
+
+    /**
+     * The cleaning itself: source, target, a progress callback.
+     *
+     * A seam over [SoundCleaner.clean], which decodes, cleans and encodes a real
+     * track; what the screen says afterwards is what he reads.
+     */
+    internal var cleanSound:
+        (File, File, (Long, Long) -> Unit) -> SoundCleaner.Result =
+        { source, target, onProgress ->
+            SoundCleaner.clean(source, target, onProgress)
+        }
+
+    /**
      * The content URI another app is handed for a recording.
      *
      * A seam over [androidx.core.content.FileProvider]: a JVM's provider has no
@@ -453,9 +477,9 @@ class MainActivity : AppCompatActivity() {
      */
     internal fun startCleaning(file: File) {
         status.text = "measuring the sound of ${file.name}..."
-        scope.launch(Dispatchers.Default) {
+        scope.launch(workDispatcher) {
             val plan = try {
-                SoundCleaner.plan(file)
+                planCleaner(file)
             } catch (e: Exception) {
                 null
             }
@@ -504,10 +528,10 @@ class MainActivity : AppCompatActivity() {
     private fun runCleaning(file: File) {
         val target = RecordingStore.newCleanedFile(this)
         status.text = "removing background noise..."
-        scope.launch(Dispatchers.Default) {
+        scope.launch(workDispatcher) {
             val started = System.currentTimeMillis()
             try {
-                val result = SoundCleaner.clean(file, target) { done, total ->
+                val result = cleanSound(file, target) { done, total ->
                     val percent = if (total > 0) (done * 100L / total).toInt() else 0
                     launch(Dispatchers.Main) {
                         status.text = "removing background noise... $percent%"
