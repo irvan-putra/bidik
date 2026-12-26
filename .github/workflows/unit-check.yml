@@ -33,7 +33,13 @@ concurrency:
   # recorded and never measured that way. The cost is a queued run per push;
   # the alternative is a gate that only reports on whichever commit happened
   # to be last.
-  group: unit-check-${{ github.ref }}
+  # Keyed on the commit, not the ref. With one group per ref, a push either
+  # cancelled the run in flight (a silent pass) or, with cancellation off,
+  # left it queued behind a branch that takes a push every couple of minutes,
+  # and GitHub still dropped queued runs: two commits tonight were cancelled
+  # with cancel-in-progress already false. Per commit there is nothing to
+  # cancel and nothing to queue behind.
+  group: unit-check-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
