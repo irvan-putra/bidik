@@ -100,6 +100,57 @@ class DubResultAndLandscapeDeviceTest {
     }
 
     /**
+     * The real muxer, through the seam that stands in for it in every unit test.
+     *
+     * The dubMuxer default is the only path that actually writes a dub file, and
+     * no JVM test can reach it: it needs a real clip playing through the media
+     * player and a real AudioRecord behind the recorder. This drives the flow a
+     * person drives - open the dub, press Play so the take records while the
+     * clip plays, press Save dub - and then waits for the log line the muxer's
+     * own success writes.
+     *
+     * The clip is a real AVC+AAC file from TestClips, not a stub: a stub would
+     * leave the player unable to open anything, the take empty, and the save
+     * path refusing to run.
+     */
+    @Test
+    fun savingADubMuxesItWithTheRealMuxer() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = RecordingStore.dir(context).apply { mkdirs() }
+        val source = File(dir, "device-dub-mux.mp4")
+        TestClips.avClip(source)
+        val before = DiagLog.tail(context)
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            device.wait(Until.hasObject(By.text("device-dub-mux.mp4")), 15_000)
+            val dub = device.wait(Until.findObject(By.text("Dub")), 5_000)
+            assertNotNull("the home screen offered no Dub action", dub)
+            dub!!.click()
+            assertTrue("the dub screen did not open",
+                device.wait(Until.hasObject(By.text("Save dub")), 10_000))
+
+            // Play is what records: the take is the spool the muxer reads.
+            val play = device.wait(Until.findObject(By.text("Play")), 5_000)
+            assertNotNull("the dub screen offered no Play action", play)
+            play!!.click()
+            Thread.sleep(3_000)
+            device.findObject(By.text("Save dub")).click()
+
+            val deadline = System.currentTimeMillis() + 90_000
+            var saved = false
+            while (System.currentTimeMillis() < deadline) {
+                val tail = DiagLog.tail(context)
+                saved = tail != before && tail.lines().any {
+                    it.contains("\"stage\":\"dub\"") && it.contains("\"event\":\"saved\"")
+                }
+                if (saved) break
+                Thread.sleep(250)
+            }
+            assertTrue("saving the dub never reached the muxer", saved)
+        }
+    }
+
+    /**
      * The landscape preview shape.
      *
      * To run it, the camera has to report a landscape size while the screen is
