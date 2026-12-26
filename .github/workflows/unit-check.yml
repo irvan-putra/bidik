@@ -25,8 +25,16 @@ permissions:
 concurrency:
   # One group per ref: a shared group let a push on one branch cancel the run
   # on another, which is how a change reached main with its own test never green.
+  #
+  # A push does NOT cancel the run already in flight. It used to, and on a
+  # branch that takes a push every few minutes that meant most commits were
+  # never measured at all: their run was cancelled by the next push, and a
+  # cancelled gate run is a silent pass. Two commits in one night were pushed,
+  # recorded and never measured that way. The cost is a queued run per push;
+  # the alternative is a gate that only reports on whichever commit happened
+  # to be last.
   group: unit-check-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   test:
