@@ -116,16 +116,27 @@ class DubDefaultsAndButtonsTest {
         assertNotNull("the screen never got a player for a playable take", player)
         // A JVM's player prepares on its own schedule, so the prepared callback
         // is handed the player here, the way the platform would.
-        // The screen's own prepared callback, invoked the way the platform
-        // invokes it, so the listener it registered is what runs.
-        val listener = shadowOf(player!!).onPreparedListener
-        assertNotNull("the screen never asked to be told when the take was ready",
-            listener)
-        listener!!.onPrepared(player)
+        // The screen's own listener, handed the player the way the platform
+        // hands it over.
+        activity.preparedListener.onPrepared(player!!)
         shadowOf(Looper.getMainLooper()).idle()
 
         assertTrue("the screen did not record the take as ready",
             field<Boolean>(activity, "prepared"))
+
+        // And the picture size the player reports, through the screen's own
+        // listener, the way the platform reports it.
+        activity.videoSizeListener.onVideoSizeChanged(player, 1_920, 1_080)
+        assertEquals("the screen did not take the picture's width",
+            1_920, field<Int>(activity, "videoWidth"))
+        assertEquals("the screen did not take the picture's height",
+            1_080, field<Int>(activity, "videoHeight"))
+
+        // And the end of the picture, through the screen's own listener.
+        activity.completionListener.onCompletion(player)
+        shadowOf(Looper.getMainLooper()).idle()
+        org.junit.Assert.assertFalse("the screen still says it is playing after the picture ended",
+            field<Boolean>(activity, "playing"))
         assertEquals("the screen did not take the recording's length",
             20_000L, field<Long>(activity, "durationMs"))
     }

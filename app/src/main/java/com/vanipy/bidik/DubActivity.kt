@@ -651,6 +651,29 @@ class DubActivity : AppCompatActivity() {
         refreshStatus()
     }
 
+    /**
+     * What the player says when the take is ready.
+     *
+     * A named listener rather than a lambda: the body it calls is already its own
+     * method, and a wrapper nobody can name is a wrapper no test can hand a
+     * player to.
+     */
+    internal val preparedListener = MediaPlayer.OnPreparedListener { onPlayerPrepared(it) }
+
+    /**
+     * What the player says when it finds the take's picture size. Named for the
+     * same reason as the prepared listener: a wrapper no test can name is a
+     * wrapper no test can hand a player to.
+     */
+    /** What the player says when the picture reaches its end. */
+    internal val completionListener =
+        MediaPlayer.OnCompletionListener { onPictureEnded() }
+
+    internal val videoSizeListener =
+        MediaPlayer.OnVideoSizeChangedListener { _, width, height ->
+            videoSizeReported(width, height)
+        }
+
     private fun openPlayer(file: File) {
         val mp = newPlayer()
         player = mp
@@ -661,11 +684,9 @@ class DubActivity : AppCompatActivity() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                     .build()
             )
-            mp.setOnPreparedListener { preparedPlayer -> onPlayerPrepared(preparedPlayer) }
-            mp.setOnVideoSizeChangedListener { _, width, height ->
-                videoSizeReported(width, height)
-            }
-            mp.setOnCompletionListener { onPictureEnded() }
+            mp.setOnPreparedListener(preparedListener)
+            mp.setOnVideoSizeChangedListener(videoSizeListener)
+            mp.setOnCompletionListener(completionListener)
             mp.setOnErrorListener { _, what, _ ->
                 playerFailed(what)
                 true

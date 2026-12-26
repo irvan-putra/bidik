@@ -80,6 +80,40 @@ class DubMeterAndSaveArmsTest {
     }
 
     @Test
+    fun withNoMeterAtAllTheIdleMeterStartsOne() {
+        val activity = open()
+        setField(activity, "meterRunner", null)
+        setField(activity, "recorderStarted", false)
+
+        call(activity, "startIdleMeter")
+        shadowOf(Looper.getMainLooper()).idle()
+
+        // With the microphone allowed, the screen starts its own meter.
+        assertTrue("the screen started no meter with none in hand",
+            activity.isMeterRunningForTest)
+        field<Any?>(activity, "meterRunner")?.let {
+            (it as MicLevelRunner).stop()
+        }
+    }
+
+    @Test
+    fun aMeterThatExistsButIsIdleDoesNotStopTheNewOne() {
+        val activity = open()
+        val idle = MicLevelRunner(
+            MediaRecorder.AudioSource.MIC, 16_000, { _, _, _ -> 0 }, { _ -> }
+        )
+        setField(activity, "meterRunner", idle)
+        setField(activity, "recorderStarted", false)
+
+        call(activity, "startIdleMeter")
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue("the screen started no meter over an idle one",
+            activity.isMeterRunningForTest)
+        field<Any?>(activity, "meterRunner")?.let { (it as MicLevelRunner).stop() }
+    }
+
+    @Test
     fun aSourceAskedWithNoTakeUsesTheDefaultRate() {
         val activity = open()
         setField(activity, "spool", null)
