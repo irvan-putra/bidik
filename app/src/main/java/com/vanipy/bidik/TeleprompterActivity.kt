@@ -102,7 +102,7 @@ class TeleprompterActivity : AppCompatActivity() {
     private var cameraThread: HandlerThread? = null
     private var cameraHandler: Handler? = null
     private var camera: CameraDevice? = null
-    private var session: CameraCaptureSession? = null
+    private var session: SessionHandle? = null
     private var recorder: MediaRecorder? = null
     private var output: File? = null
     private var chosen: CameraSizes.Size? = null
@@ -971,35 +971,39 @@ class TeleprompterActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * The preview session's answer, held as an object for the same reason the
+     * recording one is: a test's [SessionHandle] stands in for the configured
+     * session, so the ready line and the failure line run without a camera.
+     */
+    internal fun previewSessionEvents(surface: Surface) = object : SessionEvents {
+        override fun onReady(handle: SessionHandle) {
+            session = handle
+            try {
+                handle.repeatingRequest(CameraDevice.TEMPLATE_PREVIEW, listOf(surface))
+                main.post {
+                    if (!recording) statusLine.text =
+                        "ready - the clip stops itself at " +
+                        "${TeleprompterScript.CLIP_MS / 1000} seconds"
+                }
+            } catch (e: Exception) {
+                logCameraFailure(this@TeleprompterActivity, e)
+            }
+        }
+
+        override fun onFailed() {
+            onPreviewConfigureFailed()
+        }
+    }
+
     private fun startPreview(device: CameraDevice) {
         val surface = previewView.holder.surface ?: return
         if (!surface.isValid) return
         try {
-            device.createCaptureSession(
+            openSession(
+                device,
                 listOf(surface),
-                object : CameraCaptureSession.StateCallback() {
-                    override fun onConfigured(configured: CameraCaptureSession) {
-                        session = configured
-                        try {
-                            val request = device
-                                .createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
-                                .apply { addTarget(surface) }
-                                .build()
-                            configured.setRepeatingRequest(request, null, cameraHandler)
-                            main.post {
-                                if (!recording) statusLine.text =
-                                    "ready - the clip stops itself at " +
-                                    "${TeleprompterScript.CLIP_MS / 1000} seconds"
-                            }
-                        } catch (e: Exception) {
-                            logCameraFailure(this@TeleprompterActivity, e)
-                        }
-                    }
-
-                    override fun onConfigureFailed(failed: CameraCaptureSession) {
-                        onPreviewConfigureFailed()
-                    }
-                },
+                previewSessionEvents(surface),
                 cameraHandler
             )
         } catch (e: Exception) {
@@ -1067,6 +1071,62 @@ class TeleprompterActivity : AppCompatActivity() {
         tick()
     }
 
+    /**
+     * The recording session's answer, held as an object so both arms run without
+     * a camera: a test's [SessionHandle] stands in for the configured session,
+     * and the screen does everything it would do on the phone - the repeating
+     * request, the recorder, the countdown, the Start button giving way to Stop.
+     */
+    internal fun recordSessionEvents(recordSurface: Surface, withSound: Boolean) =
+        object : SessionEvents {
+            override fun onReady(handle: SessionHandle) {
+                session = handle
+                try {
+                    handle.repeatingRequest(
+                        CameraDevice.TEMPLATE_RECORD,
+                        listOf(previewView.holder.surface, recordSurface)
+                    )
+                    val rec = recorder ?: error("the recorder went away before the session")
+                    rec.start()
+                    recording = true
+                    counting = false
+                    stopping = false
+                    startedAt = System.currentTimeMillis()
+                    output?.let { RecordingStore.setActive(this@TeleprompterActivity, it.name) }
+                    DiagLog.log(
+                        this@TeleprompterActivity, "camera",
+                        if (withSound) "start_with_sound" else "start_without_sound",
+                        detail = "size=${chosen?.width ?: 0}x${chosen?.height ?: 0} " +
+                            "seconds=${TeleprompterScript.CLIP_MS / 1000}"
+                    )
+                    DiagLog.log(
+                        this@TeleprompterActivity, "camera", "geometry",
+                        detail = "sensor=$sensorOrientation " +
+                            "rotation=${displayRotationDegrees()} " +
+                            "front=$frontFacing"
+                    )
+                    main.post {
+                        startBtn.visibility = View.GONE
+                        stopBtn.visibility = View.VISIBLE
+                        tickTape()
+                    }
+                } catch (e: Exception) {
+                    main.post {
+                        statusLine.text = "the recorder would not start"
+                        restoreControls()
+                    }
+                    logCameraFailure(this@TeleprompterActivity, e)
+                }
+            }
+
+            override fun onFailed() {
+                main.post {
+                    statusLine.text = "the camera would not start recording"
+                    restoreControls()
+                }
+            }
+        }
+
     private fun startRecording() {
         stopIdleMeter("check stopped - this take is recording")
         val device = camera
@@ -1120,62 +1180,7 @@ class TeleprompterActivity : AppCompatActivity() {
             openSession(
                 device,
                 listOf(previewView.holder.surface, recordSurface),
-                object : CameraCaptureSession.StateCallback() {
-                    override fun onConfigured(configured: CameraCaptureSession) {
-                        session = configured
-                        try {
-                            val request = device
-                                .createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
-                                .apply {
-                                    addTarget(previewView.holder.surface)
-                                    addTarget(recordSurface)
-                                }
-                                .build()
-                            configured.setRepeatingRequest(request, null, cameraHandler)
-                            rec.start()
-                            recording = true
-                            counting = false
-                            stopping = false
-                            startedAt = System.currentTimeMillis()
-                            RecordingStore.setActive(this@TeleprompterActivity, file.name)
-                            DiagLog.log(
-                                this@TeleprompterActivity, "camera",
-                                if (withSound) "start_with_sound" else "start_without_sound",
-                                detail = "size=${size.width}x${size.height} " +
-                                    "seconds=${TeleprompterScript.CLIP_MS / 1000}"
-                            )
-                            // The camera's own numbers, so a clip that still
-                            // plays the wrong way up says exactly why.
-                            DiagLog.log(
-                                this@TeleprompterActivity, "camera", "geometry",
-                                detail = "sensor=$sensorOrientation " +
-                                    "rotation=${displayRotationDegrees()} " +
-                                    "front=$frontFacing"
-                            )
-                            main.post {
-                                // Recording for real now: the disabled Start
-                                // button gives way to Stop, so the clip can be
-                                // ended early as well as at the 20-second stop.
-                                startBtn.visibility = View.GONE
-                                stopBtn.visibility = View.VISIBLE
-                                tickTape()
-                            }
-                        } catch (e: Exception) {
-                            main.post {
-                                statusLine.text = "the recorder would not start"
-                                restoreControls()
-                            }
-                            logCameraFailure(this@TeleprompterActivity, e)
-                        }
-                    }
-
-                    override fun onConfigureFailed(failed: CameraCaptureSession) {
-                        main.post {
-                            statusLine.text = "the camera would not start recording"
-                            restoreControls()
-                        }
-                    }
-                },
+                recordSessionEvents(recordSurface, withSound),
                 cameraHandler
             )
         } catch (e: Exception) {
@@ -1296,6 +1301,23 @@ class TeleprompterActivity : AppCompatActivity() {
     internal var cameraIds: (CameraManager) -> Array<String> = { it.cameraIdList }
 
     /**
+     * A configured capture session, as far as this screen needs one: it asks for
+     * a repeating request and it closes. The real one wraps a
+     * [CameraCaptureSession]; a test hands over its own, which is how the arms
+     * below run without a camera.
+     */
+    internal interface SessionHandle {
+        fun repeatingRequest(template: Int, targets: List<Surface>)
+        fun close()
+    }
+
+    /** What the camera says back about a session: it is ready, or it failed. */
+    internal interface SessionEvents {
+        fun onReady(handle: SessionHandle)
+        fun onFailed()
+    }
+
+    /**
      * Asks the camera for a capture session.
      *
      * A seam over [CameraDevice.createCaptureSession], the call that fails when
@@ -1306,10 +1328,34 @@ class TeleprompterActivity : AppCompatActivity() {
     internal var openSession: (
         CameraDevice,
         List<Surface>,
-        CameraCaptureSession.StateCallback,
+        SessionEvents,
         Handler?
-    ) -> Unit = { device, surfaces, callback, handler ->
-        device.createCaptureSession(surfaces, callback, handler)
+    ) -> Unit = { device, surfaces, events, handler ->
+        device.createCaptureSession(
+            surfaces,
+            object : CameraCaptureSession.StateCallback() {
+                override fun onConfigured(configured: CameraCaptureSession) {
+                    events.onReady(object : SessionHandle {
+                        override fun repeatingRequest(template: Int, targets: List<Surface>) {
+                            val request = device
+                                .createCaptureRequest(template)
+                                .apply { targets.forEach { addTarget(it) } }
+                                .build()
+                            configured.setRepeatingRequest(request, null, handler)
+                        }
+
+                        override fun close() {
+                            configured.close()
+                        }
+                    })
+                }
+
+                override fun onConfigureFailed(failed: CameraCaptureSession) {
+                    events.onFailed()
+                }
+            },
+            handler
+        )
     }
 
     internal var newRecorder: () -> MediaRecorder = {
