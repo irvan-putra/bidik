@@ -337,6 +337,91 @@ class DubActivityArmsTest {
     }
 
     @Test
+    fun thePictureEndingWithNoTakeSaysTheTakeIsStillThere() {
+        val activity = open()
+        setField(activity, "recorderStarted", false)
+
+        activity.pictureEndedForTest()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertFalse("a take that never ran was announced as silent",
+            activity.statusTextForTest().contains("almost nothing"))
+    }
+
+    @Test
+    fun thePictureEndingAfterATakeSaysWhenItCapturedNothing() {
+        val activity = open()
+        setField(activity, "recorderStarted", true)
+        setField(activity, "lastTakePeak", 0)
+        setField(activity, "recorder", null)
+
+        activity.pictureEndedForTest()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertTrue("a silent take was not announced: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("almost nothing"))
+    }
+
+    @Test
+    fun savingWithNothingRecordedSaysToPressPlay() {
+        val activity = open()
+        val spoolFile = File(activity.cacheDir, "empty.spool")
+        setField(activity, "spool", DubSpool(spoolFile))
+
+        call(activity, "saveDub")
+
+        assertTrue("saving an empty take did not say so: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("nothing was recorded yet"))
+    }
+
+    @Test
+    fun savingWithNoSourceDoesNothing() {
+        val activity = open()
+        setField(activity, "source", null)
+
+        call(activity, "saveDub")
+
+        assertFalse("a save started with no source to dub", field<Boolean>(activity, "saving"))
+    }
+
+    @Test
+    fun theMicrophoneSwitchIsRefusedWhenTheOtherSourceHearsNothing() {
+        val activity = open()
+        activity.measureMic = { _, _, _ -> 0 }
+
+        val switched = activity.otherSourceIfItAnswers(
+            android.media.MediaRecorder.AudioSource.MIC, 0
+        )
+
+        assertEquals("the take was switched to a source that hears nothing", null, switched)
+    }
+
+    @Test
+    fun theMicrophoneSwitchAnswersWhenTheOtherSourceHearsHim() {
+        val activity = open()
+        activity.measureMic = { _, _, _ -> 5_000 }
+
+        val switched = activity.otherSourceIfItAnswers(
+            android.media.MediaRecorder.AudioSource.MIC, 0
+        )
+
+        assertEquals("the take was not switched to the source that hears him",
+            android.media.MediaRecorder.AudioSource.CAMCORDER, switched)
+    }
+
+    @Test
+    fun theSweepIsSkippedWhenATakeAskedForTheMicrophoneFirst() {
+        val activity = open()
+        setField(activity, "probeAbort", true)
+        setField(activity, "probeStarted", false)
+
+        call(activity, "startBackgroundProbe")
+
+        assertFalse("the sweep started after a take had taken the microphone",
+            field<Boolean>(activity, "probeStarted"))
+    }
+
+    @Test
     fun theIdleMeterIsNotStartedTwice() {
         val activity = open()
 
