@@ -126,6 +126,22 @@ class TrimTimelineTouchEdgeArmsTest {
     }
 
     @Test
+    fun aScrubTargetWithNothingScrubbingEndsQuietly() {
+        val view = strip()
+        idle()
+        setField(view, "dragTarget", TrimTimelineView.DRAG_SCRUB)
+        setField(view, "scrubbing", false)
+
+        val up = event(MotionEvent.ACTION_UP, 200f)
+        view.onTouchEvent(up)
+        idle()
+        up.recycle()
+
+        assertEquals("the strip kept a drag target after a scrub that never started",
+            TrimTimelineView.DRAG_NONE, field<Int>(view, "dragTarget"))
+    }
+
+    @Test
     fun aStripWithNoHeightDrawsNothing() {
         val view = strip()
         idle()
