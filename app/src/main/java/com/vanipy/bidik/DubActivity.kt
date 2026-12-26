@@ -630,6 +630,27 @@ class DubActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * The take is ready: its length, its picture size, and everything that
+     * depends on both.
+     *
+     * Its own method so the state it sets can be reached without a player that
+     * prepares on its own schedule: a JVM's player is handed to it here the way
+     * the platform hands it over on a phone.
+     */
+    internal fun onPlayerPrepared(preparedPlayer: MediaPlayer) {
+        prepared = true
+        durationMs = preparedPlayer.duration.toLong()
+        videoWidth = preparedPlayer.videoWidth
+        videoHeight = preparedPlayer.videoHeight
+        preparedPlayer.isLooping = false
+        applyPlayerVolume()
+        attachPicture()
+        applyVideoScale()
+        refreshTime()
+        refreshStatus()
+    }
+
     private fun openPlayer(file: File) {
         val mp = newPlayer()
         player = mp
@@ -640,18 +661,7 @@ class DubActivity : AppCompatActivity() {
                     .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                     .build()
             )
-            mp.setOnPreparedListener { preparedPlayer ->
-                prepared = true
-                durationMs = preparedPlayer.duration.toLong()
-                videoWidth = preparedPlayer.videoWidth
-                videoHeight = preparedPlayer.videoHeight
-                preparedPlayer.isLooping = false
-                applyPlayerVolume()
-                attachPicture()
-                applyVideoScale()
-                refreshTime()
-                refreshStatus()
-            }
+            mp.setOnPreparedListener { preparedPlayer -> onPlayerPrepared(preparedPlayer) }
             mp.setOnVideoSizeChangedListener { _, width, height ->
                 videoSizeReported(width, height)
             }
