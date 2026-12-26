@@ -204,7 +204,11 @@ class MainActivityTrimExportTest {
     @Test
     fun anExactMp4ExportSaysItStartsOnTheFrameHePicked() {
         val activity = screen()
-        activity.trimMp4Exact = { _, _, _, partial, _, _, _ ->
+        activity.trimMp4Exact = { _, _, _, partial, _, _, onFrame ->
+            // The export reports frames as it goes; the checkpoint every
+            // twentieth frame is what the log keeps if the process dies.
+            onFrame(5, 300)
+            onFrame(20, 300)
             partial.writeBytes(ByteArray(8))
             Mp4ExactTrimmer.Result(durationMs = 10_000L, videoSamples = 300, audioSamples = 48_000)
         }

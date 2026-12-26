@@ -844,13 +844,19 @@ class MainActivity : AppCompatActivity() {
         }
         startField.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) applyFieldsToHandles() }
         endField.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) applyFieldsToHandles() }
-        if (frameSource.durationMs() > 0) {
+        // Read once: the source is closed below when it has no frames, and a
+        // closed source must not be asked again. A clip with no readable
+        // duration also skips the loop search entirely - a search that cannot
+        // succeed would only replace the reason on screen with its own failure.
+        val clipDurationMs = frameSource.durationMs()
+        if (clipDurationMs > 0) {
             timeline.setSource(frameSource)
             showFrameAt(0L)
         } else {
             state.text = "could not read this recording's frames"
             timeline.visibility = android.view.View.GONE
             preview.visibility = android.view.View.GONE
+            candidatesBox.visibility = android.view.View.GONE
             frameSource.close()
         }
 
@@ -884,11 +890,16 @@ class MainActivity : AppCompatActivity() {
             text = "Skip search"
             setOnClickListener { searchCancelled.set(true) }
         }
-        box.addView(skipSearchBtn, box.indexOfChild(candidatesBox) + 1)
-        scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+        // A clip with no readable frames gets no search box at all: an empty
+        // candidate area and a skip button with nothing to skip are worse than
+        // the reason message standing on its own.
+        if (clipDurationMs > 0) {
+            box.addView(skipSearchBtn, box.indexOfChild(candidatesBox) + 1)
+        }
+        if (clipDurationMs > 0) scope.launch(kotlinx.coroutines.Dispatchers.Default) {
             val searchStart = System.currentTimeMillis()
             val path = file.absolutePath
-            val clipMs = frameSource.durationMs()
+            val clipMs = clipDurationMs
             val totalFrames = if (clipMs > 0) (clipMs * fps / 1000L).toInt() + 1 else 0
             fun reportProgress(stage: String, done: Int, total: Int) {
                 val secs = (System.currentTimeMillis() - searchStart) / 1000

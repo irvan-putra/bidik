@@ -106,23 +106,39 @@ class MainActivityTrimPreviewTest {
     fun aClipWhoseFramesCannotBeReadSaysSoAndHidesTheStrip() {
         val activity = screen()
         val frames = FakeFrames(0L)
+        var searched = false
         activity.trimFrameSource = { frames }
+        activity.analysisGrids = { _, _, _ ->
+            searched = true
+            null
+        }
 
         activity.showTrimExport(recording())
         idle()
 
-        // The loop search runs after this and replaces the message, so the
-        // screen ends up saying there is no loop to find. What must not
-        // happen is an empty strip pretending the clip has frames.
-        assertTrue("the screen said nothing about an unreadable clip: ${texts()}",
-            texts().any {
-                it.contains("could not read this recording's frames") ||
-                    it.contains("no loop found")
-            })
+        assertTrue("the screen did not say the frames were unreadable: ${texts()}",
+            texts().any { it.contains("could not read this recording's frames") })
+        assertTrue("the loop search ran on a clip with no readable frames", !searched)
+        val buttons = all(content(), android.widget.Button::class.java).map { it.text.toString() }
+        assertTrue("the screen still offered a skip button for a search that cannot run: $buttons",
+            buttons.none { it == "Skip search" })
         val timeline = all(content(), TrimTimelineView::class.java).first()
         assertEquals("the strip was left showing for a clip with no frames",
             View.GONE, timeline.visibility)
         assertTrue("the frame source was left open", frames.closed)
+    }
+
+    @Test
+    fun aClipWithFramesStillOffersTheSearchControls() {
+        val activity = screen()
+        activity.trimFrameSource = { FakeFrames(10_000L) }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        val buttons = all(content(), android.widget.Button::class.java).map { it.text.toString() }
+        assertTrue("the skip control is missing for a clip that can be searched: $buttons",
+            buttons.any { it == "Skip search" })
     }
 
     @Test
