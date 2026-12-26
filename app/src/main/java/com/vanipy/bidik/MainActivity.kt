@@ -753,6 +753,12 @@ class MainActivity : AppCompatActivity() {
         // One cancel control for every export kind; visible only while
         // an export runs. Cancelled exports delete their .part file.
         val exportCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        // An export owns the status line from the moment it is asked for. The
+        // loop search is still running behind it, and a search that finishes
+        // after the export has reported must not write over what he is reading:
+        // "saved ..." replaced by "loop search failed" is the screen telling him
+        // the wrong thing about a file that is on the phone.
+        val exportStarted = java.util.concurrent.atomic.AtomicBoolean(false)
         val cancelExportBtn = Button(this).apply {
             text = "Cancel export"
             visibility = View.GONE
@@ -916,7 +922,9 @@ class MainActivity : AppCompatActivity() {
             fun reportProgress(stage: String, done: Int, total: Int) {
                 val secs = (System.currentTimeMillis() - searchStart) / 1000
                 launch(kotlinx.coroutines.Dispatchers.Main) {
-                    state.text = "loop search: $stage $done of $total (${secs}s)..."
+                    if (!exportStarted.get()) {
+                        state.text = "loop search: $stage $done of $total (${secs}s)..."
+                    }
                 }
             }
             val grids = analysisGrids(
@@ -1005,11 +1013,13 @@ class MainActivity : AppCompatActivity() {
                         RecordingStore.dir(this@MainActivity),
                         file.nameWithoutExtension + ".motion.csv"
                     ).exists()
-                    state.text = prefix + base + if (motionCsv) {
+                    if (!exportStarted.get()) state.text = prefix + base + if (motionCsv) {
                         " (motion capture was on for this recording; a moving dot or shake breaks the loop match - re-record with motion, dot and shake off)"
                     } else ""
                 } else {
-                    state.text = prefix + "loop points found$took; tap one or adjust by hand:"
+                    if (!exportStarted.get()) {
+                        state.text = prefix + "loop points found$took; tap one or adjust by hand:"
+                    }
                 }
                 val fill = result.candidates.firstOrNull() ?: result.bestEffort
                 if (fill != null) {
@@ -1032,6 +1042,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         exportBtn.setOnClickListener {
+            exportStarted.set(true)
             val startFrame = startField.text.toString().toLongOrNull() ?: -1L
             val endFrame = endField.text.toString().toLongOrNull() ?: -1L
             val startMs = frameToMs(startFrame)
@@ -1078,6 +1089,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         exportMp4Btn.setOnClickListener {
+            exportStarted.set(true)
             val startFrame = startField.text.toString().toLongOrNull() ?: -1L
             val endFrame = endField.text.toString().toLongOrNull() ?: -1L
             val startMs = frameToMs(startFrame)

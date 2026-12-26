@@ -197,6 +197,58 @@ class MainActivityTrimExportTest {
             texts().any { it.startsWith("saved ") && it.contains("64x36") })
     }
 
+    /**
+     * The order that used to lose: the loop search finishes after the export
+     * has already said the GIF was saved. What he is reading must stay the
+     * export's message - the file is on the phone, and "loop search failed"
+     * written over it tells him the wrong thing about it.
+     */
+    @Test
+    fun aSearchThatFinishesAfterAnExportDoesNotOverwriteIt() {
+        val activity = screen()
+        val gate = java.util.concurrent.CountDownLatch(1)
+        activity.workDispatcher = kotlinx.coroutines.Dispatchers.Default
+        activity.analysisGrids = { _, _, _ ->
+            gate.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            (0 until 60).map { i ->
+                FrameDecoder.TimedGrid(
+                    (i * 33L),
+                    ByteArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { ((i % 30) * 8).toByte() }
+                )
+            }
+        }
+        activity.gifExport = { _, _, _, partial, _, _ ->
+            partial.writeBytes(ByteArray(8))
+            GifExporter.Outcome(frames = 10, width = 64, height = 36, bytes = 8, durationMs = 300L)
+        }
+
+        activity.showTrimExport(recording())
+        idle()
+        setSpan("0", "300")
+        button("Export GIF").performClick()
+        var saved = false
+        repeat(60) {
+            idle()
+            Thread.sleep(50)
+            if (texts().any { it.startsWith("saved ") }) return@repeat
+            saved = texts().any { it.startsWith("saved ") }
+        }
+        assertTrue("the export never reported a saved GIF: ${texts()}",
+            texts().any { it.startsWith("saved ") })
+
+        gate.countDown()
+        repeat(40) {
+            idle()
+            Thread.sleep(50)
+        }
+        idle()
+
+        assertTrue("the loop search wrote over the export's message: ${texts()}",
+            texts().any { it.startsWith("saved ") })
+        assertTrue("the search's own message replaced the export's: ${texts()}",
+            texts().none { it.contains("loop points found") || it.contains("loop search failed") })
+    }
+
     @Test
     fun aCancelledGifExportSaysNothingWasSaved() {
         val activity = screen()
