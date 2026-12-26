@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.MediaRecorder
 import android.os.HandlerThread
 import android.os.Looper
 import android.view.MotionEvent
@@ -196,6 +197,41 @@ class TeleprompterArmsTest {
             field<View>(activity, "micTestBtn").isEnabled
         )
         assertEquals(View.GONE, field<View>(activity, "micMeter").visibility)
+    }
+
+    /**
+     * The louder of the two sources is the one the next take prefers. Both
+     * sources are listened to every time, and the reading he spoke into is
+     * remembered with the source that heard it.
+     */
+    @Test
+    fun theMicrophoneTestPrefersTheLouderSource() {
+        val activity = screen(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        activity.streamMic = { source, _, onLevel ->
+            if (source == MediaRecorder.AudioSource.CAMCORDER) {
+                onLevel(900)
+                900
+            } else {
+                onLevel(100)
+                100
+            }
+        }
+
+        activity.startMicTest()
+        field<Thread?>(activity, "micTestThread")?.join(5_000)
+        idle(activity)
+
+        assertEquals(
+            "the next take would record from the source that heard less",
+            MediaRecorder.AudioSource.CAMCORDER,
+            TeleprompterScript.spokenSource(activity)
+        )
+        assertEquals(900, TeleprompterScript.spokenPeak(activity))
+        assertTrue(
+            "the verdict did not say it was hearing him: ${status(activity)}",
+            status(activity).contains("microphone:") &&
+                !status(activity).contains("check the phone's mic")
+        )
     }
 
     @Test
