@@ -161,6 +161,22 @@ class TeleprompterCameraTest {
     }
 
     @Test
+    fun aCameraThatFacesNeitherWayIsNotACameraForThisScreen() {
+        // A camera whose lens faces neither the user nor away (an external one,
+        // say) is not something this screen can record with: it must say so
+        // rather than open something it cannot frame.
+        grantCamera()
+        registerCamera(CameraCharacteristics.LENS_FACING_EXTERNAL)
+        val activity = build()
+        withPreviewSurface(activity)
+
+        open(activity)
+
+        assertEquals("this phone reports no camera", status(activity))
+        assertNull(field<CameraDevice?>(activity, "camera"))
+    }
+
+    @Test
     fun aPhoneThatReportsNoCameraIsSaidOutLoud() {
         grantCamera()
         val activity = build()

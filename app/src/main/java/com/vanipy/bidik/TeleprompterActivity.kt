@@ -900,7 +900,7 @@ class TeleprompterActivity : AppCompatActivity() {
             manager.openCamera(id, deviceCallback, cameraHandler)
         } catch (e: Exception) {
             statusLine.text = "could not open the camera"
-            DiagLog.log(this, "camera", "failed", detail = "category=" + DiagLog.errorCategory(e))
+            logCameraFailure(this, e)
         }
     }
 
@@ -1134,10 +1134,7 @@ class TeleprompterActivity : AppCompatActivity() {
                                 statusLine.text = "the recorder would not start"
                                 restoreControls()
                             }
-                            DiagLog.log(
-                                this@TeleprompterActivity, "camera", "failed",
-                                detail = "category=" + DiagLog.errorCategory(e)
-                            )
+                            logCameraFailure(this@TeleprompterActivity, e)
                         }
                     }
 
