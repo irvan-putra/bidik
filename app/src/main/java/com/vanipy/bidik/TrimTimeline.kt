@@ -266,34 +266,46 @@ class TrimTimelineView @JvmOverloads constructor(
         val src = source ?: return
         if (w <= 0 || h <= 0) return
         val gen = ++loadGeneration
-        Thread {
-            val slots = computeSlots(w, h)
-            if (slots <= 0 || gen != loadGeneration) return@Thread
-            val s = selection ?: return@Thread
-            val loaded = HashMap<Int, Bitmap>()
-            for (i in 0 until slots) {
-                if (gen != loadGeneration) return@Thread
-                val t = s.durationMs * (2L * i + 1) / (2L * slots)
-                val bmp = src.frameAt(t * 1000L, max(1, w * 2 / slots)) ?: continue
-                loaded[i] = bmp
-            }
+        Thread { loadThumbs(src, w, h, gen) }.start()
+    }
+
+    /**
+     * One load: decode the strip's thumbnails, then show them - unless the source
+     * changed while this was running, in which case what it decoded is recycled
+     * and thrown away.
+     *
+     * Its own method so the two "overtaken" arms can be reached by handing it a
+     * generation that is already stale, which is a state a person reaches by
+     * opening another recording while the strip is still loading, and which a
+     * test cannot time reliably by racing two threads.
+     */
+    internal fun loadThumbs(src: FrameSource, w: Int, h: Int, gen: Int) {
+        val slots = computeSlots(w, h)
+        if (slots <= 0 || gen != loadGeneration) return
+        val s = selection ?: return
+        val loaded = HashMap<Int, Bitmap>()
+        for (i in 0 until slots) {
+            if (gen != loadGeneration) return
+            val t = s.durationMs * (2L * i + 1) / (2L * slots)
+            val bmp = src.frameAt(t * 1000L, max(1, w * 2 / slots)) ?: continue
+            loaded[i] = bmp
+        }
+        if (gen != loadGeneration) {
+            loaded.values.forEach { if (!it.isRecycled) it.recycle() }
+            return
+        }
+        postToMainOrHandler {
             if (gen != loadGeneration) {
                 loaded.values.forEach { if (!it.isRecycled) it.recycle() }
-                return@Thread
+                return@postToMainOrHandler
             }
-            postToMainOrHandler {
-                if (gen != loadGeneration) {
-                    loaded.values.forEach { if (!it.isRecycled) it.recycle() }
-                    return@postToMainOrHandler
-                }
-                thumbs.values.forEach { if (!it.isRecycled) it.recycle() }
-                thumbs.clear()
-                thumbs.putAll(loaded)
-                slotCount = slots
-                slotWidthPx = w.toFloat() / slots
-                invalidate()
-            }
-        }.start()
+            thumbs.values.forEach { if (!it.isRecycled) it.recycle() }
+            thumbs.clear()
+            thumbs.putAll(loaded)
+            slotCount = slots
+            slotWidthPx = w.toFloat() / slots
+            invalidate()
+        }
     }
 
     // ---- drawing ----------------------------------------------------------
