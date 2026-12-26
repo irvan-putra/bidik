@@ -83,10 +83,14 @@ class TrimTimelineReleaseArmsTest {
             Int::class.javaPrimitiveType, Int::class.javaPrimitiveType
         )
         size.isAccessible = true
+        val before = view.loadedSlots()
         size.invoke(view, 200, 0, 1, 1)
         idle()
 
-        assertEquals("a strip with no height loaded thumbnails", 0, view.loadedSlots())
+        // Nothing was loaded by a size with no height in it. Comparing against
+        // the count before the call keeps the assertion about this call rather
+        // than about whatever an earlier source in this test happened to load.
+        assertEquals("a strip with no height loaded thumbnails", before, view.loadedSlots())
     }
 
     @Test
@@ -96,9 +100,10 @@ class TrimTimelineReleaseArmsTest {
         idle()
 
         // No layout has happened, so the view has no width or height to draw in.
+        val before = view.loadedSlots()
         view.draw(Canvas())
 
-        assertEquals("a strip with no size loaded thumbnails", 0, view.loadedSlots())
+        assertEquals("a strip with no size loaded thumbnails", before, view.loadedSlots())
     }
 
     @Test
