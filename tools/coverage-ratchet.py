@@ -172,6 +172,30 @@ def summary(total):
                      for t in COUNTERS)
 
 
+PRODUCT_ROOTS = ("app/src/main/java",)
+
+
+def is_product(key):
+    """True when that report key is product code, by where the file sits in the tree."""
+    pkg, _, name = key.rpartition("/")
+    return any(
+        os.path.exists(os.path.join(root, pkg, name)) for root in PRODUCT_ROOTS
+    )
+
+
+def both_figures(files, label):
+    """The gate the whole repository must pass, and the product on its own beside it.
+
+    The two come from one report and one pass, so they cannot disagree. The total is the one the
+    rule is stated over - every file this repository writes, tests included - and the product
+    figure is what says what the app itself leaves unproven.
+    """
+    product = {n: c for n, c in files.items() if is_product(n)}
+    total_ok = gate_shortfalls(files, label + ", tests included")
+    product_ok = gate_shortfalls(product, label + ", product only")
+    return 0 if total_ok == 0 and product_ok == 0 else 1
+
+
 def gate_shortfalls(files, label):
     """Every counter of every file at 100, or the gate fails naming what is missed.
 
@@ -213,7 +237,7 @@ def check_merged(args):
     if compare_two_measurements(args, files, "merged"):
         return 1
 
-    return gate_shortfalls(files, "the merged report")
+    return both_figures(files, "the merged report")
 
 
 def compare_two_measurements(args, files, label, exclude=()):
@@ -304,7 +328,7 @@ def check_jvm(args):
               "has to exist. The device list is where a file is measured, not an exemption.")
         return 1
 
-    return gate_shortfalls(jvm_files, "the JVM report")
+    return both_figures(jvm_files, "the JVM report")
 
 
 def main():
