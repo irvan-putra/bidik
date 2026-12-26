@@ -234,6 +234,40 @@ class MainActivity : AppCompatActivity() {
 
 
     /**
+     * The dispatcher the sound work runs on.
+     *
+     * A seam so a test can run the measurement and the boost inline instead of
+     * waiting on a background thread it cannot see the end of.
+     */
+    internal var workDispatcher: kotlinx.coroutines.CoroutineDispatcher =
+        kotlinx.coroutines.Dispatchers.Default
+
+    /**
+     * The measurement behind a louder copy: a peak, a mean and whether there is
+     * any sound at all.
+     *
+     * A seam over [AudioLoudness.plan], which reads a real audio track. A JVM
+     * has no track to read, and every arm below it - no sound, already loud
+     * enough, quiet enough to offer - is a state his own recordings reach.
+     */
+    internal var planLoudness: (File) -> AudioLoudness.Plan = { file ->
+        AudioLoudness.plan(file)
+    }
+
+    /**
+     * The boost itself: source, target, gain, a progress callback.
+     *
+     * A seam over [AudioLoudness.boost] for the same reason: the call encodes a
+     * real track, and what the screen says afterwards - saved, or untouched
+     * when it fails - is what he reads.
+     */
+    internal var boostLoudness:
+        (File, File, Double, (Long, Long) -> Unit) -> AudioLoudness.Result =
+        { source, target, gain, onProgress ->
+            AudioLoudness.boost(source, target, gain, onProgress)
+        }
+
+    /**
      * The content URI another app is handed for a recording.
      *
      * A seam over [androidx.core.content.FileProvider]: a JVM's provider has no
@@ -302,9 +336,9 @@ class MainActivity : AppCompatActivity() {
      */
     internal fun startLouder(file: File) {
         status.text = "measuring the sound of ${file.name}..."
-        scope.launch(Dispatchers.Default) {
+        scope.launch(workDispatcher) {
             val plan = try {
-                AudioLoudness.plan(file)
+                planLoudness(file)
             } catch (e: Exception) {
                 null
             }
@@ -378,10 +412,10 @@ class MainActivity : AppCompatActivity() {
     private fun runLouder(file: File, plan: AudioLoudness.Plan) {
         val target = RecordingStore.newLouderFile(this)
         status.text = "making it louder..."
-        scope.launch(Dispatchers.Default) {
+        scope.launch(workDispatcher) {
             val started = System.currentTimeMillis()
             try {
-                val result = AudioLoudness.boost(file, target, plan.gain) { done, total ->
+                val result = boostLoudness(file, target, plan.gain) { done, total ->
                     val percent = if (total > 0) (done * 100L / total).toInt() else 0
                     launch(Dispatchers.Main) {
                         status.text = "making it louder... $percent%"
