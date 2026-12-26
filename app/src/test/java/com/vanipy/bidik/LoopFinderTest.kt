@@ -333,4 +333,19 @@ class LoopFinderTest {
             result.candidates.isEmpty())
         assertNull("a sequence with no rows to compare offered a best effort", result.bestEffort)
     }
+
+    @Test
+    fun aSpanLongerThanTheCeilingIsNotConsidered() {
+        // Frames two seconds apart across forty seconds: the inner scan has to
+        // stop at the 30s ceiling instead of walking to the end of the list, and
+        // no candidate may be longer than that ceiling.
+        val frames = (0 until 21).map { k -> frameAt(k * 2_000L, blockCol = k % 4) }
+        val result = LoopFinder.find(frames)
+
+        assertTrue(
+            "a loop longer than the ceiling was accepted: " +
+                result.candidates.joinToString { "${it.endMs - it.startMs}ms" },
+            result.candidates.all { it.endMs - it.startMs <= 30_000L }
+        )
+    }
 }
