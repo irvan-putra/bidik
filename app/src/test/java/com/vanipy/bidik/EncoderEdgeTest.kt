@@ -97,6 +97,12 @@ class EncoderEdgeTest {
         val turned = DubVideoFit.fit(1920, 1080, 720, 1280, 90)
         assertNotNull(turned)
         assertEquals("a turned picture kept its own orientation", 90, turned!!.rotationDegrees)
+        // Both quarters that turn the picture are fitted the same way, and the
+        // other two are not turned at all.
+        assertEquals("90 and 270 do not fit the same way",
+            turned.scaleX, DubVideoFit.fit(1920, 1080, 720, 1280, 270)!!.scaleX, 0.0001f)
+        assertEquals("a picture at 180 was fitted as if it were turned",
+            wide.scaleX, DubVideoFit.fit(1920, 1080, 720, 1280, 180)!!.scaleX, 0.0001f)
         assertArrayEquals(
             floatArrayOf(tall.scaleX, tall.scaleY),
             floatArrayOf(DubVideoFit.fit(1080, 1920, 720, 1280, 0)!!.scaleX,
