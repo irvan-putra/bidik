@@ -57,6 +57,8 @@ Ideas, not built yet.
 - **Record only the intended screen (idea).** Ways to start and stop recording only the screen or app you want to share, with the supported capture scope stated plainly. Local privacy and existing features unchanged. Nothing built. Tracked as issue #2.
 - **Gameplay capture: tap positions (idea).** The microphone and phone motion are built and off by default: `micEnabled` mixes the mic into the recording's audio track, and `motionEnabled` writes a timestamped accelerometer sidecar (`.motion.csv`) beside the MP4, with the motion dot and the picture shake reading the same stream (`dotEnabled`, `shakeEnabled`). What remains is tap positions: recording where the screen is touched alongside the video, off unless the person turns it on, kept on the phone, with no emotion inference. Tracked as issue #3.
 
+- [#4 Unit-test coverage, measured and gated](https://github.com/irvan-putra/bidik/issues/4)
+
 ## License
 
 GNU Affero General Public License v3.0. See
