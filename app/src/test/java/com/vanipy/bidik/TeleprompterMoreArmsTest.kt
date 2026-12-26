@@ -228,4 +228,16 @@ class TeleprompterMoreArmsTest {
         )
         assertNotEquals("", status(activity))
     }
+
+    /** The screen's own intent, which the home screen uses to open it. */
+    @Test
+    fun theScreenHandsOutAnIntentForItself() {
+        val intent = TeleprompterActivity.intent(app())
+
+        assertEquals(
+            "the intent does not open the camera screen",
+            TeleprompterActivity::class.java.name,
+            intent.component?.className
+        )
+    }
 }
