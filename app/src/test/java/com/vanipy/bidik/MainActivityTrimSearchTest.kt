@@ -186,6 +186,31 @@ class MainActivityTrimSearchTest {
             texts().any { it.contains("motion capture was on") })
     }
 
+    /**
+     * Both passes fail: the one-decode pass reports nothing and the seek
+     * fallback's decoder will not open. The screen has to say the search failed
+     * rather than leaving him waiting on it.
+     */
+    @Test
+    fun aSearchWhereBothPassesFailSaysToTypeTheSpan() {
+        val activity = screen()
+        activity.analysisGrids = { _, _, _ -> null }
+        activity.analysisSource = {
+            object : FrameSource {
+                override fun durationMs(): Long = 2_000L
+                override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap =
+                    throw IllegalStateException("the decoder would not open")
+                override fun close() {}
+            }
+        }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        assertTrue("a search that could not run did not say so: ${texts()}",
+            texts().any { it.contains("loop search failed") })
+    }
+
     @Test
     fun aOnePassDecodeThatFailsFallsBackToSampling() {
         val activity = screen()

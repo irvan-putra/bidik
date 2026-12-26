@@ -303,6 +303,18 @@ class MainActivity : AppCompatActivity() {
         }
 
     /**
+     * The frame source the seek fallback samples through when the one-decode
+     * pass cannot read the clip.
+     *
+     * A seam over [RetrieverFrameSource] for the analysis priority, so the
+     * fallback's own failure can be reached: a decoder that will not open is
+     * exactly the case that has to tell him to type the span by hand.
+     */
+    internal var analysisSource: (File) -> FrameSource = { file ->
+        RetrieverFrameSource(file, FrameDecoder.PRIORITY_ANALYSIS)
+    }
+
+    /**
      * Where a copy-cut MP4 could start: the container's sync samples, in ms.
      *
      * A seam over [Mp4Trimmer.syncPointsMs], which reads a real container.
@@ -953,7 +965,7 @@ class MainActivity : AppCompatActivity() {
                     maskBottomFraction = if (bands != null && metrics.heightPixels > 0) {
                         bands.bottomPx.toFloat() / metrics.heightPixels
                     } else 0f,
-                    source = RetrieverFrameSource(file, FrameDecoder.PRIORITY_ANALYSIS),
+                    source = analysisSource(file),
                     onProgress = { sampled, total -> reportProgress("sampling", sampled, total) },
                     onStage = { stage, done, total -> reportProgress(stage, done, total) },
                     shouldStop = { searchCancelled.get() }
