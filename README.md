@@ -56,6 +56,12 @@ Ideas, not built yet.
 - **Recording pill (idea).** While a screen recording runs, show an Android 16 Live Update (promoted ongoing notification): elapsed time as the status-bar chip with a Stop action, so an active recording is visible and stoppable from anywhere. It exists only during a real recording session - screen capture already requires a foreground notification - and below Android 16 it degrades to the normal ongoing notification. Background: [Continue Reading pill](https://vanipy.com/kaji/continue-reading-pill/). Nothing built. Tracked as issue #1.
 - **Record only the intended screen (idea).** Ways to start and stop recording only the screen or app you want to share, with the supported capture scope stated plainly. Local privacy and existing features unchanged. Nothing built. Tracked as issue #2.
 - **Gameplay capture: tap positions (idea).** The microphone and phone motion are built and off by default: `micEnabled` mixes the mic into the recording's audio track, and `motionEnabled` writes a timestamped accelerometer sidecar (`.motion.csv`) beside the MP4, with the motion dot and the picture shake reading the same stream (`dotEnabled`, `shakeEnabled`). What remains is tap positions: recording where the screen is touched alongside the video, off unless the person turns it on, kept on the phone, with no emotion inference. Tracked as issue #3.
+- **Unit-test coverage, measured and gated (planned).** Measure the app's unit tests, then gate them so a
+  change that lowers coverage is red. Nothing built. Tracked as issue #4.
+- **Coverage from the browser, measured (built).** `tools/coverage.mjs` records a clip inside the page and
+  runs the loop search and the GIF export on it in headless Chrome, printing the ranges V8 executed in
+  `site/loop.js` and `site/app.js` (97/146). The gate that reads the figure is not built. Tracked as
+  issue #5.
 
 - [#4 Unit-test coverage, measured and gated](https://github.com/irvan-putra/bidik/issues/4)
 
