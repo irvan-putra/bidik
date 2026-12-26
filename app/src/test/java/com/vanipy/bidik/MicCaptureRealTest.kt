@@ -70,9 +70,14 @@ class MicCaptureRealTest {
     }
 
     @Test
-    fun devicesIsAnsweredFromTheSystemService() {
-        val context = org.robolectric.RuntimeEnvironment.getApplication()
-        assertTrue("an empty list is still an answer", MicDeviceProbe.devices(context).size >= 0)
+    fun aContextWithNoAudioServiceReportsNoInputs() {
+        val base = org.robolectric.RuntimeEnvironment.getApplication()
+        val noAudio = object : android.content.ContextWrapper(base) {
+            override fun getSystemService(name: String): Any? =
+                if (name == android.content.Context.AUDIO_SERVICE) null else super.getSystemService(name)
+        }
+        assertEquals("a context with no audio service still reported inputs",
+            0, MicDeviceList.devices(noAudio).size)
     }
 
     /**

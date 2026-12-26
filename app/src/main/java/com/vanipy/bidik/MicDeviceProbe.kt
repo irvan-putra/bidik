@@ -78,18 +78,12 @@ internal object MicDeviceProbe {
         return if (cleaned.isEmpty()) "unnamed" else cleaned.take(32)
     }
 
-    /** Every input device the system offers right now. */
-    fun devices(context: Context): List<Device> {
-        val audio = context.getSystemService(Context.AUDIO_SERVICE)
-            as? android.media.AudioManager ?: return emptyList()
-        return try {
-            audio.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS).map { info ->
-                Device(info.type, info.id, safeName(info.productName.toString()))
-            }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
+    /**
+     * One device, as the diagnostics line shows it. The mapping lives here and
+     * [MicDeviceList] passes its device through it, so the JVM test on this
+     * function covers the mapping the phone actually runs.
+     */
+    fun describe(type: Int, id: Int, name: String): Device = Device(type, id, safeName(name))
 
     /** Reads one source for [millis] and reports what it answered. */
     fun probe(

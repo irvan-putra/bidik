@@ -766,7 +766,7 @@ class DubActivity : AppCompatActivity() {
     /**
      * Every input device the phone offers, as the lines the export keeps.
      *
-     * A seam over [MicDeviceProbe.devices] and its detail, because a JVM has no
+     * A seam over [MicDeviceList.devices] and its detail, because a JVM has no
      * audio devices to list: the loop that records them would otherwise never
      * run anywhere but on his phone.
      */
@@ -791,7 +791,7 @@ class DubActivity : AppCompatActivity() {
     }
 
     internal var deviceDetails: (android.content.Context) -> List<String> = { context ->
-        MicDeviceProbe.devices(context).map { MicDeviceProbe.deviceDetail(it) }
+        MicDeviceList.devices(context).map { MicDeviceProbe.deviceDetail(it) }
     }
 
     internal var newRecorder: (DubSpool, Int) -> DubRecorder = { spool, source ->

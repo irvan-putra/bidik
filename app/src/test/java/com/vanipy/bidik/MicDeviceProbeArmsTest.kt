@@ -79,4 +79,14 @@ class MicDeviceProbeArmsTest {
             MicDeviceProbe.typeOf(Device(AudioDeviceInfo.TYPE_USB_DEVICE, 3, "usb"))
         )
     }
+
+    @Test
+    fun aReportedDeviceIsDescribedWithItsTypeIdAndSafeName() {
+        val device = MicDeviceProbe.describe(AudioDeviceInfo.TYPE_USB_DEVICE, 12, "USB Mic / 2")
+        assertEquals(AudioDeviceInfo.TYPE_USB_DEVICE, device.type)
+        assertEquals(12, device.id)
+        // The name goes through the same allowlist the export uses, so this is
+        // the shipped mapping and not a copy of it.
+        assertEquals("USB Mic 2", device.name)
+    }
 }
