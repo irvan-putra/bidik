@@ -1060,7 +1060,18 @@ class DubActivity : AppCompatActivity() {
         // recorder is deliberately thrown away when the picture ends, and
         // 0.1.29 read the frame count from it, so a take that had just
         // finished looked like no take at all and Save dub stayed grey.
-        val takeFrames = spool?.frames ?: 0L
+        val take = spool
+        val takeFrames = take?.frames ?: 0L
+        // The line a finished take earns, built only when there is a take: the
+        // frame count and the clock come from the same spool, so asking whether
+        // there are frames and then asking that spool for a duration twice was
+        // a second question with only one answer.
+        val takeLine = take
+            ?.takeIf { takeFrames > 0L }
+            ?.let {
+                "recorded ${DubTimeline.clock(it.durationMs)} - save it, " +
+                    "or play again to redo a part"
+            }
         playBtn.isEnabled = !saving && prepared
         saveBtn.isEnabled = !saving && takeFrames > 0L
         if (saving) return
@@ -1071,9 +1082,7 @@ class DubActivity : AppCompatActivity() {
             } else {
                 "playing and recording your voice - the old sound is muted"
             }
-            takeFrames > 0L ->
-                "recorded ${DubTimeline.clock(spool?.durationMs ?: 0L)} - save it, " +
-                    "or play again to redo a part"
+            takeLine != null -> takeLine
             else -> "press Play to start; the microphone records while the picture plays"
         }
     }
