@@ -27,6 +27,12 @@ class DubResultAndLandscapeDeviceTest {
 
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
+    /** How many mic_input lines the log holds, matched on stage and event. */
+    private fun countMicInputs(tail: String): Int =
+        tail.lines().count {
+            it.contains("\"stage\":\"dub\"") && it.contains("\"event\":\"mic_input\"")
+        }
+
     /**
      * The dub screen's activity-result callback.
      *
@@ -73,9 +79,12 @@ class DubResultAndLandscapeDeviceTest {
     fun theDubScreenLogsTheInputsThePhoneReports() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dir = RecordingStore.dir(context).apply { mkdirs() }
+        // A real clip, not a stub: the screen reads the file before it logs
+        // anything about it, so a seed it will not open would fail this test on
+        // the seed rather than on the probe it is here to measure.
         val source = File(dir, "device-dub-inputs.mp4")
-        if (!source.exists()) source.writeBytes(ByteArray(4_096))
-        val before = DiagLog.tail(context)
+        TestClips.avClip(source)
+        val micInputsBefore = countMicInputs(DiagLog.tail(context))
 
         ActivityScenario.launch(MainActivity::class.java).use {
             device.wait(Until.hasObject(By.text("device-dub-inputs.mp4")), 10_000)
@@ -85,17 +94,23 @@ class DubResultAndLandscapeDeviceTest {
             assertTrue("the dub screen did not open",
                 device.wait(Until.hasObject(By.text("Save dub")), 10_000))
 
-            // The probe runs on its own thread, so this waits for the line
-            // rather than for a fixed time after the screen opened.
+            // The probe runs on its own thread, so this waits for a new line
+            // rather than for a fixed time after the screen opened. Counting the
+            // lines matters: a line left by an earlier test or an earlier run is
+            // still inside the tail, and asserting that one exists would let
+            // this pass on someone else's work.
             val deadline = System.currentTimeMillis() + 20_000
-            var tail = ""
+            var micInputs = micInputsBefore
             while (System.currentTimeMillis() < deadline) {
-                tail = DiagLog.tail(context)
-                if (tail.contains("mic_input") && tail != before) break
+                micInputs = countMicInputs(DiagLog.tail(context))
+                if (micInputs > micInputsBefore) break
                 Thread.sleep(200)
             }
-            assertTrue("the dub screen never logged the phone's inputs",
-                tail.contains("mic_input"))
+            assertTrue(
+                "the dub screen never logged the phone's inputs: " +
+                    "$micInputsBefore before, $micInputs after",
+                micInputs > micInputsBefore
+            )
         }
     }
 
