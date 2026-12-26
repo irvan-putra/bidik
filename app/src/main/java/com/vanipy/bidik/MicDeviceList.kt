@@ -24,11 +24,14 @@ internal object MicDeviceList {
             audio.getDevices(AudioManager.GET_DEVICES_INPUTS).map { info ->
                 MicDeviceProbe.describe(info.type, info.id, info.productName.toString())
             }
-        } catch (_: IllegalStateException) {
-            // A dead audio service is the failure a person can reach here, and an
-            // instrumented run tears services down under itself. Anything else is
-            // a bug in this file and has to surface rather than read as "the
-            // phone has no inputs".
+        } catch (e: Exception) {
+            // A diagnostics helper that lists the phone's inputs must not take
+            // the dub screen down with it, and it must not pretend a platform
+            // failure is an empty list either: the throwable is logged, so the
+            // difference between "no inputs" and "the service refused" is
+            // visible in the same log the device lines go to.
+            DiagLog.log(context, "dub", "mic_inputs_failed",
+                detail = DiagLog.errorCategory(e) + ": " + (e.message ?: ""))
             emptyList()
         }
     }
