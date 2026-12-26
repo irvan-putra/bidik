@@ -36,6 +36,14 @@ android {
                     includeNoLocationClasses = true
                     excludes = ['jdk.internal.*']
                 }
+                // Robolectric holds a whole Android runtime in the test JVM, and
+                // a suite this size on the JVM's default heap runs out of memory
+                // part way through - the failure surfaces as an OutOfMemoryError
+                // inside the framework's asset loader (mmap failing in FileMap),
+                // then spreads to every test after it in the same JVM. 2 GB gives
+                // that runtime and the app's bitmaps room; it is the first of two
+                // steps, and one JVM per class is the second if this is not enough.
+                maxHeapSize = '2g'
                 // Keep Robolectric's runtime framework download on Google's Maven Central mirror.
                 systemProperty 'robolectric.dependency.repo.id', 'central-mirror'
                 systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
