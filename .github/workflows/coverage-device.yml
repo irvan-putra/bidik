@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: coverage-device
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   coverage:

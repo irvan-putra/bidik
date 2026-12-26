@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: trim-check
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   trim:
