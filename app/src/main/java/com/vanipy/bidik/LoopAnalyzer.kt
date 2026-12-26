@@ -67,8 +67,12 @@ object LoopAnalyzer {
             tick++
         }
         val coarseResult = LoopFinder.find(coarse)
-        val top = coarseResult.candidates.firstOrNull() ?: return coarseResult
+        // The coarse weights are read before the candidate check, the same way
+        // the full-rate path reads its own: a sequence with nothing to weigh
+        // returns here whatever its candidates look like, so the arm is a state
+        // a test can hand in. The answer is the one the candidate check gives.
         val weights = LoopFinder.activityWeights(coarse) ?: return coarseResult
+        val top = coarseResult.candidates.firstOrNull() ?: return coarseResult
         val refined = refineFromFrames(frames, top, weights) ?: return coarseResult
         val reranked = LoopFinder.rankCandidates(
             listOf(refined) + coarseResult.candidates.drop(1),

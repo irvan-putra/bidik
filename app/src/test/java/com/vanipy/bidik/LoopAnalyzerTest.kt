@@ -200,4 +200,19 @@ class LoopAnalyzerTest {
         assertNull("a clip with no loop produced a best effort", analysis.result.bestEffort)
         assertTrue("the clip was not sampled at all", analysis.sampledFrames > 1)
     }
+
+    @Test
+    fun aCoarseSequenceWithNothingToWeighIsAnsweredWithoutRefinement() {
+        // Three identical frames: the coarse pass has nothing to weigh, so the
+        // analysis returns what it found rather than refining against weights
+        // that do not exist.
+        val still = (0 until 3).map { k ->
+            val luma = ByteArray(w * h) { 20.toByte() }
+            LoopFinder.Frame(k * 50L, w, h, luma)
+        }
+        val result = LoopAnalyzer.analyzeFrames(still)
+
+        assertTrue("a still sequence found a loop", result.candidates.isEmpty())
+        assertNull("a still sequence produced a best effort", result.bestEffort)
+    }
 }
