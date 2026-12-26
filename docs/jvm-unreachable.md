@@ -47,6 +47,15 @@ encoder that a JVM does not have:
   track fails before the exporter asks for a frame.
 - `SoundCleaner.clean` in `cleanSound`: same shape as the boost.
 
+## One compiler branch in DubVideoFit
+
+`DubVideoFit.fit` reports eight branches on its rotation line and one of them
+cannot be taken. The line is `rotationDegrees == 90 || rotationDegrees == 270`,
+and every rotation a file can report - 0, 90, 180 and 270 - is covered by a
+test. The eighth branch is the compiler's own, from the way Kotlin lowers the
+two comparisons into one chain; no input reaches it. It is recorded here so the
+single missing branch on that line is not mistaken for an untested case.
+
 ## What this note is not
 
 It is not an exclusion list, and nothing here is annotated `@Generated` or
