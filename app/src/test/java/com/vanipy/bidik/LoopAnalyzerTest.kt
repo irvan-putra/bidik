@@ -156,4 +156,48 @@ class LoopAnalyzerTest {
         assertFalse(analysis.stoppedEarly)
         assertTrue("the coarse answer survives", analysis.result.candidates.isNotEmpty())
     }
+
+    @Test
+    fun aSequenceWhoseFirstFrameLeavesNoBandToWeighFallsBackToTheCoarseAnswer() {
+        // The weights come from the first frame's band, and this one's skip rows
+        // cover the whole grid: there is nothing to weigh the refinement with.
+        // The coarse pass still matches, because the frames after it carry their
+        // own bands, so the answer has to be the coarse one rather than a
+        // refinement built on weights that do not exist.
+        val frames = (0 until 60).map { k ->
+            val luma = ByteArray(w * h) { 20.toByte() }
+            LoopFinder.Frame(k * 50L, w, h, luma, skipTopRows = h)
+        }
+        val result = LoopAnalyzer.analyzeFrames(frames)
+
+        // Nothing can be matched either: with no band to compare, every frame
+        // scores the same, so the honest answer is no loop and no best effort.
+        assertTrue("a sequence with no band to compare still claimed a loop",
+            result.candidates.isEmpty())
+        assertNull("a sequence that cannot be weighed produced a best effort", result.bestEffort)
+    }
+
+    @Test
+    fun aClipThatNeverRepeatsIsAnalysedWithNoLoop() {
+        // Every frame is brighter than the last, so there is motion to weigh and
+        // nothing that repeats: the coarse pass finds no candidate and the
+        // analysis has to say so rather than refine one that is not there.
+        // The block walks a sequence whose period is 49 frames - longer than the
+        // clip - so there is motion to weigh and nothing that repeats inside it.
+        val sampler: (Long) -> ByteArray? = { timeUs ->
+            val k = (timeUs / 50_000L).toInt()
+            val luma = ByteArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { 20 }
+            val col = (k * 5 + k / 7) % 7
+            for (row in 1 until LoopAnalyzer.GRID_H - 1) {
+                luma[row * LoopAnalyzer.GRID_W + col] = 220.toByte()
+            }
+            luma
+        }
+        val analysis = LoopAnalyzer.analyze(sampler = sampler, clipMs = 2_000L)
+
+        assertTrue("a clip that never repeats claimed a loop: ${analysis.result.candidates.size}",
+            analysis.result.candidates.isEmpty())
+        assertNull("a clip with no loop produced a best effort", analysis.result.bestEffort)
+        assertTrue("the clip was not sampled at all", analysis.sampledFrames > 1)
+    }
 }

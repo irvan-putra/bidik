@@ -89,9 +89,11 @@ object LoopAnalyzer {
         val startW = window(coarse.startMs)
         val endW = window(coarse.endMs)
         if (startW.isEmpty() || endW.isEmpty()) return null
-        val endAnchor = endW.minByOrNull {
+        // minBy, not minByOrNull: endW was checked non-empty two lines up, so
+        // the null arm of minByOrNull is a branch no input can reach.
+        val endAnchor = endW.minBy {
             Math.abs(it.timeMs - coarse.endMs)
-        } ?: return null
+        }
         var bestStart: LoopFinder.Frame? = null
         var bestStartSeam = -1.0
         for (f in startW) {
@@ -147,6 +149,12 @@ object LoopAnalyzer {
             }
             onStage?.invoke("matching frames", 0, 1)
             val coarse = LoopFinder.find(frames)
+            // The weights are read before the candidate check, not after it:
+            // a sequence whose first frame leaves no band to weigh returns here
+            // whatever its candidates look like, so this arm is a state a test
+            // can hand in. The answer is the same one the candidate check gives.
+            val weights = LoopFinder.activityWeights(frames)
+                ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
             val top = coarse.candidates.firstOrNull()
                 ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
             if (cancelled || stoppedEarly) {
@@ -155,8 +163,6 @@ object LoopAnalyzer {
             // Refine scores endpoints against the same motion weights the
             // coarse pass found, so a small animated region keeps driving
             // the match at 20 fps too.
-            val weights = LoopFinder.activityWeights(frames)
-                ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
             val refined = refine(sample, top, skipTop, skipBottom, weights) { done, total ->
                 onStage?.invoke("refining loop edges", done, total)
             } ?: return Analysis(coarse, frames.size, frameCount, stoppedEarly, cancelled)
