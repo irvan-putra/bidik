@@ -37,7 +37,12 @@ internal class MotionLog(
     /** Live summary for the video overlay; fed by every sample. */
     internal val trace = MotionTrace()
 
-    /** Live model for the picture-shake effect; fed by every sample. */
+    /**
+     * Live model for the picture-shake effect; fed by every sample. @JvmField
+     * for the same reason [csvFailure] is: it is read by the capture thread, not
+     * by a JVM test, and a getter nobody calls is a line in the count.
+     */
+    @JvmField
     internal val shake = ShakeModel()
 
     private val manager =
@@ -60,15 +65,34 @@ internal class MotionLog(
     @Volatile
     internal var csvFailure: String? = null
 
+    /**
+     * The writer the CSV is opened with, and the registration the sensor goes
+     * through. Both are seams because both can fail on a phone - a full cache
+     * partition, a sensor the framework refuses to hand over - and a test that
+     * cannot make them fail cannot show that a take survives either.
+     */
+    @JvmField
+    internal var openWriter: (File) -> java.io.BufferedWriter = { it.bufferedWriter() }
+
+    @JvmField
+    internal var registerListener: (Sensor, Handler) -> Boolean = { sensor, handler ->
+        manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME, handler)
+    }
+
     /** Opens the partial file and starts sampling. False when no sensor. */
     fun start(): Boolean {
         val sensor = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return false
         // The CSV is only opened when the motion option asked for one;
         // the shake effect rides the same sensor stream without a file.
         if (writeCsv) {
-            partialFile.delete()
+            // Guarded for the same reason the open below is: a file the phone
+            // will not let us delete is not a reason to fail the take.
             try {
-                writer = partialFile.bufferedWriter()
+                partialFile.delete()
+            } catch (_: Exception) {
+            }
+            try {
+                writer = openWriter(partialFile)
             } catch (e: Exception) {
                 // A diagnostic sidecar must never fail a take. The recording
                 // carries on without a CSV, and why it is missing is kept here
@@ -82,8 +106,7 @@ internal class MotionLog(
         ht.start()
         thread = ht
         running = true
-        if (!manager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME,
-                Handler(ht.looper))) {
+        if (!registerListener(sensor, Handler(ht.looper))) {
             cleanupFile()
             return false
         }

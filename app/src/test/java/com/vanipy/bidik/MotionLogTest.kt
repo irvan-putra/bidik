@@ -225,4 +225,74 @@ class MotionLogTest {
 
         assertFalse("a failed write left the log running", log.stop(save = true))
     }
+
+    /**
+     * A writer whose close fails, as a full cache partition makes it.
+     *
+     * The failure has to be swallowed: a diagnostic sidecar must never take the
+     * take with it. This is also the only way to reach the close inside
+     * cleanupFile, which runs while a writer is still open when the sensor
+     * refuses to register.
+     */
+    private fun throwingWriter(): java.io.BufferedWriter =
+        object : java.io.BufferedWriter(java.io.StringWriter()) {
+            override fun close() {
+                throw java.io.IOException("no space left")
+            }
+            override fun flush() {
+                throw java.io.IOException("no space left")
+            }
+        }
+
+    @Test
+    fun aSensorTheFrameworkRefusesLeavesNoFileBehind() {
+        addAccelerometer()
+        val log = MotionLog(context(), partial()) { 0L }
+        log.registerListener = { _, _ -> false }
+
+        assertFalse("a refused registration was reported as started", log.start())
+        assertFalse("a refused registration left a partial file", partial().exists())
+    }
+
+    @Test
+    fun aWriterThatCannotCloseDoesNotBreakTheTake() {
+        addAccelerometer()
+        val log = MotionLog(context(), partial()) { 0L }
+        log.openWriter = { throwingWriter() }
+        log.registerListener = { _, _ -> false }
+
+        assertFalse(log.start())
+        assertFalse("the failed start left its partial file", partial().exists())
+    }
+
+    @Test
+    fun aLogFileThatCannotBeDeletedIsSwallowed() {
+        addAccelerometer()
+        val stuck = object : File(context().cacheDir, "stuck.motion.csv.part") {
+            override fun delete(): Boolean = throw SecurityException("not mine to delete")
+        }
+        val log = MotionLog(context(), stuck) { 0L }
+
+        // The delete before the writer opens is guarded: a sidecar the phone
+        // will not let us clear is not a reason to fail the take.
+        assertTrue("a file that refuses deletion stopped the take starting", log.start())
+
+        // And the delete cleanupFile tries on the way out is guarded too.
+        assertFalse(log.stop(save = false))
+    }
+
+    @Test
+    fun aSavedFileWithNoBytesInItIsNotReportedAsSaved() {
+        addAccelerometer()
+        val log = MotionLog(context(), partial()) { 0L }
+        // A writer that keeps the bytes in memory: the sample count grows while
+        // the file stays empty, which is the case the length check is for.
+        log.openWriter = { java.io.BufferedWriter(java.io.StringWriter()) }
+        assertTrue(log.start())
+        log.onSensorChanged(event(0f, 0f, 9.81f))
+        partial().createNewFile()
+
+        assertFalse("an empty file was reported as a saved log", log.stop(save = true))
+        assertFalse("the empty log was left behind", partial().exists())
+    }
 }
