@@ -39,7 +39,7 @@ concurrency:
   # and GitHub still dropped queued runs: two commits tonight were cancelled
   # with cancel-in-progress already false. Per commit there is nothing to
   # cancel and nothing to queue behind.
-  group: unit-check-${{ github.sha }}
+  group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
