@@ -1,0 +1,144 @@
+package com.vanipy.bidik
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.TextView
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlertDialog
+import java.io.File
+
+/**
+ * The trim screen's picture: scrubbing the strip moves the frame fields and
+ * asks for the frame at that point, and a clip whose duration cannot be read
+ * says so instead of showing an empty strip.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MainActivityTrimPreviewTest {
+
+    private class FakeFrames(private val durationMs: Long) : FrameSource {
+        var closed = false
+        override fun durationMs(): Long = durationMs
+        override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap {
+            val bitmap = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
+            Canvas(bitmap).drawColor(Color.DKGRAY)
+            return bitmap
+        }
+
+        override fun close() {
+            closed = true
+        }
+    }
+
+    private fun recording(): File {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val dir = File(app.filesDir, "recordings").apply { mkdirs() }
+        return File(dir, "take.mp4").apply { writeBytes(ByteArray(64)) }
+    }
+
+    private fun screen(): MainActivity =
+        Robolectric.buildActivity(MainActivity::class.java).setup().get().apply {
+            workDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+            seamGrid = { _, _ -> ByteArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { 7 } }
+            syncPoints = { LongArray(0) }
+            analysisGrids = { _, _, _ -> null }
+        }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun content(): View = ShadowAlertDialog.getLatestAlertDialog()!!.window!!.decorView
+
+    private fun <T : View> all(root: View, type: Class<T>): List<T> {
+        val out = mutableListOf<T>()
+        fun walk(v: View) {
+            if (type.isInstance(v)) out.add(type.cast(v))
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(root)
+        return out
+    }
+
+    private fun texts(): List<String> = all(content(), TextView::class.java).map { it.text.toString() }
+
+    @Test
+    fun scrubbingTheStripMovesTheFieldsAndAsksForThatFrame() {
+        val activity = screen()
+        val asked = mutableListOf<Long>()
+        activity.trimFrameSource = { FakeFrames(10_000L) }
+        activity.previewFrame = { _, timeMs, _ ->
+            asked.add(timeMs)
+            Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
+        }
+
+        activity.showTrimExport(recording())
+        idle()
+        val timeline = all(content(), TrimTimelineView::class.java).first()
+        timeline.layout(0, 0, 600, 56)
+        val at = SystemClock.uptimeMillis()
+        timeline.dispatchTouchEvent(MotionEvent.obtain(at, at, MotionEvent.ACTION_DOWN, 300f, 28f, 0))
+        timeline.dispatchTouchEvent(MotionEvent.obtain(at, at + 20, MotionEvent.ACTION_MOVE, 320f, 28f, 0))
+        idle()
+
+        val fields = all(content(), EditText::class.java)
+        assertTrue("the scrub left the frame fields empty: ${fields.map { it.text }}",
+            fields.all { it.text.toString().toLongOrNull() != null })
+        assertTrue("the scrub asked for no frame at all: $asked", asked.isNotEmpty())
+    }
+
+    @Test
+    fun aClipWhoseFramesCannotBeReadSaysSoAndHidesTheStrip() {
+        val activity = screen()
+        val frames = FakeFrames(0L)
+        activity.trimFrameSource = { frames }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        // The loop search runs after this and replaces the message, so the
+        // screen ends up saying there is no loop to find. What must not
+        // happen is an empty strip pretending the clip has frames.
+        assertTrue("the screen said nothing about an unreadable clip: ${texts()}",
+            texts().any {
+                it.contains("could not read this recording's frames") ||
+                    it.contains("no loop found")
+            })
+        val timeline = all(content(), TrimTimelineView::class.java).first()
+        assertEquals("the strip was left showing for a clip with no frames",
+            View.GONE, timeline.visibility)
+        assertTrue("the frame source was left open", frames.closed)
+    }
+
+    @Test
+    fun thePreviewShowsTheFirstFrameWhenTheScreenOpens() {
+        val activity = screen()
+        val asked = mutableListOf<Long>()
+        activity.trimFrameSource = { FakeFrames(10_000L) }
+        activity.previewFrame = { _, timeMs, _ ->
+            asked.add(timeMs)
+            Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
+        }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        assertNotNull("the preview never asked for a frame", asked.firstOrNull())
+        assertEquals("the screen did not open on the first frame", 0L, asked.first())
+    }
+}

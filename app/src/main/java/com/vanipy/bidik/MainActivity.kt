@@ -268,6 +268,21 @@ class MainActivity : AppCompatActivity() {
         }
 
     /**
+     * One frame for the trim screen's preview: file, time in ms, and the width
+     * it is scaled to.
+     *
+     * A seam over [FrameDecoder.frameAt], which needs a real decoder.
+     */
+    internal var previewFrame: (File, Long, Int) -> android.graphics.Bitmap? =
+        { file, timeMs, width ->
+            FrameDecoder.frameAt(
+                file.absolutePath, timeMs * 1000L,
+                width,
+                FrameDecoder.PRIORITY_PREVIEW
+            )
+        }
+
+    /**
      * The whole clip decoded once into coarse luma grids, which is what the
      * loop search matches in memory.
      *
@@ -805,10 +820,9 @@ class MainActivity : AppCompatActivity() {
             try {
                 previewDecoder.execute {
                     if (request != previewRequests.get()) return@execute
-                    val bmp = FrameDecoder.frameAt(
-                        file.absolutePath, timeMs * 1000L,
-                        preview.width.coerceAtLeast(320),
-                        FrameDecoder.PRIORITY_PREVIEW
+                    val bmp = previewFrame(
+                        file, timeMs,
+                        preview.width.coerceAtLeast(320)
                     )
                     runOnUiThread {
                         if (bmp != null && request == previewRequests.get()) preview.setImageBitmap(bmp)
