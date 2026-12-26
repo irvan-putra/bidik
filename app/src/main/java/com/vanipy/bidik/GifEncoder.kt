@@ -84,7 +84,10 @@ object GifEncoder {
                 val eg = wg[i] - (c shr 8 and 0xFF)
                 val eb = wb[i] - (c and 0xFF)
                 fun spread(j: Int, sixteenth: Int) {
-                    if (j < 0 || j >= pixels.size) return
+                    // No bounds guard: every caller is inside the pixel grid
+                    // (the row below only while y + 1 < height), so an index
+                    // outside it is a bug in the loops above, not a state to
+                    // swallow here.
                     wr[j] += er * sixteenth / 16
                     wg[j] += eg * sixteenth / 16
                     wb[j] += eb * sixteenth / 16
@@ -253,9 +256,9 @@ object GifEncoder {
         if (bitCount > 0) {
             block[blockLen++] = (bitBuffer and 0xFF).toByte()
         }
-        if (blockLen > 0) {
-            out.write(blockLen)
-            out.write(block, 0, blockLen)
-        }
+        // Always at least one byte: the clear code at the top of this method
+        // has already been emitted, so blockLen cannot be zero here.
+        out.write(blockLen)
+        out.write(block, 0, blockLen)
     }
 }

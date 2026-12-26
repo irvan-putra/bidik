@@ -17,6 +17,11 @@ import kotlin.random.Random
 class EncoderEdgeTest {
 
     @Test
+    fun aPixelCountThatDoesNotMatchItsSizeIsRefused() {
+        assertThrows { GifEncoder.mapToPalette(IntArray(10), 4, 4) }
+    }
+
+    @Test
     fun aWriterThatIsGivenNoSizeIsRefused() {
         assertThrows { GifEncoder.Writer(ByteArrayOutputStream(), 0, 8, 10) }
         assertThrows { GifEncoder.Writer(ByteArrayOutputStream(), 8, 0, 10) }
@@ -60,7 +65,7 @@ class EncoderEdgeTest {
     @Test
     fun aPictureThatFillsTheDictionaryIsStillAWholeGif() {
         val random = Random(7)
-        val size = 96
+        val size = 220
         val pixels = IntArray(size * size) {
             (0xFF shl 24) or (random.nextInt(256) shl 16) or
                 (random.nextInt(256) shl 8) or random.nextInt(256)
