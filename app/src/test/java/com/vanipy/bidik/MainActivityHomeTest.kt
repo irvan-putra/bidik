@@ -37,6 +37,21 @@ class MainActivityHomeTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
+    /**
+     * Waits for the screen to reach a state instead of counting idles: the
+     * export runs on a dispatcher and comes back to the main looper, so how
+     * many hops it takes is not something a test should know.
+     */
+    private fun awaitUntil(message: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            idle()
+            if (condition()) return
+            Thread.sleep(5)
+        }
+        assertTrue(message, condition())
+    }
+
     private fun <T : View> all(root: View, type: Class<T>): List<T> {
         val out = mutableListOf<T>()
         fun walk(v: View) {
@@ -107,9 +122,8 @@ class MainActivityHomeTest {
         fields[0].setText("0")
         fields[1].setText("30")
         button(dialog.window!!.decorView, "Export GIF").performClick()
-        idle()
 
-        assertTrue("a clip whose ends could not be compared did not export", exported)
+        awaitUntil("a clip whose ends could not be compared did not export") { exported }
     }
 
     private class FakeFrames : FrameSource {

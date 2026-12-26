@@ -87,15 +87,16 @@ class DubRecorderLevelTest {
             )
             recorder.prepare()
             recorder.start()
+            // Waits for the spool to hold the whole signal, not for the writes
+            // to pause. A pause is what a loaded machine produces between two
+            // writes, and stopping on one is how this test came out short of the
+            // input in the coverage job while passing in the unit-check job. The
+            // deadline is still the failure path: if the recorder never gets
+            // there, the assertion below reports the counts it did reach.
+            val expected = input.size - 64L
             val deadline = System.currentTimeMillis() + 15_000
-            var last = -1L
-            while (System.currentTimeMillis() < deadline) {
-                Thread.sleep(20)
-                val now = spool.frames
-                // Done when the writes stop growing: the cursor has reached
-                // the end of the clip.
-                if (now == last && now > 0) break
-                last = now
+            while (System.currentTimeMillis() < deadline && spool.frames < expected) {
+                Thread.sleep(10)
             }
             recorder.stop()
             assertFalse("the recorder must not report a failure", recorder.hasFailed)

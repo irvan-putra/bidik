@@ -140,10 +140,10 @@ class MainActivityTrimExportTest {
         setSpan("", "")
 
         button("Export GIF").performClick()
-        idle()
 
-        assertTrue("the screen did not ask for frame numbers: ${texts()}",
-            texts().any { it.contains("start/end need frame numbers") })
+        awaitUntil("the screen did not ask for frame numbers: ${texts()}") {
+            texts().any { it.contains("start/end need frame numbers") }
+        }
     }
 
     @Test
@@ -153,10 +153,10 @@ class MainActivityTrimExportTest {
         setSpan("", "")
 
         button("Export MP4").performClick()
-        idle()
 
-        assertTrue("the screen did not ask for frame numbers: ${texts()}",
-            texts().any { it.contains("start/end need frame numbers") })
+        awaitUntil("the screen did not ask for frame numbers: ${texts()}") {
+            texts().any { it.contains("start/end need frame numbers") }
+        }
     }
 
     @Test
@@ -176,10 +176,10 @@ class MainActivityTrimExportTest {
         setSpan("0", "300")
 
         button("Export GIF").performClick()
-        idle()
 
-        assertTrue("the screen did not warn about the wraparound: ${texts()}",
-            texts().any { it.contains("does not loop") })
+        awaitUntil("the screen did not warn about the wraparound: ${texts()}") {
+            texts().any { it.contains("does not loop") }
+        }
         assertTrue("the export ran before he answered the warning", !exported)
 
         ShadowAlertDialog.getLatestAlertDialog()!!
@@ -243,15 +243,12 @@ class MainActivityTrimExportTest {
         idle()
         setSpan("0", "300")
         button("Export GIF").performClick()
-        var saved = false
-        repeat(60) {
-            idle()
-            Thread.sleep(50)
-            if (texts().any { it.startsWith("saved ") }) return@repeat
-            saved = texts().any { it.startsWith("saved ") }
+
+        // Waits for the saved line rather than polling a fixed number of times
+        // with a flag that could only ever stay false.
+        awaitUntil("the export never reported a saved GIF: ${texts()}") {
+            texts().any { it.startsWith("saved ") }
         }
-        assertTrue("the export never reported a saved GIF: ${texts()}",
-            texts().any { it.startsWith("saved ") })
 
         gate.countDown()
         repeat(40) {
@@ -274,10 +271,10 @@ class MainActivityTrimExportTest {
         setSpan("0", "300")
 
         button("Export GIF").performClick()
-        idle()
 
-        assertTrue("a cancelled export did not say so: ${texts()}",
-            texts().any { it == "export cancelled; nothing saved" })
+        awaitUntil("a cancelled export did not say so: ${texts()}") {
+            texts().any { it == "export cancelled; nothing saved" }
+        }
     }
 
     @Test
@@ -323,10 +320,10 @@ class MainActivityTrimExportTest {
         setSpan("0", "300")
 
         button("Export MP4").performClick()
-        idle()
 
-        assertTrue("an empty MP4 was reported as saved: ${texts()}",
-            texts().any { it.contains("could not move the video into place") })
+        awaitUntil("an empty MP4 was reported as saved: ${texts()}") {
+            texts().any { it.contains("could not move the video into place") }
+        }
     }
 
     @Test
@@ -340,10 +337,10 @@ class MainActivityTrimExportTest {
         all(content(), android.widget.CheckBox::class.java).first().isChecked = true
 
         button("Export MP4").performClick()
-        idle()
 
-        assertTrue("an empty exact MP4 was reported as saved: ${texts()}",
-            texts().any { it.contains("could not move the video into place") })
+        awaitUntil("an empty exact MP4 was reported as saved: ${texts()}") {
+            texts().any { it.contains("could not move the video into place") }
+        }
     }
 
     @Test
@@ -358,10 +355,10 @@ class MainActivityTrimExportTest {
         setSpan("0", "300")
 
         button("Export MP4").performClick()
-        idle()
 
-        assertTrue("the saved MP4 was not named: ${texts()}",
-            texts().any { it.startsWith("saved ") && it.contains("300 frames") })
+        awaitUntil("the saved MP4 was not named: ${texts()}") {
+            texts().any { it.startsWith("saved ") && it.contains("300 frames") }
+        }
     }
 
     @Test
@@ -380,10 +377,10 @@ class MainActivityTrimExportTest {
         all(content(), android.widget.CheckBox::class.java).first().isChecked = true
 
         button("Export MP4").performClick()
-        idle()
 
-        assertTrue("the exact export did not report its frame: ${texts()}",
-            texts().any { it.contains("starts exactly at frame 0") && it.contains("with sound") })
+        awaitUntil("the exact export did not report its frame: ${texts()}") {
+            texts().any { it.contains("starts exactly at frame 0") && it.contains("with sound") }
+        }
     }
 
     @Test
@@ -394,10 +391,10 @@ class MainActivityTrimExportTest {
         setSpan("0", "300")
 
         button("Export MP4").performClick()
-        idle()
 
-        assertTrue("an out-of-memory MP4 export did not say so: ${texts()}",
-            texts().any { it.contains("MP4 export ran out of memory") })
+        awaitUntil("an out-of-memory MP4 export did not say so: ${texts()}") {
+            texts().any { it.contains("MP4 export ran out of memory") }
+        }
     }
 
     @Test
@@ -408,10 +405,10 @@ class MainActivityTrimExportTest {
         setSpan("0", "300")
 
         button("Export MP4").performClick()
-        idle()
 
-        assertTrue("a failed export did not say why: ${texts()}",
-            texts().any { it.contains("MP4 export failed") })
+        awaitUntil("a failed export did not say why: ${texts()}") {
+            texts().any { it.contains("MP4 export failed") }
+        }
     }
 
     @Test
@@ -429,10 +426,10 @@ class MainActivityTrimExportTest {
         button("Export MP4").performClick()
         idle()
         button("Cancel export").performClick()
-        idle()
 
-        assertTrue("a cancelled export did not say so: ${texts()}",
-            texts().any { it == "export cancelled; nothing saved" })
+        awaitUntil("a cancelled export did not say so: ${texts()}") {
+            texts().any { it == "export cancelled; nothing saved" }
+        }
         assertTrue("the cancel control was not offered while the export ran", cancelOffered)
     }
 }
