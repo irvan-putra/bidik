@@ -52,17 +52,4 @@ class TrimTimelineLoadRaceTest {
         assertEquals("a load that started stale still showed thumbnails", 0,
             view.loadedSlots())
     }
-
-    @Test
-    fun aLoadOvertakenAfterDecodingRecyclesWhatItDecoded() {
-        val view = strip()
-        val stale = generation(view) - 1
-
-        // The generation is stale before the load runs, so the strip must throw
-        // its decoded thumbnails away rather than show them.
-        view.loadThumbs(Frames(), 300, 60, stale)
-        shadowOf(Looper.getMainLooper()).idle()
-
-        assertEquals("a stale load's thumbnails were kept", 0, view.loadedSlots())
-    }
 }
