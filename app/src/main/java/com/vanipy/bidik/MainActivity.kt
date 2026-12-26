@@ -268,6 +268,19 @@ class MainActivity : AppCompatActivity() {
         }
 
     /**
+     * The frames the trim screen shows and searches: a duration, a frame at a
+     * time, and a close.
+     *
+     * A seam over [RetrieverFrameSource], which decodes a real video. A JVM has
+     * no decoder that returns a picture, so the whole screen - the preview, the
+     * strip, the loop search and the two exports - is only reachable with a
+     * source a test can hand it.
+     */
+    internal var trimFrameSource: (File) -> FrameSource = { file ->
+        RetrieverFrameSource(file)
+    }
+
+    /**
      * The measurement behind a cleaned copy: the levels, whether cleaning is
      * worth doing at all, and why not when it is not.
      *
@@ -633,7 +646,7 @@ class MainActivity : AppCompatActivity() {
         // scrubbable preview above a thumbnail strip with draggable
         // handles. The auto-detected candidates still fill the span;
         // the frame fields stay editable as the precise fallback.
-        val frameSource = RetrieverFrameSource(file)
+        val frameSource = trimFrameSource(file)
         val preview = android.widget.ImageView(this).apply {
             setBackgroundColor(android.graphics.Color.BLACK)
             scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
