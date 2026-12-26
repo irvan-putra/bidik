@@ -365,8 +365,11 @@ object LoopFinder {
     private fun returnsToStart(
         frames: List<Frame>, from: Int, to: Int, weights: DoubleArray, seam: Double
     ): Boolean {
+        // No "the departure is zero" guard: the only caller reaches this after
+        // hasCycleMotion, which already required departure >= motionMin, and
+        // motionMin is positive. The guard was a second copy of a check the
+        // caller had made, and no sequence could reach it.
         val dep = departure(frames, from, to, weights)
-        if (dep <= 0.0) return false
         return (1.0 - seam) <= 0.25 * dep
     }
 
