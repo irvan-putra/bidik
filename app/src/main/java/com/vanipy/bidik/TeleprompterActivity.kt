@@ -1117,7 +1117,8 @@ class TeleprompterActivity : AppCompatActivity() {
         try {
             session?.close()
             session = null
-            device.createCaptureSession(
+            openSession(
+                device,
                 listOf(previewView.holder.surface, recordSurface),
                 object : CameraCaptureSession.StateCallback() {
                     override fun onConfigured(configured: CameraCaptureSession) {
@@ -1280,6 +1281,23 @@ class TeleprompterActivity : AppCompatActivity() {
      * service answers every time.
      */
     internal var cameraIds: (CameraManager) -> Array<String> = { it.cameraIdList }
+
+    /**
+     * Asks the camera for a capture session.
+     *
+     * A seam over [CameraDevice.createCaptureSession], the call that fails when
+     * the camera has been taken by another app or refuses the surfaces it is
+     * given. The catch that says the camera would not start recording is the
+     * only place that tells him, and a JVM's camera device always configures.
+     */
+    internal var openSession: (
+        CameraDevice,
+        List<Surface>,
+        CameraCaptureSession.StateCallback,
+        Handler?
+    ) -> Unit = { device, surfaces, callback, handler ->
+        device.createCaptureSession(surfaces, callback, handler)
+    }
 
     internal var newRecorder: () -> MediaRecorder = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
