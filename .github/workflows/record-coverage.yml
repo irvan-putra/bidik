@@ -1,0 +1,34 @@
+# The coverage history is written here, not by the run that measured it.
+#
+# Irvan, app chat 2026-12-27 01:20: a workflow can only run the tree of the commit that was
+# pushed, so a record step inside the coverage run commits whatever tree it checked out - and on
+# 27 December 2026 that deleted test files in sapa and bidik three times. This workflow runs from
+# the default branch, checks out no tree that it commits, and writes coverage-history.json alone
+# through the contents API.
+name: record-coverage
+on:
+  workflow_run:
+    workflows: ["unit-check"]
+    types: [completed]
+permissions:
+  contents: write
+jobs:
+  record:
+    if: github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: This run's point, from the coverage run's artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-point
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: point
+      - name: Write it into the history, that file alone
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/record_coverage_point.py --point point/point.json
