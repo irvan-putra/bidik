@@ -32,11 +32,50 @@ internal interface MicSession {
     fun release()
 }
 
+/**
+ * One open microphone, as this class uses it.
+ *
+ * The interface exists because every call on it can fail on a phone - the
+ * constructor throws when the source is refused, startRecording throws when the
+ * device is busy, stop and release throw when the session died underneath - and
+ * a JVM cannot make an AudioRecord do any of that. [RealRecord] is the only
+ * implementation the app builds.
+ */
+internal interface RecordHandle {
+    val state: Int
+    fun start()
+    fun read(buffer: ShortArray, offset: Int, count: Int): Int
+    fun routedType(): Int
+    fun stop()
+    fun release()
+}
+
+private class RealRecord(source: Int, sampleRate: Int, bytes: Int) : RecordHandle {
+    private val record = AudioRecord(
+        source, sampleRate, AudioFormat.CHANNEL_IN_MONO,
+        AudioFormat.ENCODING_PCM_16BIT, bytes
+    )
+
+    override val state: Int get() = record.state
+    override fun start() = record.startRecording()
+    override fun read(buffer: ShortArray, offset: Int, count: Int): Int =
+        record.read(buffer, offset, count)
+    override fun routedType(): Int = record.routedDevice?.type ?: 0
+    override fun stop() = record.stop()
+    override fun release() = record.release()
+}
+
 internal class MicCapture(
     private val source: Int = MediaRecorder.AudioSource.MIC,
     private val sampleRate: Int = MicProbe.SAMPLE_RATE
 ) : MicSession {
-    private var record: AudioRecord? = null
+    private var record: RecordHandle? = null
+
+    /** How a handle is opened. The one thing a test replaces. */
+    @JvmField
+    internal var openRecord: (Int, Int, Int) -> RecordHandle = { src, rate, bytes ->
+        RealRecord(src, rate, bytes)
+    }
 
     /** Opens the microphone. Returns false when the phone refuses it. */
     override fun open(): Boolean {
@@ -47,10 +86,7 @@ internal class MicCapture(
         val bytes = maxOf(min * 2, FRAME_BYTES * 8)
         val opened = try {
             @Suppress("MissingPermission") // every caller checks the grant first
-            AudioRecord(
-                source, sampleRate, AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT, bytes
-            )
+            openRecord(source, sampleRate, bytes)
         } catch (_: Exception) {
             return false
         }
@@ -69,7 +105,7 @@ internal class MicCapture(
     override fun start(): Boolean {
         val opened = record ?: return false
         return try {
-            opened.startRecording()
+            opened.start()
             true
         } catch (_: Exception) {
             false
@@ -87,7 +123,7 @@ internal class MicCapture(
      * the level alone.
      */
     override fun routedType(): Int = try {
-        record?.routedDevice?.type ?: 0
+        record?.routedType() ?: 0
     } catch (_: Exception) {
         0
     }
