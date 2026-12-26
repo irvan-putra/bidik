@@ -211,6 +211,36 @@ class MainActivityTrimSearchTest {
             texts().any { it.contains("loop search failed") })
     }
 
+    /**
+     * The seek fallback on its own: a clip sampled frame by frame, and the
+     * same clip with the stop flag already set.
+     */
+    @Test
+    fun theSeekFallbackSamplesTheClipAndFindsItsLoop() {
+        val analysis = analyzeLoopBySeeking(
+            clipMs = 2_000L,
+            maskTopFraction = 0f,
+            maskBottomFraction = 0f,
+            source = FakeFrames()
+        )
+
+        assertTrue("the fallback sampled nothing", analysis.sampledFrames > 0)
+        assertTrue("the fallback reported a cancel it never got", !analysis.cancelled)
+    }
+
+    @Test
+    fun theSeekFallbackStopsWhenItIsAskedTo() {
+        val analysis = analyzeLoopBySeeking(
+            clipMs = 2_000L,
+            maskTopFraction = 0f,
+            maskBottomFraction = 0f,
+            source = FakeFrames(),
+            shouldStop = { true }
+        )
+
+        assertTrue("the fallback ignored the stop flag", analysis.cancelled)
+    }
+
     @Test
     fun aOnePassDecodeThatFailsFallsBackToSampling() {
         val activity = screen()
