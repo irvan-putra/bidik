@@ -1080,12 +1080,7 @@ class TeleprompterActivity : AppCompatActivity() {
             return
         }
         val file = RecordingStore.newRecordingFile(this)
-        val rec = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            MediaRecorder(this)
-        } else {
-            @Suppress("DEPRECATION")
-            MediaRecorder()
-        }
+        val rec = newRecorder()
         try {
             if (withSound) rec.setAudioSource(audioSource)
             rec.setVideoSource(MediaRecorder.VideoSource.SURFACE)
@@ -1266,6 +1261,23 @@ class TeleprompterActivity : AppCompatActivity() {
      */
     internal var measureMic: (Int, Int, Int) -> Int = { source, ms, rate ->
         MicProbe.measure(source, ms, rate)
+    }
+
+    /**
+     * The recorder a clip is captured with.
+     *
+     * A seam, the same shape as the dub screen's player: a recorder that will
+     * not prepare is a state a phone reaches - the encoder refuses the size, or
+     * the microphone has been taken by another app - and a JVM cannot, and the
+     * catch that tells him nothing was recorded is the only place that says so.
+     */
+    internal var newRecorder: () -> MediaRecorder = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            MediaRecorder(this)
+        } else {
+            @Suppress("DEPRECATION")
+            MediaRecorder()
+        }
     }
 
     private fun pickAudioSource(): Int {

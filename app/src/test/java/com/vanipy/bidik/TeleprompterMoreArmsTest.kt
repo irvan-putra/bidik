@@ -240,4 +240,41 @@ class TeleprompterMoreArmsTest {
             intent.component?.className
         )
     }
+
+    /**
+     * A recorder that will not prepare: the encoder refuses the size, or the
+     * microphone has been taken. The clip is not started and the screen says so
+     * rather than leaving the buttons switched to Stop.
+     */
+    @Test
+    fun aRecorderThatWillNotPrepareSaysSo() {
+        val manager = app().getSystemService(android.content.Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+        val chars = org.robolectric.shadows.ShadowCameraCharacteristics.newCameraCharacteristics()
+        val shadowChars = org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowCameraCharacteristics>(chars)
+        shadowChars.set(android.hardware.camera2.CameraCharacteristics.SENSOR_ORIENTATION, 90)
+        shadowChars.set(android.hardware.camera2.CameraCharacteristics.LENS_FACING,
+            android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT)
+        shadowOf(manager).addCamera("0", chars)
+        val activity = screen(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        val open = TeleprompterActivity::class.java.getDeclaredMethod("openCamera")
+        open.isAccessible = true
+        open.invoke(activity)
+        idle(activity)
+        activity.newRecorder = {
+            object : android.media.MediaRecorder() {
+                override fun prepare() {
+                    throw IllegalStateException("the encoder refused the size")
+                }
+            }
+        }
+
+        val start = TeleprompterActivity::class.java.getDeclaredMethod("startRecording")
+        start.isAccessible = true
+        start.invoke(activity)
+
+        assertEquals("the recorder would not start", status(activity))
+        assertFalse("the screen says it is recording with no recorder",
+            field<Boolean>(activity, "recording"))
+        assertEquals(View.VISIBLE, field<View>(activity, "startBtn").visibility)
+    }
 }
