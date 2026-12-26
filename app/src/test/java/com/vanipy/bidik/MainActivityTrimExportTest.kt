@@ -194,6 +194,41 @@ class MainActivityTrimExportTest {
     }
 
     @Test
+    fun aGifThatIsBuiltButNotWrittenSaysSo() {
+        val activity = screen()
+        // The encoder reports success but leaves nothing on disk: the screen
+        // must say the file could not be put in place, not that it saved.
+        activity.gifExport = { _, _, _, _, _, _ ->
+            GifExporter.Outcome(frames = 10, width = 64, height = 36, bytes = 0, durationMs = 300L)
+        }
+        openTrim(activity)
+        setSpan("0", "300")
+
+        button("Export GIF").performClick()
+        idle()
+
+        assertTrue("an empty GIF was reported as saved: ${texts()}",
+            texts().any { it.contains("could not move the GIF into place") })
+    }
+
+    @Test
+    fun anMp4ThatIsCutButNotWrittenSaysSo() {
+        val activity = screen()
+        activity.trimMp4 = { _, _, _, _, _, _ ->
+            Mp4Trimmer.Result(actualStartMs = 0L, durationMs = 10_000L,
+                videoSamples = 300, audioSamples = 0)
+        }
+        openTrim(activity)
+        setSpan("0", "300")
+
+        button("Export MP4").performClick()
+        idle()
+
+        assertTrue("an empty MP4 was reported as saved: ${texts()}",
+            texts().any { it.contains("could not move the video into place") })
+    }
+
+    @Test
     fun anMp4CutThatIsSavedIsNamedOnScreen() {
         val activity = screen()
         activity.trimMp4 = { _, _, _, partial, _, _ ->
