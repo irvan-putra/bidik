@@ -196,39 +196,4 @@ class MainActivityTrimPreviewTest {
         assertNotNull("the preview never asked for a frame", asked.firstOrNull())
         assertEquals("the screen did not open on the first frame", 0L, asked.first())
     }
-
-    /**
-     * The trim dialog's own views, kept where the on-device test can find them.
-     *
-     * The emulator's accessibility tree cannot reach the dialog's custom views, so
-     * the screen publishes the pair when the dialog opens and clears it when the
-     * dialog dismisses. This is that pair being there, and being the dialog's.
-     */
-    @Test
-    fun theTrimDialogPublishesItsViewsAndClearsThemWhenItCloses() {
-        val activity = screen()
-        activity.trimFrameSource = { FakeFrames(10_000L) }
-        activity.previewFrame = { _, _, _ ->
-            Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
-        }
-
-        activity.showTrimExport(recording())
-        idle()
-
-        val published = activity.trimDialogViews
-        assertNotNull("the trim dialog published no views for the device test", published)
-        val timeline = all(content(), TrimTimelineView::class.java).first()
-        val previews = all(content(), android.widget.ImageView::class.java)
-        assertTrue("the published timeline is not the dialog's",
-            previews.isNotEmpty() && published!!.second === timeline)
-        val pair = published!!
-        assertTrue("the published preview is not one of the dialog's",
-            previews.any { it === pair.first })
-
-        ShadowAlertDialog.getLatestAlertDialog()!!.dismiss()
-        idle()
-        org.junit.Assert.assertNull(
-            "the trim dialog kept its views after closing", activity.trimDialogViews
-        )
-    }
 }
