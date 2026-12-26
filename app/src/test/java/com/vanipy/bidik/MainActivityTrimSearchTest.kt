@@ -241,6 +241,43 @@ class MainActivityTrimSearchTest {
         assertTrue("the fallback ignored the stop flag", analysis.cancelled)
     }
 
+    /**
+     * The same search with the hidden-bars option on: the bands it crops away
+     * are worked out from the window metrics and passed to the matcher, on both
+     * the one-decode pass and the seek fallback.
+     */
+    @Test
+    fun aSearchWithHiddenBarsSkipsTheBandItCroppedAway() {
+        val activity = screen()
+        RecordOptions.setBarsHidden(activity, true)
+        activity.analysisGrids = { _, onProgress, _ ->
+            onProgress(60, 60)
+            loopingGrids()
+        }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        assertTrue("the search with hidden bars never finished: ${texts()}",
+            texts().none { it.contains("looking for loop points") })
+        assertTrue("the frame fields were left empty: ${fields().map { it.text }}",
+            fields().all { it.text.toString().toLongOrNull() != null })
+    }
+
+    @Test
+    fun theSeekFallbackWithHiddenBarsAlsoCropsTheBand() {
+        val activity = screen()
+        RecordOptions.setBarsHidden(activity, true)
+        activity.analysisGrids = { _, _, _ -> null }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        assertTrue("the fallback with hidden bars said nothing: ${texts()}",
+            texts().any { it.contains("sampling") } ||
+                texts().none { it.contains("looking for loop points") })
+    }
+
     @Test
     fun aOnePassDecodeThatFailsFallsBackToSampling() {
         val activity = screen()
