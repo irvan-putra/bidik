@@ -422,6 +422,75 @@ class DubActivityArmsTest {
     }
 
     @Test
+    fun aPictureThatNeverStartsMovingIsReported() {
+        val activity = open()
+        setField(activity, "playing", true)
+        setField(activity, "playStartedAt", android.os.SystemClock.elapsedRealtime() - 5_000)
+        activity.positionSource = { 0L }
+
+        call(activity, "refreshTime")
+
+        assertTrue("a stuck picture was not reported: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("picture is not moving"))
+    }
+
+    @Test
+    fun aPictureThatIsMovingIsNotReportedAsStuck() {
+        val activity = open()
+        setField(activity, "playing", true)
+        setField(activity, "playStartedAt", android.os.SystemClock.elapsedRealtime() - 5_000)
+        activity.positionSource = { 1_200L }
+
+        call(activity, "refreshTime")
+
+        assertFalse("a moving picture was reported as stuck: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("picture is not moving"))
+    }
+
+    @Test
+    fun aPictureThatHasOnlyJustStartedIsNotYetStalled() {
+        val activity = open()
+        setField(activity, "playing", true)
+        setField(activity, "playStartedAt", android.os.SystemClock.elapsedRealtime())
+        activity.positionSource = { 0L }
+
+        call(activity, "refreshTime")
+
+        assertFalse("a picture that just started was called stalled: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("picture is not moving"))
+    }
+
+    @Test
+    fun aStallIsReportedWithoutAPictureSurface() {
+        val activity = open()
+        setField(activity, "playing", true)
+        setField(activity, "playStartedAt", android.os.SystemClock.elapsedRealtime() - 5_000)
+        setField(activity, "surfaceAttached", false)
+        activity.positionSource = { 0L }
+
+        call(activity, "refreshTime")
+
+        assertTrue("a stall with no picture surface was not reported: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("picture is not moving"))
+        assertTrue("the log line did not say there was no surface",
+            DiagLog.exportText(app()).contains("surface=none"))
+    }
+
+    @Test
+    fun aStallIsReportedOnlyOnce() {
+        val activity = open()
+        setField(activity, "playing", true)
+        setField(activity, "playStartedAt", android.os.SystemClock.elapsedRealtime() - 5_000)
+        activity.positionSource = { 0L }
+        call(activity, "refreshTime")
+        val first = activity.statusTextForTest()
+
+        call(activity, "refreshTime")
+
+        assertEquals("the stall was reported twice", first, activity.statusTextForTest())
+    }
+
+    @Test
     fun theIdleMeterIsNotStartedTwice() {
         val activity = open()
 

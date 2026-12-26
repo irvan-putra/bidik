@@ -1,6 +1,7 @@
 package com.vanipy.bidik
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,6 +82,16 @@ class DubVideoFitTest {
         val fit = DubVideoFit.fit(1080, 1920, 1920, 1080, rotationDegrees = 270)!!
         assertEquals(1f, fit.scaleX, 0.0001f)
         assertEquals(1f, fit.scaleY, 0.0001f)
+    }
+
+    /** Every rotation a file can report, through the same box. */
+    @Test
+    fun everyRotationIsAnswered() {
+        listOf(0, 90, 180, 270).forEach { degrees ->
+            val fit = DubVideoFit.fit(1920, 1080, 1080, 1920, degrees)
+            assertNotNull("rotation $degrees produced no fit", fit)
+            assertEquals("rotation $degrees was not carried", degrees, fit!!.rotationDegrees)
+        }
     }
 
     @Test
