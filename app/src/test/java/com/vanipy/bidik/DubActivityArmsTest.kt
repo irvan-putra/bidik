@@ -1,0 +1,201 @@
+package com.vanipy.bidik
+
+import android.Manifest
+import android.app.Application
+import android.content.Intent
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowMediaPlayer
+import java.io.File
+
+/**
+ * The dub screen's guards: what it does when a control is asked for at a moment
+ * it cannot honour - while a save is running, before the player is open, during
+ * the countdown, while the microphone sweep still holds the microphone, and
+ * with no take in the spool.
+ */
+@RunWith(RobolectricTestRunner::class)
+class DubActivityArmsTest {
+
+    private fun app(): Application = ApplicationProvider.getApplicationContext()
+
+    private fun open(name: String = "take.mp4"): DubActivity {
+        val dir = RecordingStore.dir(app())
+        dir.mkdirs()
+        val mp4 = File(dir, name).apply { writeBytes(ByteArray(2_048) { it.toByte() }) }
+        shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        ShadowMediaPlayer.addMediaInfo(
+            org.robolectric.shadows.util.DataSource.toDataSource(mp4.absolutePath),
+            ShadowMediaPlayer.MediaInfo(20_000, 0)
+        )
+        val intent = Intent(app(), DubActivity::class.java).putExtra(DubActivity.EXTRA_SOURCE, mp4.name)
+        val activity = Robolectric.buildActivity(DubActivity::class.java, intent).setup().get()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        return activity
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> field(activity: DubActivity, name: String): T {
+        val f = DubActivity::class.java.getDeclaredField(name)
+        f.isAccessible = true
+        return f.get(activity) as T
+    }
+
+    private fun setField(activity: DubActivity, name: String, value: Any?) {
+        val f = DubActivity::class.java.getDeclaredField(name)
+        f.isAccessible = true
+        f.set(activity, value)
+    }
+
+    private fun call(activity: DubActivity, name: String): Any? {
+        val m = DubActivity::class.java.getDeclaredMethod(name)
+        m.isAccessible = true
+        return m.invoke(activity)
+    }
+
+    private fun callWithPeak(activity: DubActivity, name: String, peak: Int) {
+        val m = DubActivity::class.java.getDeclaredMethod(name, Int::class.javaPrimitiveType)
+        m.isAccessible = true
+        m.invoke(activity, peak)
+    }
+
+    @Test
+    fun refreshingTheStatusWhileASaveRunsLeavesItAlone() {
+        val activity = open()
+        call(activity, "refreshStatus")
+        val before = activity.statusTextForTest()
+        setField(activity, "saving", true)
+
+        call(activity, "refreshStatus")
+
+        assertEquals("the status line was rewritten during a save", before, activity.statusTextForTest())
+    }
+
+    @Test
+    fun playIsIgnoredWhileASaveRuns() {
+        val activity = open()
+        setField(activity, "saving", true)
+
+        activity.togglePlayForTest()
+
+        assertFalse("play started during a save", field<Boolean>(activity, "playing"))
+    }
+
+    @Test
+    fun playWithNoPlayerOpenDoesNothing() {
+        val activity = open()
+        setField(activity, "player", null)
+        val before = activity.statusTextForTest()
+
+        activity.togglePlayForTest()
+
+        assertFalse("play started with no player", field<Boolean>(activity, "playing"))
+        assertEquals("the screen said something about a player it does not have",
+            before, activity.statusTextForTest())
+    }
+
+    @Test
+    fun playDuringTheCountdownIsIgnored() {
+        val activity = open()
+        activity.showCountdownForTest(3)
+
+        activity.togglePlayForTest()
+
+        assertFalse("play started while the countdown was running", field<Boolean>(activity, "playing"))
+    }
+
+    @Test
+    fun theMicrophoneProbeStopsWhenItIsAborted() {
+        val activity = open()
+        var measured = 0
+        activity.measureMic = { _, _, _ ->
+            measured++
+            0
+        }
+        setField(activity, "probeAbort", true)
+
+        call(activity, "probeWithoutPlayer")
+
+        assertEquals("the probe kept measuring after it was aborted", 0, measured)
+    }
+
+    @Test
+    fun theMicrophoneProbeMeasuresBothSourcesWhenItIsNotAborted() {
+        val activity = open()
+        var measured = 0
+        activity.measureMic = { _, _, _ ->
+            measured++
+            0
+        }
+
+        call(activity, "probeWithoutPlayer")
+
+        assertTrue("the probe measured nothing when it was free to run", measured > 0)
+    }
+
+    @Test
+    fun recordingWithNoTakeInTheSpoolSaysNo() {
+        val activity = open()
+        setField(activity, "spool", null)
+
+        val started = call(activity, "startRecorder") as Boolean
+
+        assertFalse("a recorder was opened with no spool to write into", started)
+    }
+
+    @Test
+    fun recordingWhileTheSweepRunsAbortsTheSweepFirst() {
+        val activity = open()
+        setField(activity, "probeRunning", true)
+        setField(activity, "probeAbort", false)
+
+        call(activity, "startRecorder")
+
+        assertTrue("the sweep was left running while a take started",
+            field<Boolean>(activity, "probeAbort"))
+    }
+
+    @Test
+    fun aSilentTakeIsAnnouncedAndALoudOneIsNot() {
+        val activity = open()
+        call(activity, "refreshStatus")
+        val before = activity.statusTextForTest()
+
+        callWithPeak(activity, "announceSilentTake", 4_000)
+        assertEquals("a loud take was announced as silent", before, activity.statusTextForTest())
+
+        callWithPeak(activity, "announceSilentTake", 0)
+        assertNotEquals("a silent take was not announced", before, activity.statusTextForTest())
+        assertTrue("the announcement did not say the take was silent: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("almost nothing"))
+    }
+
+    @Test
+    fun theMeterFieldsAreEmptyBeforeTheScreenIsBuilt() {
+        val activity = Robolectric.buildActivity(DubActivity::class.java).get()
+
+        assertEquals("", activity.meterNoteForTest())
+        assertEquals("", activity.meterLabelForTest())
+        assertEquals(-1, activity.meterPeakPercentForTest())
+    }
+
+    @Test
+    fun theIdleMeterIsNotStartedTwice() {
+        val activity = open()
+
+        call(activity, "startIdleMeter")
+        val first = field<Any?>(activity, "meterRunner")
+        call(activity, "startIdleMeter")
+
+        assertTrue("the idle meter was replaced by a second start",
+            first === field<Any?>(activity, "meterRunner"))
+    }
+}
