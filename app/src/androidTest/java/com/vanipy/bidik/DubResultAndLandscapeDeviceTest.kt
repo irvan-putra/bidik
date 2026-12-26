@@ -60,6 +60,46 @@ class DubResultAndLandscapeDeviceTest {
     }
 
     /**
+     * The input devices the dub screen logs.
+     *
+     * The default deviceDetails seam maps every input device the phone reports
+     * into a log line. On the JVM that list is always empty, so the map body
+     * never runs there and no line is written; this is the route that hands it
+     * real devices. The assertion is the line, not a count of devices - a phone
+     * that reports no input at all is a different problem, and the log's own
+     * verdict line is what would say so.
+     */
+    @Test
+    fun theDubScreenLogsTheInputsThePhoneReports() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = RecordingStore.dir(context).apply { mkdirs() }
+        val source = File(dir, "device-dub-inputs.mp4")
+        if (!source.exists()) source.writeBytes(ByteArray(4_096))
+        val before = DiagLog.tail(context)
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            device.wait(Until.hasObject(By.text("device-dub-inputs.mp4")), 10_000)
+            val dub = device.wait(Until.findObject(By.text("Dub")), 5_000)
+            assertNotNull("the home screen offered no Dub action", dub)
+            dub!!.click()
+            assertTrue("the dub screen did not open",
+                device.wait(Until.hasObject(By.text("Save dub")), 10_000))
+
+            // The probe runs on its own thread, so this waits for the line
+            // rather than for a fixed time after the screen opened.
+            val deadline = System.currentTimeMillis() + 20_000
+            var tail = ""
+            while (System.currentTimeMillis() < deadline) {
+                tail = DiagLog.tail(context)
+                if (tail.contains("mic_input") && tail != before) break
+                Thread.sleep(200)
+            }
+            assertTrue("the dub screen never logged the phone's inputs",
+                tail.contains("mic_input"))
+        }
+    }
+
+    /**
      * The landscape preview shape.
      *
      * To run it, the camera has to report a landscape size while the screen is
