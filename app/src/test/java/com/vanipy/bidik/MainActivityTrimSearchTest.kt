@@ -127,6 +127,41 @@ class MainActivityTrimSearchTest {
     }
 
     @Test
+    fun theSearchAsksForItsProgressAndItsStopFlag() {
+        val activity = screen()
+        var reported = false
+        var stopAsked = false
+        activity.analysisGrids = { _, onProgress, shouldStop ->
+            onProgress(10, 60)
+            reported = true
+            shouldStop()
+            stopAsked = true
+            loopingGrids()
+        }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        assertTrue("the search never reported progress", reported)
+        assertTrue("the search never asked whether to stop", stopAsked)
+        assertTrue("the progress it reported was not shown: ${texts()}",
+            texts().any { it.contains("loop") || it.contains("frames") })
+    }
+
+    @Test
+    fun theFallbackReportsItsSamplingProgress() {
+        val activity = screen()
+        activity.analysisGrids = { _, _, _ -> null }
+        activity.analysisSource = { FakeFrames() }
+        var seen = false
+        activity.showTrimExport(recording())
+        idle()
+        seen = texts().any { it.contains("sampling") || it.contains("loop") }
+
+        assertTrue("the fallback reported nothing about its sampling: ${texts()}", seen)
+    }
+
+    @Test
     fun skippingTheSearchWhileItRunsSaysSo() {
         val activity = screen()
         activity.analysisGrids = { _, onProgress, _ ->

@@ -151,7 +151,10 @@ class MainActivityTrimExportTest {
     @Test
     fun aGifExportThatIsSavedIsNamedOnScreen() {
         val activity = screen()
-        activity.gifExport = { _, _, _, partial, _, _ ->
+        var stopAsked = false
+        activity.gifExport = { _, _, _, partial, _, shouldStop ->
+            shouldStop()
+            stopAsked = true
             partial.writeBytes(ByteArray(8))
             GifExporter.Outcome(frames = 10, width = 64, height = 36, bytes = 8, durationMs = 300L)
         }
@@ -161,6 +164,7 @@ class MainActivityTrimExportTest {
         button("Export GIF").performClick()
         idle()
 
+        assertTrue("the export never asked whether it should stop", stopAsked)
         assertTrue("the saved GIF was not named: ${texts()}",
             texts().any { it.startsWith("saved ") && it.contains("64x36") })
     }

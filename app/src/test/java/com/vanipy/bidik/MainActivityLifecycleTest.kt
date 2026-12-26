@@ -5,6 +5,7 @@ import android.os.Looper
 import kotlinx.coroutines.isActive
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,6 +107,21 @@ class MainActivityLifecycleTest {
             assertTrue("exit reason $reason was not recorded as $name",
                 log.contains("exit=$name"))
         }
+    }
+
+    /**
+     * The exit-reason read must never break the app: give the screen a system
+     * service that is not the one it asks for, and it has to open anyway.
+     */
+    @Test
+    fun aBrokenSystemServiceDoesNotStopTheScreenFromOpening() {
+        shadowOf(app()).setSystemService(
+            android.content.Context.ACTIVITY_SERVICE, "not an activity manager"
+        )
+
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+
+        assertNotNull("the screen did not open with a broken system service", activity)
     }
 
     @Test
