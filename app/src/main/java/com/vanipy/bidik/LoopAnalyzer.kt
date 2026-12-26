@@ -103,15 +103,19 @@ object LoopAnalyzer {
         fun window(centerMs: Long): List<LoopFinder.Frame> = all.filter {
             it.timeMs >= centerMs - REFINE_WINDOW_MS && it.timeMs <= centerMs + REFINE_WINDOW_MS
         }
+        // Both windows hold the frame at the coarse endpoint itself: every
+        // candidate is built from frames in this same list, so window() cannot
+        // come back empty and there is no empty state here to answer. That also
+        // means the best-start loop always has a frame to take, so it starts
+        // from the first one rather than from a null the loop can never leave.
         val startW = window(coarse.startMs)
         val endW = window(coarse.endMs)
-        if (startW.isEmpty() || endW.isEmpty()) return null
-        // minBy, not minByOrNull: endW was checked non-empty two lines up, so
+        // minBy, not minByOrNull: endW holds at least the endpoint frame, so
         // the null arm of minByOrNull is a branch no input can reach.
         val endAnchor = endW.minBy {
             Math.abs(it.timeMs - coarse.endMs)
         }
-        var bestStart: LoopFinder.Frame? = null
+        var bestStart: LoopFinder.Frame = startW.first()
         var bestStartSeam = -1.0
         for (f in startW) {
             val seam = LoopFinder.similarity(f, endAnchor, weights)
@@ -120,7 +124,7 @@ object LoopAnalyzer {
                 bestStart = f
             }
         }
-        val start = bestStart ?: return null
+        val start = bestStart
         var best: LoopFinder.Candidate? = null
         for (f in endW) {
             if (f.timeMs - start.timeMs < LoopFinder.MIN_LOOP_MS) continue
