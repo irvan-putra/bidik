@@ -136,6 +136,16 @@ class MainActivityTrimExportTest {
         assertTrue("the screen did not warn about the wraparound: ${texts()}",
             texts().any { it.contains("does not loop") })
         assertTrue("the export ran before he answered the warning", !exported)
+
+        ShadowAlertDialog.getLatestAlertDialog()!!
+            .getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+
+        assertTrue("exporting anyway did not export", exported)
+        val gifs = File(
+            ApplicationProvider.getApplicationContext<Application>().filesDir, "recordings"
+        ).listFiles()?.filter { it.name.endsWith(".gif") } ?: emptyList()
+        assertTrue("the GIF he chose to export anyway is not on the phone", gifs.isNotEmpty())
     }
 
     @Test
