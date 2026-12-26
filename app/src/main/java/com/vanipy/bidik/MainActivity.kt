@@ -268,6 +268,72 @@ class MainActivity : AppCompatActivity() {
         }
 
     /**
+     * One frame of a recording as a coarse grid, used to compare the first and
+     * last frame of a span before a GIF is exported.
+     *
+     * A seam over [FrameDecoder.frameAt], which needs a real decoder.
+     */
+    internal var seamGrid: (File, Long) -> ByteArray? = { file, timeMs ->
+        FrameDecoder.frameAt(
+            file.absolutePath, timeMs * 1000L, 320, FrameDecoder.PRIORITY_EXPORT
+        )?.let { LoopSampler.gridOf(it) }
+    }
+
+    /**
+     * The GIF itself: source, span, target, progress, a stop check.
+     *
+     * A seam over [GifExporter.export], which decodes and encodes real frames.
+     */
+    internal var gifExport:
+        (File, Long, Long, File, ExportProgress, () -> Boolean) -> GifExporter.Outcome =
+        { file, startMs, endMs, partial, progress, shouldStop ->
+            GifExporter.export(
+                file, startMs, endMs, partial,
+                progress = progress,
+                decodeFrameAt = { timeUs ->
+                    FrameDecoder.frameAt(
+                        file.absolutePath, timeUs,
+                        GifExporter.DEFAULT_MAX_WIDTH,
+                        FrameDecoder.PRIORITY_EXPORT
+                    )
+                },
+                shouldStop = shouldStop
+            )
+        }
+
+    /**
+     * The copy-cut MP4 export: source, span, target, a stop check, progress.
+     *
+     * A seam over [Mp4Trimmer.trim], which copies a real container.
+     */
+    internal var trimMp4:
+        (File, Long, Long, File, () -> Boolean, ExportProgress) -> Mp4Trimmer.Result =
+        { file, startMs, endMs, partial, shouldStop, progress ->
+            Mp4Trimmer.trim(
+                file, startMs, endMs, partial,
+                shouldStop = shouldStop,
+                progress = progress
+            )
+        }
+
+    /**
+     * The frame-exact MP4 export: the same, plus a per-frame callback.
+     *
+     * A seam over [Mp4ExactTrimmer.trim], which decodes and re-encodes.
+     */
+    internal var trimMp4Exact: (
+        File, Long, Long, File, () -> Boolean, ExportProgress, (Int, Int) -> Unit
+    ) -> Mp4ExactTrimmer.Result =
+        { file, startMs, endMs, partial, shouldStop, progress, onFrame ->
+            Mp4ExactTrimmer.trim(
+                file, startMs, endMs, partial,
+                shouldStop = shouldStop,
+                progress = progress,
+                onFrame = onFrame
+            )
+        }
+
+    /**
      * The frames the trim screen shows and searches: a duration, a frame at a
      * time, and a close.
      *
@@ -919,14 +985,8 @@ class MainActivity : AppCompatActivity() {
             exportBtn.isEnabled = false
             state.text = "checking the loop wraparound..."
             scope.launch(kotlinx.coroutines.Dispatchers.Default) {
-                val a = FrameDecoder.frameAt(
-                    file.absolutePath, startMs * 1000L, 320,
-                    FrameDecoder.PRIORITY_EXPORT
-                )?.let { LoopSampler.gridOf(it) }
-                val b = FrameDecoder.frameAt(
-                    file.absolutePath, endMs * 1000L, 320,
-                    FrameDecoder.PRIORITY_EXPORT
-                )?.let { LoopSampler.gridOf(it) }
+                val a = seamGrid(file, startMs)
+                val b = seamGrid(file, endMs)
                 val seam = if (a != null && b != null) {
                     LoopFinder.seamScore(
                         LoopFinder.Frame(startMs, LoopAnalyzer.GRID_W, LoopAnalyzer.GRID_H, a),
@@ -982,10 +1042,8 @@ class MainActivity : AppCompatActivity() {
                 try {
                     partial.delete()
                     if (exactBox.isChecked) {
-                        val outcome = Mp4ExactTrimmer.trim(file, startMs, endMs, partial,
-                            shouldStop = { exportCancelled.get() },
-                            progress = progress,
-                            onFrame = { frame, total ->
+                        val outcome = trimMp4Exact(file, startMs, endMs, partial,
+                            { exportCancelled.get() }, progress) { frame, total ->
                                 // A checkpoint every 20 frames, with heap use,
                                 // so a process kill mid-export leaves the last
                                 // frame reached and the memory trend in the log.
@@ -995,7 +1053,7 @@ class MainActivity : AppCompatActivity() {
                                         detail = "frame=$frame of $total heap=" +
                                             "${(rt.totalMemory() - rt.freeMemory()) shr 20} of ${rt.maxMemory() shr 20}")
                                 }
-                            })
+                        }
                         if (!partial.renameTo(target) || target.length() <= 0) {
                             partial.delete()
                             throw java.io.IOException("could not move the video into place")
@@ -1017,9 +1075,10 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         progress.plan(listOf("copying video without re-encoding"))
                         progress.advance()
-                        val outcome = Mp4Trimmer.trim(file, startMs, endMs, partial,
-                            shouldStop = { exportCancelled.get() },
-                            progress = progress)
+                        val outcome = trimMp4(
+                            file, startMs, endMs, partial,
+                            { exportCancelled.get() }, progress
+                        )
                         if (!partial.renameTo(target) || target.length() <= 0) {
                             partial.delete()
                             throw java.io.IOException("could not move the video into place")
@@ -1157,16 +1216,9 @@ class MainActivity : AppCompatActivity() {
             val partial = java.io.File(cacheDir, target.name + ".part")
             try {
                 partial.delete()
-                val outcome = GifExporter.export(file, startMs, endMs, partial,
-                    progress = progress,
-                    decodeFrameAt = { timeUs ->
-                        FrameDecoder.frameAt(
-                            file.absolutePath, timeUs,
-                            GifExporter.DEFAULT_MAX_WIDTH,
-                            FrameDecoder.PRIORITY_EXPORT
-                        )
-                    },
-                    shouldStop = { exportCancelled.get() })
+                val outcome = gifExport(
+                    file, startMs, endMs, partial, progress
+                ) { exportCancelled.get() }
                 if (!partial.renameTo(target) || outcome.bytes <= 0) {
                     partial.delete()
                     throw java.io.IOException("could not move the GIF into place")
