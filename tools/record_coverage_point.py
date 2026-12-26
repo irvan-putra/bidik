@@ -60,6 +60,11 @@ def main(argv=None):
         return 2
     api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 
+    if not os.path.exists(args.point):
+        # A coverage run that measured nothing - no report to read - uploads no artifact, and that
+        # is not a failure of the recorder. Anything else about the file is.
+        print("record_coverage_point: this run uploaded no point, so nothing is recorded")
+        return 0
     try:
         with open(args.point, encoding="utf-8") as f:
             incoming = json.load(f)
