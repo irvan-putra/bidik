@@ -74,36 +74,6 @@ class MainActivityLifecycleTest {
             DiagLog.exportText(app()).contains("interrupted"))
     }
 
-    @Test
-    fun theReasonTheLastProcessDiedIsRecorded() {
-        val manager = app().getSystemService(android.content.Context.ACTIVITY_SERVICE)
-            as android.app.ActivityManager
-        shadowOf(manager).addApplicationExitInfo(
-            app().packageName, 1234, android.app.ApplicationExitInfo.REASON_LOW_MEMORY, 100
-        )
-
-        Robolectric.buildActivity(MainActivity::class.java).setup()
-
-        val log = DiagLog.exportText(app())
-        assertTrue("the previous exit was not recorded: $log",
-            log.contains("previous_exit") && log.contains("exit=low_memory"))
-    }
-
-    @Test
-    fun anExitReasonTheAppDoesNotKnowIsRecordedAsOther() {
-        val manager = app().getSystemService(android.content.Context.ACTIVITY_SERVICE)
-            as android.app.ActivityManager
-        shadowOf(manager).addApplicationExitInfo(
-            app().packageName, 4321, 999, 100
-        )
-
-        Robolectric.buildActivity(MainActivity::class.java).setup()
-
-        val log = DiagLog.exportText(app())
-        assertTrue("an unknown exit reason was not recorded: $log",
-            log.contains("previous_exit") && log.contains("exit=other"))
-    }
-
     /** Every reason Android reports, and the name the log gives it. */
     @Test
     fun everyExitReasonAndroidReportsIsNamed() {
@@ -121,7 +91,10 @@ class MainActivityLifecycleTest {
             android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE to "initialization_failure",
             android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED to "dependency_died",
             android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE to "permission_change",
-            android.app.ApplicationExitInfo.REASON_EXIT_SELF to "exit_self"
+            android.app.ApplicationExitInfo.REASON_EXIT_SELF to "exit_self",
+            // A reason this build of Android does not know: the mapping's own
+            // default arm, which is what a future release would land in.
+            999 to "other"
         )
 
         reasons.forEach { (reason, name) ->
