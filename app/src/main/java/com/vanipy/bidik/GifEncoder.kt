@@ -241,7 +241,12 @@ object GifEncoder {
                 // width: the decoder adds its entries one code behind
                 // the encoder, so the code that makes the decoder grow
                 // is still emitted at the old width.
-                if (nextCode == (1 shl codeSize) + 1 && codeSize < 12) {
+                //
+                // No "still under 12 bits" check: the dictionary is reset at
+                // MAX_DICT_SIZE (4096, twelve bits) in the next statement, so
+                // the code width cannot reach 13. That bound is what keeps this
+                // true, and it is one constant.
+                if (nextCode == (1 shl codeSize) + 1) {
                     codeSize++
                 }
                 if (nextCode >= MAX_DICT_SIZE) {
