@@ -209,4 +209,41 @@ class TrimTimelineTouchArmsTest {
         assertEquals("the drag target was left set", TrimTimelineView.DRAG_NONE,
             field<Int>(view, "dragTarget"))
     }
+
+    /** A load whose clip was cleared before the thread ran keeps nothing. */
+    @Test
+    fun aLoadWhoseClipWasClearedKeepsNothing() {
+        val view = strip()
+        view.setSource(Frames(wideFrame()))
+        view.layout(0, 0, 540, 96)
+        setField(view, "selection", null)
+
+        sizeChanged(view, 540, 96, 0, 0)
+        Thread.sleep(150)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertTrue("a load with no clip kept thumbnails",
+            (field<HashMap<Int, Bitmap>>(view, "thumbs")).isEmpty())
+    }
+
+    /** A thumbnail that was already recycled is not recycled again. */
+    @Test
+    fun aRecycledThumbnailInTheStripIsNotRecycledTwice() {
+        val view = strip()
+        view.setSource(Frames(wideFrame()))
+        view.layout(0, 0, 540, 96)
+        val recycled = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        recycled.recycle()
+        field<HashMap<Int, Bitmap>>(view, "thumbs")[0] = recycled
+
+        sizeChanged(view, 540, 96, 0, 0)
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            if (field<Int>(view, "slotCount") > 0) break
+        }
+
+        assertTrue("the strip loaded nothing", field<Int>(view, "slotCount") > 0)
+    }
 }
