@@ -85,6 +85,14 @@ class TeleprompterScreenArmsTest {
     private fun status(activity: TeleprompterActivity): String =
         field<TextView>(activity, "statusLine").text.toString()
 
+    /**
+     * Runs the work the camera and the screen have queued: this thread's, then
+     * the camera thread's, then this one again for what that posted back.
+     *
+     * The camera opens on its own thread, so a test that starts an open and
+     * reads the device without this sees no camera even though the open is
+     * under way.
+     */
     private fun idle(activity: TeleprompterActivity) {
         shadowOf(Looper.getMainLooper()).idle()
         field<HandlerThread?>(activity, "cameraThread")?.let { shadowOf(it.looper).idle() }
@@ -137,9 +145,12 @@ class TeleprompterScreenArmsTest {
 
     @Test
     fun anAllowedCameraPermissionOpensTheCamera() {
-        val activity = screen(Manifest.permission.CAMERA)
+        val activity = screen(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
 
         activity.onCameraPermissionAnswer(cameraAllowed = true)
+        // The camera opens on its own thread: the answer starts the open, and
+        // the device arrives after the camera thread has run.
+        idle(activity)
 
         assertNotNull(
             "the allowed camera was not opened; status=${status(activity)} " +
@@ -223,6 +234,17 @@ class TeleprompterScreenArmsTest {
         assertNotNull("the camera was not opened at all", field<Any?>(activity, "camera"))
         assertNull("a session was configured over a surface with no buffer",
             field<Any?>(activity, "session"))
+    }
+
+    /** The camera that is there but will not feed the preview says so. */
+    @Test
+    fun aPreviewThatWillNotConfigureSaysTheCameraWouldNotStart() {
+        val activity = screen(Manifest.permission.CAMERA)
+
+        activity.onPreviewConfigureFailed()
+        idle(activity)
+
+        assertEquals("the camera would not start", status(activity))
     }
 
     @Test
