@@ -71,8 +71,14 @@ jobs:
           key: ${{ runner.os }}-gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'build.gradle', 'app/build.gradle', 'settings.gradle') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
+      # The tests, then the report, then the gate, each judging what it found. The report used to
+      # ride in the same Gradle invocation as the tests, so a failing suite produced no report and
+      # the recorder had nothing to read.
       - name: Unit tests under coverage
-        run: ./gradlew :app:testDebugUnitTest :app:jacocoTestReport
+        run: ./gradlew :app:testDebugUnitTest
+      - name: The JaCoCo report, whatever the tests did
+        if: always()
+        run: ./gradlew :app:jacocoTestReport
       # A counter that moves between two runs of one commit is a test that
       # depends on something it does not control. The gate compares this run's
       # report against the previous completed run for the same head SHA; with
@@ -107,6 +113,7 @@ jobs:
           echo "previous=$RUNNER_TEMP/previous/jacocoTestReport.xml" >> "$GITHUB_OUTPUT"
 
       - name: JVM coverage gate
+        if: always()
         # 100% of instructions, branches, functions and lines for every file no
         # device API is needed for. Files that need a codec, MediaProjection,
         # AudioRecord or JNI are listed in tools/device-only.txt and are checked
