@@ -125,4 +125,28 @@ class DubRecorderContractTest {
         assertTrue("the supplied microphone is the one that ran", mic.starts == 1)
         assertTrue("and the one that was released", mic.released == 1)
     }
+
+    /**
+     * A stop whose wait is interrupted. The screen can be torn down while the
+     * recorder is still waiting for its thread, and the recorder has to let go
+     * of the microphone even then - the interrupt ends the wait, not the clean-up.
+     */
+    @Test
+    fun aStopWhoseWaitIsInterruptedStillLetsGoOfTheMicrophone() {
+        val mic = FakeMic()
+        val r = recorder(mic)
+        r.prepare()
+        r.start()
+        awaitFirstRead(mic)
+
+        Thread.currentThread().interrupt()
+        val frames = try {
+            r.stop()
+        } finally {
+            Thread.interrupted()
+        }
+
+        assertEquals("frames were reported for a stop nobody waited for", 0L, frames)
+        assertTrue("the microphone was left open after an interrupted stop", mic.released > 0)
+    }
 }
