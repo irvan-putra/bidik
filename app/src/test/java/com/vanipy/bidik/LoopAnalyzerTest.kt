@@ -215,4 +215,31 @@ class LoopAnalyzerTest {
         assertTrue("a still sequence found a loop", result.candidates.isEmpty())
         assertNull("a still sequence produced a best effort", result.bestEffort)
     }
+
+    @Test
+    fun aFrameThatTwoTicksLandOnIsListedOnce() {
+        // Frames every 50ms, ticks every 20ms: most ticks land on a frame an
+        // earlier tick already took. The sweep lists each frame once, in order.
+        val frames = (0 until 5).map { frameAt(it * 50L, blockCol = it) }
+        val coarse = LoopAnalyzer.coarseSubsample(frames, stepMs = 20L)
+
+        assertEquals("the sweep listed a frame twice", frames.size, coarse.size)
+        for (i in frames.indices) {
+            assertTrue("entry $i is not frame $i", coarse[i] === frames[i])
+        }
+    }
+
+    @Test
+    fun aTickPastTheLastFrameEndsTheScan() {
+        val frames = (0 until 3).map { frameAt(it * 50L, blockCol = it) }
+
+        // Ticks at 0, 50 and 100 all land on a frame; the next tick is past the
+        // last frame's time and ends the sweep.
+        assertEquals(3, LoopAnalyzer.coarseSubsample(frames, stepMs = 50L).size)
+
+        // A step longer than the whole sequence takes the first frame and stops.
+        val one = LoopAnalyzer.coarseSubsample(frames, stepMs = 1_000L)
+        assertEquals("a step past the last frame did not stop the sweep", 1, one.size)
+        assertTrue("the single entry is not the first frame", one[0] === frames[0])
+    }
 }

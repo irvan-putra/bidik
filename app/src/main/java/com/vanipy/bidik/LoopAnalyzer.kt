@@ -49,9 +49,15 @@ object LoopAnalyzer {
      * coarse pass picks the grid nearest each 5fps tick; the refine
      * windows read the full-rate sequence straight from memory.
      */
-    fun analyzeFrames(frames: List<LoopFinder.Frame>): LoopFinder.Result {
-        if (frames.size < 3) return LoopFinder.Result(emptyList(), null)
-        val stepMs = 1000L / COARSE_FPS
+    /**
+     * The 5fps coarse sweep: one frame per tick of [stepMs], nearest in time to
+     * the tick. A tick that lands on the frame the previous tick already took
+     * is not listed twice, and the scan stops at the last frame's time.
+     */
+    internal fun coarseSubsample(
+        frames: List<LoopFinder.Frame>,
+        stepMs: Long
+    ): List<LoopFinder.Frame> {
         val coarse = ArrayList<LoopFinder.Frame>()
         var idx = 0
         var tick = 0L
@@ -66,6 +72,13 @@ object LoopAnalyzer {
             if (coarse.isEmpty() || coarse.last() !== frames[idx]) coarse.add(frames[idx])
             tick++
         }
+        return coarse
+    }
+
+    fun analyzeFrames(frames: List<LoopFinder.Frame>): LoopFinder.Result {
+        if (frames.size < 3) return LoopFinder.Result(emptyList(), null)
+        val stepMs = 1000L / COARSE_FPS
+        val coarse = coarseSubsample(frames, stepMs)
         val coarseResult = LoopFinder.find(coarse)
         // The coarse weights are read before the candidate check, the same way
         // the full-rate path reads its own: a sequence with nothing to weigh
