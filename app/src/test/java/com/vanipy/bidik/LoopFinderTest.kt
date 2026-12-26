@@ -311,4 +311,26 @@ class LoopFinderTest {
         assertNull(LoopFinder.activityWeights(frames))
         assertNull(LoopFinder.seamWeights(frames))
     }
+
+    @Test
+    fun aStillSequenceHasNothingToWeigh() {
+        // Identical frames: every cell's range is zero, so there is no activity
+        // to normalise. Both weight functions have to say so rather than divide
+        // by a total that is not there.
+        val still = (0 until 6).map { frameAt(it * 50L, blockCol = 2) }
+        assertNull("a still sequence produced activity weights", LoopFinder.activityWeights(still))
+        assertNull("a still sequence produced seam weights", LoopFinder.seamWeights(still))
+    }
+
+    @Test
+    fun aSequenceWithNoRowsToCompareFindsNoLoop() {
+        // The skip rows cover the grid, so the whole pass has nothing to match
+        // and must answer no loop rather than guess one.
+        val masked = (0 until 8).map { frameAt(it * 50L, it % 4, skipTopRows = h) }
+        val result = LoopFinder.find(masked)
+
+        assertTrue("a sequence with no rows to compare found a loop: ${result.candidates.size}",
+            result.candidates.isEmpty())
+        assertNull("a sequence with no rows to compare offered a best effort", result.bestEffort)
+    }
 }
