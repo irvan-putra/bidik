@@ -268,6 +268,35 @@ class MainActivity : AppCompatActivity() {
         }
 
     /**
+     * The whole clip decoded once into coarse luma grids, which is what the
+     * loop search matches in memory.
+     *
+     * A seam over [FrameDecoder.gridsForAnalysis], which needs a real decoder.
+     */
+    internal var analysisGrids:
+        (File, (Int, Int) -> Unit, () -> Boolean) -> List<FrameDecoder.TimedGrid>? =
+        { file, onProgress, shouldStop ->
+            FrameDecoder.gridsForAnalysis(
+                file.absolutePath,
+                LoopAnalyzer.GRID_W,
+                LoopAnalyzer.GRID_H,
+                Int.MAX_VALUE,
+                Long.MAX_VALUE,
+                onProgress = onProgress,
+                shouldStop = shouldStop
+            )
+        }
+
+    /**
+     * Where a copy-cut MP4 could start: the container's sync samples, in ms.
+     *
+     * A seam over [Mp4Trimmer.syncPointsMs], which reads a real container.
+     */
+    internal var syncPoints: (File) -> LongArray = { file ->
+        Mp4Trimmer.syncPointsMs(file)
+    }
+
+    /**
      * One frame of a recording as a coarse grid, used to compare the first and
      * last frame of a span before a GIF is exported.
      *
@@ -815,9 +844,9 @@ class MainActivity : AppCompatActivity() {
         // would really start. Read from the container index (no
         // decoder), so this never contends with frame decodes.
         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
-            val syncPoints = Mp4Trimmer.syncPointsMs(file)
+            val points = syncPoints(file)
             launch(kotlinx.coroutines.Dispatchers.Main) {
-                timeline.setSyncPoints(syncPoints)
+                timeline.setSyncPoints(points)
             }
         }
 
@@ -853,14 +882,10 @@ class MainActivity : AppCompatActivity() {
                     state.text = "loop search: $stage $done of $total (${secs}s)..."
                 }
             }
-            val grids = FrameDecoder.gridsForAnalysis(
-                path,
-                LoopAnalyzer.GRID_W,
-                LoopAnalyzer.GRID_H,
-                Int.MAX_VALUE,
-                Long.MAX_VALUE,
-                onProgress = { done, total -> reportProgress("reading frames", done, total) },
-                shouldStop = { searchCancelled.get() }
+            val grids = analysisGrids(
+                file,
+                { done, total -> reportProgress("reading frames", done, total) },
+                { searchCancelled.get() }
             )
             val analysis: LoopAnalyzer.Analysis? = if (grids != null && grids.size >= 3) {
                 reportProgress("comparing", grids.size, grids.size)
