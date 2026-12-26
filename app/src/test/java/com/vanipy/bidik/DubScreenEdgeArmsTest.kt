@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -101,5 +102,30 @@ class DubScreenEdgeArmsTest {
 
         assertTrue("the time line said nothing with a surface attached",
             activity.statusTextForTest().isNotEmpty())
+    }
+
+    @Test
+    fun aStalledPictureSaysSoAndSaysWhetherTheSurfaceIsThere() {
+        val activity = open()
+        setField(activity, "playing", true)
+        setField(activity, "player", null)
+        setField(activity, "stalledReported", false)
+        setField(activity, "surfaceAttached", true)
+        setField(activity, "playStartedAt",
+            android.os.SystemClock.elapsedRealtime() - 10_000L)
+
+        call(activity, "refreshTime")
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("the picture is not moving - the sound is still being recorded",
+            activity.statusTextForTest())
+        assertTrue("the stall was not reported once",
+            field<Boolean>(activity, "stalledReported"))
+
+        // The second refresh must not say it again.
+        val after = activity.statusTextForTest()
+        call(activity, "refreshTime")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("the stall was reported twice", after, activity.statusTextForTest())
     }
 }
