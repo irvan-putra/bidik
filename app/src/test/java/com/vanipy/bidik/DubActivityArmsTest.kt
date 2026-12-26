@@ -491,6 +491,56 @@ class DubActivityArmsTest {
     }
 
     @Test
+    fun savingATakeWithFramesReportsTheDubBackToTheScreenThatOpenedIt() {
+        val activity = open()
+        val spool = DubSpool(File(activity.cacheDir, "take.spool"))
+        spool.writeAt(0L, ShortArray(960) { 100 }, 960)
+        setField(activity, "spool", spool)
+        activity.dubMuxer = { _, _, target, _, onProgress ->
+            onProgress?.invoke(480L, 960L)
+            DubMuxer.Result(
+                durationMs = 100L, videoSamples = 10, audioSamples = 960,
+                gainDb = 4.0, beforeDb = -18.0, afterDb = -6.0
+            )
+        }
+
+        call(activity, "saveDub")
+        repeat(60) {
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(50)
+            if (!field<Boolean>(activity, "saving")) return@repeat
+        }
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertEquals("the dub screen did not report a saved dub",
+            android.app.Activity.RESULT_OK, shadowOf(activity).resultCode)
+        assertTrue("the saved dub's name was not handed back",
+            shadowOf(activity).resultIntent?.getStringExtra(DubActivity.EXTRA_DUBBED) != null)
+        assertTrue("the dub screen did not close after saving", activity.isFinishing)
+    }
+
+    @Test
+    fun aSaveThatFailsSaysTheOriginalIsUntouched() {
+        val activity = open()
+        val spool = DubSpool(File(activity.cacheDir, "take2.spool"))
+        spool.writeAt(0L, ShortArray(960) { 100 }, 960)
+        setField(activity, "spool", spool)
+        activity.dubMuxer = { _, _, _, _, _ -> throw java.io.IOException("the muxer refused") }
+
+        call(activity, "saveDub")
+        repeat(60) {
+            shadowOf(android.os.Looper.getMainLooper()).idle()
+            Thread.sleep(50)
+            if (!field<Boolean>(activity, "saving")) return@repeat
+        }
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertTrue("a failed save did not say the original is untouched: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("could not be saved"))
+        assertFalse("the screen closed after a failed save", activity.isFinishing)
+    }
+
+    @Test
     fun theIdleMeterIsNotStartedTwice() {
         val activity = open()
 
