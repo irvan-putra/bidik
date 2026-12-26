@@ -867,7 +867,6 @@ class TeleprompterActivity : AppCompatActivity() {
     /** The only chrome left while the controls are hidden: a red dot and
      *  the seconds left, so a recording in progress is unmistakable. */
     private fun updateRecBadge(elapsedMs: Long) {
-        if (!::recBadge.isInitialized) return
         if (controlsHidden && recording) {
             recBadge.text = "\u25CF ${TeleprompterScript.secondsLeft(elapsedMs, clipMs)}s"
             recBadge.visibility = View.VISIBLE
@@ -998,7 +997,7 @@ class TeleprompterActivity : AppCompatActivity() {
                     }
 
                     override fun onConfigureFailed(failed: CameraCaptureSession) {
-                        main.post { statusLine.text = "the camera would not start" }
+                        onPreviewConfigureFailed()
                     }
                 },
                 cameraHandler
@@ -1006,6 +1005,16 @@ class TeleprompterActivity : AppCompatActivity() {
         } catch (e: Exception) {
             DiagLog.log(this, "camera", "failed", detail = "category=" + DiagLog.errorCategory(e))
         }
+    }
+
+    /**
+     * The preview session's failure: the camera is there but will not feed the
+     * preview, which a phone reaches and a test cannot - Robolectric's camera
+     * always configures. Its own method so the arm can be read, and the screen
+     * says the same thing it would say on the phone.
+     */
+    internal fun onPreviewConfigureFailed() {
+        main.post { statusLine.text = "the camera would not start" }
     }
 
     /** Three seconds of numbers over the live preview, then the clip starts. */
@@ -1246,12 +1255,25 @@ class TeleprompterActivity : AppCompatActivity() {
      * starts; when neither has a signal the screen says so instead of
      * leaving another silent clip to be discovered afterwards.
      */
+    /**
+     * One measurement of a microphone source: source, milliseconds, sample rate
+     * in, a peak out.
+     *
+     * A seam over [MicProbe.measure], the same shape as the dub screen's. A
+     * JVM's AudioRecord delivers nothing, so every source there measures
+     * silence, and the arm that keeps a working microphone could never run
+     * anywhere but on his phone.
+     */
+    internal var measureMic: (Int, Int, Int) -> Int = { source, ms, rate ->
+        MicProbe.measure(source, ms, rate)
+    }
+
     private fun pickAudioSource(): Int {
         statusLine.text = "checking the microphone"
-        val mic = MicProbe.measure(MediaRecorder.AudioSource.MIC)
+        val mic = measureMic(MediaRecorder.AudioSource.MIC, 200, MicProbe.SAMPLE_RATE)
         DiagLog.log(this, "camera", "mic_probe", detail = "mic_peak=$mic")
         if (MicProbe.hasSignal(mic)) return MediaRecorder.AudioSource.MIC
-        val camcorder = MicProbe.measure(MediaRecorder.AudioSource.CAMCORDER)
+        val camcorder = measureMic(MediaRecorder.AudioSource.CAMCORDER, 200, MicProbe.SAMPLE_RATE)
         DiagLog.log(this, "camera", "mic_probe", detail = "camcorder_peak=$camcorder")
         if (!MicProbe.hasSignal(camcorder)) {
             statusLine.text =
