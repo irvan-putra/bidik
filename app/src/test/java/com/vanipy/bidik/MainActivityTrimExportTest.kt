@@ -286,6 +286,20 @@ class MainActivityTrimExportTest {
     }
 
     @Test
+    fun anMp4ExportThatRunsOutOfMemorySaysToPickAShorterSpan() {
+        val activity = screen()
+        activity.trimMp4 = { _, _, _, _, _, _ -> throw OutOfMemoryError("heap") }
+        openTrim(activity)
+        setSpan("0", "300")
+
+        button("Export MP4").performClick()
+        idle()
+
+        assertTrue("an out-of-memory MP4 export did not say so: ${texts()}",
+            texts().any { it.contains("MP4 export ran out of memory") })
+    }
+
+    @Test
     fun anMp4ExportThatFailsSaysWhy() {
         val activity = screen()
         activity.trimMp4 = { _, _, _, _, _, _ -> throw IOException("the container refused") }
