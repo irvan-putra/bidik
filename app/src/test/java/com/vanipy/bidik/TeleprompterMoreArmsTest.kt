@@ -293,4 +293,39 @@ class TeleprompterMoreArmsTest {
         assertNull("a camera was kept from a service that refused",
             field<Any?>(activity, "camera"))
     }
+
+    /**
+     * A camera that will not give the clip a session: another app has it, or it
+     * refuses the surfaces. The clip does not start and the screen says so.
+     */
+    @Test
+    fun aCameraThatWillNotStartRecordingSaysSo() {
+        val manager = app().getSystemService(android.content.Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+        val chars = org.robolectric.shadows.ShadowCameraCharacteristics.newCameraCharacteristics()
+        val shadowChars = org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowCameraCharacteristics>(chars)
+        shadowChars.set(android.hardware.camera2.CameraCharacteristics.SENSOR_ORIENTATION, 90)
+        shadowChars.set(android.hardware.camera2.CameraCharacteristics.LENS_FACING,
+            android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT)
+        shadowOf(manager).addCamera("0", chars)
+        val activity = screen(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        val open = TeleprompterActivity::class.java.getDeclaredMethod("openCamera")
+        open.isAccessible = true
+        open.invoke(activity)
+        idle(activity)
+        // The preview session is fine; the recording one is refused.
+        val previewSession = field<Any?>(activity, "session")
+        activity.openSession = { _, _, _, _ ->
+            throw IllegalStateException("the camera refused the recording surfaces")
+        }
+
+        val start = TeleprompterActivity::class.java.getDeclaredMethod("startRecording")
+        start.isAccessible = true
+        start.invoke(activity)
+
+        assertEquals("the camera would not start recording", status(activity))
+        assertFalse("the screen says it is recording with no session",
+            field<Boolean>(activity, "recording"))
+        assertEquals("the preview session was thrown away", previewSession,
+            field<Any?>(activity, "session"))
+    }
 }
