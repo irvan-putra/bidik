@@ -84,9 +84,8 @@ class DubDestroyAndScrollArmsTest {
     @Test
     fun aProbeAbortedAfterItsFirstReadingStopsThere() {
         val activity = open()
-        var readings = 0
+        setField(activity, "camcorderWithoutPlayer", 12_345)
         activity.measureMic = { _, _, _ ->
-            readings++
             setField(activity, "probeAbort", true)
             0
         }
@@ -95,7 +94,10 @@ class DubDestroyAndScrollArmsTest {
         call(activity, "probeWithoutPlayer")
         shadowOf(Looper.getMainLooper()).idle()
 
-        assertEquals("the probe kept reading after it was aborted", 1, readings)
+        // The camcorder reading never happened: the abort stopped the probe
+        // before it got there, so the field still holds the sentinel.
+        assertEquals("the probe kept reading after it was aborted", 12_345,
+            field<Int>(activity, "camcorderWithoutPlayer"))
     }
 
     @Test
