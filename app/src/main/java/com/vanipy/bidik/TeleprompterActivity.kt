@@ -1208,10 +1208,10 @@ class TeleprompterActivity : AppCompatActivity() {
             // silence, which made CAMCORDER a consolation prize: his camera
             // app records through CAMCORDER, and the audio recorders that use
             // MIC are the ones coming back as room tone.
-            val micPeak = MicProbe.stream(MediaRecorder.AudioSource.MIC, 1500) { level ->
+            val micPeak = streamMic(MediaRecorder.AudioSource.MIC, 1500) { level ->
                 main.post { micMeter.progress = MicProbe.meterPercent(level) }
             }
-            val camcorderPeak = MicProbe.stream(
+            val camcorderPeak = streamMic(
                 MediaRecorder.AudioSource.CAMCORDER, 1500
             ) { level ->
                 main.post { micMeter.progress = MicProbe.meterPercent(level) }
@@ -1262,6 +1262,19 @@ class TeleprompterActivity : AppCompatActivity() {
      */
     internal var measureMic: (Int, Int, Int) -> Int = { source, ms, rate ->
         MicProbe.measure(source, ms, rate)
+    }
+
+    /**
+     * A microphone source listened to while it runs, each level handed back as
+     * it arrives: source, milliseconds, a peak out.
+     *
+     * A seam over [MicProbe.stream], the listening the microphone test does. A
+     * JVM's AudioRecord delivers nothing, so both sources there measure silence
+     * and the arm that prefers the louder one could never run anywhere but on
+     * his phone.
+     */
+    internal var streamMic: (Int, Int, (Int) -> Unit) -> Int = { source, ms, onLevel ->
+        MicProbe.stream(source, ms, onLevel = onLevel)
     }
 
     /**
