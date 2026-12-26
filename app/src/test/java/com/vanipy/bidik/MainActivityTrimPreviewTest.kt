@@ -142,6 +142,45 @@ class MainActivityTrimPreviewTest {
     }
 
     @Test
+    fun scrubbingAfterTheScreenClosedDoesNotBreak() {
+        val activity = screen()
+        activity.trimFrameSource = { FakeFrames(10_000L) }
+        activity.previewFrame = { _, _, _ -> Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888) }
+        activity.showTrimExport(recording())
+        idle()
+        val timeline = all(content(), TrimTimelineView::class.java).first()
+        timeline.layout(0, 0, 600, 56)
+
+        ShadowAlertDialog.getLatestAlertDialog()!!.dismiss()
+        idle()
+        // The strip can still be touched while the dialog is going away; the
+        // preview decoder is already shut down, and that must not throw.
+        val at = SystemClock.uptimeMillis()
+        timeline.dispatchTouchEvent(MotionEvent.obtain(at, at, MotionEvent.ACTION_DOWN, 100f, 28f, 0))
+        timeline.dispatchTouchEvent(MotionEvent.obtain(at, at + 20, MotionEvent.ACTION_MOVE, 120f, 28f, 0))
+        idle()
+    }
+
+    @Test
+    fun typingAFrameAndLeavingTheFieldMovesTheHandles() {
+        val activity = screen()
+        activity.trimFrameSource = { FakeFrames(10_000L) }
+        activity.previewFrame = { _, _, _ -> Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888) }
+        activity.showTrimExport(recording())
+        idle()
+        val fields = all(content(), EditText::class.java)
+        fields[0].setText("10")
+        fields[1].setText("40")
+
+        fields[0].requestFocus()
+        fields[0].clearFocus()
+        idle()
+
+        assertEquals("the typed frame was replaced", "10", fields[0].text.toString())
+        assertEquals("the typed frame was replaced", "40", fields[1].text.toString())
+    }
+
+    @Test
     fun thePreviewShowsTheFirstFrameWhenTheScreenOpens() {
         val activity = screen()
         val asked = mutableListOf<Long>()
