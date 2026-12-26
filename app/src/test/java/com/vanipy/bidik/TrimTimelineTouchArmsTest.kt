@@ -246,4 +246,109 @@ class TrimTimelineTouchArmsTest {
 
         assertTrue("the strip loaded nothing", field<Int>(view, "slotCount") > 0)
     }
+
+    /**
+     * A load overtaken while its last frame is being decoded: the loop has
+     * already checked the generation, so the check after it is what sees the
+     * change and throws away what was decoded.
+     */
+    @Test
+    fun aLoadOvertakenOnItsLastFrameThrowsWhatItDecodedAway() {
+        val probe = ProbeFrames(wideFrame())
+        val view = strip()
+        view.setSource(probe)
+        view.layout(0, 0, 540, 96)
+        val slots = view.computeSlots(540, 96)
+        // One call for the size question here, one more inside the thread, then
+        // one per slot: the last frame the thread decodes is the last call.
+        probe.blockOn = 2 + slots
+
+        sizeChanged(view, 540, 96, 0, 0)
+        assertTrue("the load never reached its last frame",
+            probe.blocked.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        sizeChanged(view, 320, 96, 540, 96)
+        probe.release.countDown()
+
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            if (field<Int>(view, "slotCount") > 0) break
+        }
+        assertTrue("the overtaken load kept a thumbnail",
+            field<HashMap<Int, Bitmap>>(view, "thumbs").values.none { !it.isRecycled })
+    }
+
+    /**
+     * A load that finished before the size changed again: its thumbnails are
+     * already posted, and the post has to notice they are stale.
+     */
+    @Test
+    fun aLoadThatFinishedBeforeTheSizeChangedKeepsNothing() {
+        val probe = ProbeFrames(wideFrame())
+        val view = strip()
+        view.setSource(probe)
+        view.layout(0, 0, 540, 96)
+        val slots = view.computeSlots(540, 96)
+        probe.expectCalls(2 + slots)
+
+        sizeChanged(view, 540, 96, 0, 0)
+        assertTrue("the load never finished its frames",
+            probe.allRead.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        // The post is queued on this thread's looper, which Robolectric leaves
+        // paused, so the size can change before the post runs.
+        sizeChanged(view, 320, 96, 540, 96)
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertTrue("the stale load kept a thumbnail",
+            field<HashMap<Int, Bitmap>>(view, "thumbs").values.none { !it.isRecycled })
+    }
+
+    /** A live thumbnail the strip already holds is recycled when a load lands. */
+    @Test
+    fun aLiveThumbnailIsRecycledWhenTheNextLoadLands() {
+        val view = strip()
+        view.setSource(Frames(wideFrame()))
+        view.layout(0, 0, 540, 96)
+        val held = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        field<HashMap<Int, Bitmap>>(view, "thumbs")[0] = held
+
+        sizeChanged(view, 540, 96, 0, 0)
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+            if (field<Int>(view, "slotCount") > 0) break
+        }
+
+        assertTrue("the thumbnail the strip held was not let go", held.isRecycled)
+    }
+
+    /** A frame source that can block on a chosen frame and counts its calls. */
+    private class ProbeFrames(private val frame: Bitmap) : FrameSource {
+        private val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        val blocked = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        var blockOn = -1
+        private var expected = -1
+        val allRead = java.util.concurrent.CountDownLatch(1)
+
+        fun expectCalls(count: Int) {
+            expected = count
+        }
+
+        override fun durationMs(): Long = 6_000L
+
+        override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap? {
+            val n = calls.incrementAndGet()
+            if (n == blockOn) {
+                blocked.countDown()
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            }
+            if (n == expected) allRead.countDown()
+            return frame
+        }
+
+        override fun close() {}
+    }
 }
