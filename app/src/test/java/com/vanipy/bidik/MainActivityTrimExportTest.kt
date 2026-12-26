@@ -229,6 +229,23 @@ class MainActivityTrimExportTest {
     }
 
     @Test
+    fun anExactMp4ThatIsCutButNotWrittenSaysSo() {
+        val activity = screen()
+        activity.trimMp4Exact = { _, _, _, _, _, _, _ ->
+            Mp4ExactTrimmer.Result(durationMs = 10_000L, videoSamples = 300, audioSamples = 0)
+        }
+        openTrim(activity)
+        setSpan("0", "300")
+        all(content(), android.widget.CheckBox::class.java).first().isChecked = true
+
+        button("Export MP4").performClick()
+        idle()
+
+        assertTrue("an empty exact MP4 was reported as saved: ${texts()}",
+            texts().any { it.contains("could not move the video into place") })
+    }
+
+    @Test
     fun anMp4CutThatIsSavedIsNamedOnScreen() {
         val activity = screen()
         activity.trimMp4 = { _, _, _, partial, _, _ ->
