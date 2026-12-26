@@ -1482,6 +1482,13 @@ class TeleprompterActivity : AppCompatActivity() {
             sensorOrientation, displayRotationDegrees(), frontFacing
         )
 
+    /**
+     * Closing the camera device, a seam over [CameraDevice.close]: a JVM's camera
+     * device is a shadow that will not refuse, and a phone's can, so the catch
+     * that keeps the screen usable afterwards is reached through this.
+     */
+    internal var closeDevice: (CameraDevice) -> Unit = { device -> device.close() }
+
     private fun closeCamera() {
         try {
             session?.close()
@@ -1489,7 +1496,7 @@ class TeleprompterActivity : AppCompatActivity() {
         }
         session = null
         try {
-            camera?.close()
+            camera?.let { closeDevice(it) }
         } catch (_: Exception) {
         }
         camera = null
