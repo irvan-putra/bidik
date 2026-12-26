@@ -127,6 +127,66 @@ class MainActivityTrimSearchTest {
     }
 
     @Test
+    fun skippingTheSearchWhileItRunsSaysSo() {
+        val activity = screen()
+        activity.analysisGrids = { _, onProgress, _ ->
+            // He taps Skip while the decode is still running.
+            all(content(), Button::class.java)
+                .first { it.text.toString() == "Skip search" }
+                .performClick()
+            onProgress(60, 60)
+            loopingGrids()
+        }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        assertTrue("a skipped search did not say so: ${texts()}",
+            texts().any { it.contains("search skipped") })
+    }
+
+    @Test
+    fun aSearchThatRunsOutOfTimeSaysItOnlySampledPart() {
+        val activity = screen()
+        activity.trimFrameSource = { object : FrameSource {
+            override fun durationMs(): Long = 4_000L
+            override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap =
+                Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+            override fun close() {}
+        } }
+        activity.analysisGrids = { _, _, _ -> loopingGrids() }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        assertTrue("a partial search did not say it stopped early: ${texts()}",
+            texts().any { it.contains("time limit") })
+    }
+
+    @Test
+    fun aRecordingWithMotionCaptureSaysWhyTheMatchIsHard() {
+        val activity = screen()
+        val file = recording()
+        File(file.parentFile, file.nameWithoutExtension + ".motion.csv")
+            .writeText("t,x,y\n0,1,2\n")
+        activity.analysisGrids = { _, _, _ ->
+            // Frames that never repeat, so no candidate is found.
+            (0 until 30).map { i ->
+                FrameDecoder.TimedGrid(
+                    (i * 33L),
+                    ByteArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { (i * 37).toByte() }
+                )
+            }
+        }
+
+        activity.showTrimExport(file)
+        idle()
+
+        assertTrue("the screen did not mention motion capture: ${texts()}",
+            texts().any { it.contains("motion capture was on") })
+    }
+
+    @Test
     fun aOnePassDecodeThatFailsFallsBackToSampling() {
         val activity = screen()
         activity.analysisGrids = { _, _, _ -> null }
