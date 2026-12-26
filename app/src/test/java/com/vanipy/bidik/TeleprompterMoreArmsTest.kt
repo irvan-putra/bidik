@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -276,5 +277,20 @@ class TeleprompterMoreArmsTest {
         assertFalse("the screen says it is recording with no recorder",
             field<Boolean>(activity, "recording"))
         assertEquals(View.VISIBLE, field<View>(activity, "startBtn").visibility)
+    }
+
+    /** A camera service that refuses: the screen says the camera did not open. */
+    @Test
+    fun aCameraServiceThatRefusesSaysTheCameraWouldNotOpen() {
+        val activity = screen(Manifest.permission.CAMERA)
+        activity.cameraIds = { throw IllegalStateException("the camera service is gone") }
+
+        val open = TeleprompterActivity::class.java.getDeclaredMethod("openCamera")
+        open.isAccessible = true
+        open.invoke(activity)
+
+        assertEquals("could not open the camera", status(activity))
+        assertNull("a camera was kept from a service that refused",
+            field<Any?>(activity, "camera"))
     }
 }
