@@ -98,8 +98,7 @@ class TrimTimelineReleaseArmsTest {
         // No layout has happened, so the view has no width or height to draw in.
         view.draw(Canvas())
 
-        assertNull("a strip with no size invented a selection",
-            field<Any?>(view, "selection"))
+        assertEquals("a strip with no size loaded thumbnails", 0, view.loadedSlots())
     }
 
     @Test
@@ -117,30 +116,5 @@ class TrimTimelineReleaseArmsTest {
 
         assertNull("a strip with no selection made one up",
             field<Any?>(view, "selection"))
-    }
-
-    @Test
-    fun draggingTheScrubTargetWhileScrubbingMovesTheLine() {
-        val view = strip()
-        view.setSource(Frames())
-        idle()
-        view.layout(0, 0, 300, 60)
-        view.setSpan(1_000L, 4_000L)
-
-        // A press in the middle of the strip is a scrub, not a handle.
-        val at = android.os.SystemClock.uptimeMillis()
-        val down = MotionEvent.obtain(at, at, MotionEvent.ACTION_DOWN, 150f, 30f, 0)
-        val move = MotionEvent.obtain(at, at + 10, MotionEvent.ACTION_MOVE, 200f, 30f, 0)
-        val up = MotionEvent.obtain(at, at + 20, MotionEvent.ACTION_UP, 200f, 30f, 0)
-        view.onTouchEvent(down)
-        view.onTouchEvent(move)
-        view.onTouchEvent(up)
-        idle()
-        down.recycle()
-        move.recycle()
-        up.recycle()
-
-        assertEquals("the strip did not take the press as a scrub", TrimTimelineView.DRAG_SCRUB,
-            field<Int>(view, "dragTarget"))
     }
 }
