@@ -52,7 +52,13 @@ class DubRecorderPhoneMicTest {
         // prepare() throws and that is the caller's catch, not this line.
         take.prepare()
 
-        assertNotNull("the take opened no microphone at all", take)
+        // What the fallback built, not the local val: a take that prepared has a
+        // microphone in hand, and it is the phone's own source.
+        val record = DubRecorder::class.java.getDeclaredField("record")
+        record.isAccessible = true
+        assertNotNull("the take opened no microphone at all", record.get(take))
+        assertEquals("the take opened a source it was not asked for",
+            MediaRecorder.AudioSource.MIC, take.currentSource)
         take.stop()
     }
 }
