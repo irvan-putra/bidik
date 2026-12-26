@@ -60,7 +60,21 @@ class MainActivityTrimExportTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
-    private fun content(): View = ShadowAlertDialog.getLatestAlertDialog()!!.window!!.decorView
+    /**
+     * The trim screen's own dialog. Reading "the latest dialog" is a trap here:
+     * the export path can put a second dialog on screen (the wraparound
+     * warning), and the trim screen keeps running behind it. This finds the
+     * trim dialog by its title so the assertions always read the screen the
+     * user is looking at.
+     */
+    private fun content(): View {
+        val dialogs = ShadowAlertDialog.getShownDialogs()
+            .filter { it.isShowing }
+        val trim = dialogs.lastOrNull {
+            shadowOf(it).title?.toString()?.startsWith("trim ") == true
+        } ?: dialogs.last()
+        return trim.window!!.decorView
+    }
 
     private fun <T : View> all(root: View, type: Class<T>): List<T> {
         val out = mutableListOf<T>()
@@ -83,9 +97,23 @@ class MainActivityTrimExportTest {
         fields[1].setText(end)
     }
 
+    /**
+     * Opens the trim screen and waits for the loop search to stop writing to
+     * the status line, so an export's own message is the last one written. The
+     * search and an export share that line, and a test that exports while the
+     * search is still talking is testing the race, not the export.
+     */
     private fun openTrim(activity: MainActivity, file: File = recording()) {
         activity.showTrimExport(file)
         idle()
+        repeat(40) {
+            val busy = texts().any {
+                it.contains("looking for loop points") || it.startsWith("loop search:")
+            }
+            if (!busy) return@repeat
+            Thread.sleep(50)
+            idle()
+        }
     }
 
     @Test
