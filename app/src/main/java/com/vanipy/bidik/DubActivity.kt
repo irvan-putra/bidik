@@ -665,14 +665,14 @@ class DubActivity : AppCompatActivity() {
      * same reason as the prepared listener: a wrapper no test can name is a
      * wrapper no test can hand a player to.
      */
-    /** What the player says when the picture reaches its end. */
-    internal val completionListener =
-        MediaPlayer.OnCompletionListener { onPictureEnded() }
-
     internal val videoSizeListener =
         MediaPlayer.OnVideoSizeChangedListener { _, width, height ->
             videoSizeReported(width, height)
         }
+
+    /** What the player says when the picture reaches its end. */
+    internal val completionListener =
+        MediaPlayer.OnCompletionListener { onPictureEnded() }
 
     private fun openPlayer(file: File) {
         val mp = newPlayer()
