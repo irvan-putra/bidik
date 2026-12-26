@@ -85,6 +85,15 @@ class ScreenRecordScreenTest {
         throw AssertionError("no slider on the row labelled $label")
     }
 
+    /**
+     * The status line, read through the screen's own accessor.
+     *
+     * Not by scanning the view tree for text: the first version of this did
+     * that and found the back arrow, which is a real string on this screen and
+     * would have made every status assertion a comparison against the wrong
+     * view. A screen that exposes the view it means is telling you where to
+     * read it.
+     */
     private fun status(activity: ScreenRecordActivity): String =
         activity.statusView().text.toString()
 
@@ -180,9 +189,12 @@ class ScreenRecordScreenTest {
     fun aSliderStepSetsTheDelayItShows() {
         val activity = screen()
         val delay = sliderFor(activity, "Start delay")
-        // The screen's listener ignores programmatic moves on purpose - it only
-        // answers a real drag - so the drag is delivered the way the framework
-        // delivers one: through the listener, with fromUser set.
+        // Setting progress directly measures nothing here. The screen's
+        // listener ignores programmatic moves on purpose - it only answers a real
+        // drag - so a test that assigns progress and asserts the stored choice
+        // would read the old value and could pass or fail for reasons that have
+        // nothing to do with the listener. The drag is delivered the way the
+        // framework delivers one: through the listener, with fromUser set.
         val listener = org.robolectric.Shadows.shadowOf(delay).onSeekBarChangeListener
         assertNotNull("the delay slider has no listener", listener)
         listener!!.onProgressChanged(delay, 2, true)
