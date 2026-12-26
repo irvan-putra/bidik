@@ -233,10 +233,22 @@ class MainActivity : AppCompatActivity() {
 
 
 
-    internal fun shareRecording(file: File) {
-        val uri = androidx.core.content.FileProvider.getUriForFile(
+    /**
+     * The content URI another app is handed for a recording.
+     *
+     * A seam over [androidx.core.content.FileProvider]: a JVM's provider has no
+     * root that matches its data directory, so the call that turns a file into
+     * a shareable URI cannot run in a test, and the intent built around it - the
+     * type, the grant, the chooser - is what the phone actually sees.
+     */
+    internal var fileUri: (File) -> android.net.Uri = { file ->
+        androidx.core.content.FileProvider.getUriForFile(
             this, "com.vanipy.bidik.fileprovider", file
         )
+    }
+
+    internal fun shareRecording(file: File) {
+        val uri = fileUri(file)
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = when (file.extension) {
                 "gif" -> "image/gif"
@@ -256,9 +268,7 @@ class MainActivity : AppCompatActivity() {
      * never leaves the phone for this.
      */
     internal fun previewRecording(file: File) {
-        val uri = androidx.core.content.FileProvider.getUriForFile(
-            this, "com.vanipy.bidik.fileprovider", file
-        )
+        val uri = fileUri(file)
         val intent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
             setDataAndType(
                 uri,
