@@ -896,7 +896,7 @@ class TeleprompterActivity : AppCompatActivity() {
         if (camera != null) return
         val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
         try {
-            val ids = manager.cameraIdList
+            val ids = cameraIds(manager)
             val front = ids.firstOrNull {
                 manager.getCameraCharacteristics(it)
                     .get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
@@ -1271,6 +1271,16 @@ class TeleprompterActivity : AppCompatActivity() {
      * the microphone has been taken by another app - and a JVM cannot, and the
      * catch that tells him nothing was recorded is the only place that says so.
      */
+    /**
+     * The camera ids this phone reports.
+     *
+     * A seam over [CameraManager.getCameraIdList], which is where a phone that
+     * refuses the camera service fails first: the catch that says the camera
+     * could not be opened is the only place that tells him, and a JVM's camera
+     * service answers every time.
+     */
+    internal var cameraIds: (CameraManager) -> Array<String> = { it.cameraIdList }
+
     internal var newRecorder: () -> MediaRecorder = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             MediaRecorder(this)
