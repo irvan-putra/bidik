@@ -116,7 +116,12 @@ class DubDefaultsAndButtonsTest {
         assertNotNull("the screen never got a player for a playable take", player)
         // A JVM's player prepares on its own schedule, so the prepared callback
         // is handed the player here, the way the platform would.
-        activity.onPlayerPrepared(player!!)
+        // The screen's own prepared callback, invoked the way the platform
+        // invokes it, so the listener it registered is what runs.
+        val listener = shadowOf(player!!).onPreparedListener
+        assertNotNull("the screen never asked to be told when the take was ready",
+            listener)
+        listener!!.onPrepared(player)
         shadowOf(Looper.getMainLooper()).idle()
 
         assertTrue("the screen did not record the take as ready",
