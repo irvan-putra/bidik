@@ -116,14 +116,33 @@ class TeleprompterActivity : AppCompatActivity() {
 
     private val permissions =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-            if (result[Manifest.permission.CAMERA] == true) {
-                openCamera()
-            } else if (!cameraGrantedNow()) {
-                statusLine.text = "bidik needs the camera to record this clip"
-                DiagLog.log(this, "camera", "permission_denied")
-            }
-            refreshSoundState()
+            onCameraPermissionAnswer(result[Manifest.permission.CAMERA] == true)
         }
+
+    /**
+     * What the permission dialog's answer means here: the camera is opened when
+     * it was allowed, and when it was not the screen says what is missing - but
+     * only if the system still says no, because an answer also arrives for the
+     * microphone alone (Allow sound) on a phone that already has the camera.
+     * The sound line is refreshed either way.
+     *
+     * The answer itself can only be delivered by Android's own dialog, so the
+     * body is a method a test calls with each answer rather than a lambda only
+     * the system can reach.
+     */
+    internal fun onCameraPermissionAnswer(cameraAllowed: Boolean) {
+        // The sound line is refreshed first, not last: it writes the status
+        // line whenever nothing is recording, so refreshing it afterwards hid
+        // what this answer has to say ("bidik needs the camera to record this
+        // clip", or the camera's own failure) before it could be read.
+        refreshSoundState()
+        if (cameraAllowed) {
+            openCamera()
+        } else if (!cameraGrantedNow()) {
+            statusLine.text = "bidik needs the camera to record this clip"
+            DiagLog.log(this, "camera", "permission_denied")
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -810,11 +829,18 @@ class TeleprompterActivity : AppCompatActivity() {
             .setTitle("Clip length")
             .setView(column)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Set") { _, _ ->
-                val typed = TeleprompterScript.parseClipSeconds(field.text.toString())
-                if (typed != null) setClipSeconds(typed)
-            }
+            .setPositiveButton("Set") { _, _ -> applyTypedClipLength(field.text.toString()) }
             .show()
+    }
+
+    /**
+     * The Set button's work: a typed length, held inside the range by
+     * [setClipSeconds]. Anything that is not a number leaves the length alone,
+     * which is what the dialog's own field can deliver when it is left empty.
+     */
+    internal fun applyTypedClipLength(typedText: String) {
+        val typed = TeleprompterScript.parseClipSeconds(typedText)
+        if (typed != null) setClipSeconds(typed)
     }
 
     /**
