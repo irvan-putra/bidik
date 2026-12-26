@@ -81,6 +81,13 @@ class MicDeviceProbeArmsTest {
     }
 
     @Test
+    fun anUnderscoreInADeviceNameIsKept() {
+        // The allowlist keeps underscores: they are how Android names its own
+        // inputs ("Built_In_Mic"), so dropping one would rewrite a real device.
+        assertEquals("Built_In_Mic", MicDeviceProbe.safeName("Built_In_Mic"))
+    }
+
+    @Test
     fun aReportedDeviceIsDescribedWithItsTypeIdAndSafeName() {
         val device = MicDeviceProbe.describe(AudioDeviceInfo.TYPE_USB_DEVICE, 12, "USB Mic / 2")
         assertEquals(AudioDeviceInfo.TYPE_USB_DEVICE, device.type)
