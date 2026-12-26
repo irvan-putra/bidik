@@ -27,10 +27,11 @@ class DubActivityArmsTest {
 
     private fun app(): Application = ApplicationProvider.getApplicationContext()
 
-    private fun open(name: String = "take.mp4"): DubActivity {
+    private fun open(name: String = "take.mp4", script: String? = null): DubActivity {
         val dir = RecordingStore.dir(app())
         dir.mkdirs()
         val mp4 = File(dir, name).apply { writeBytes(ByteArray(2_048) { it.toByte() }) }
+        if (script != null) TeleprompterScript.set(app(), script)
         shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
         ShadowMediaPlayer.addMediaInfo(
             org.robolectric.shadows.util.DataSource.toDataSource(mp4.absolutePath),
@@ -185,6 +186,80 @@ class DubActivityArmsTest {
         assertEquals("", activity.meterNoteForTest())
         assertEquals("", activity.meterLabelForTest())
         assertEquals(-1, activity.meterPeakPercentForTest())
+    }
+
+    @Test
+    fun aRefusedMicrophoneSaysWhyNothingCanBeRecorded() {
+        val activity = open()
+
+        activity.microphoneResult(false)
+        assertTrue("a refusal was not explained: ${activity.statusTextForTest()}",
+            activity.statusTextForTest().contains("microphone is not allowed"))
+
+        activity.microphoneResult(true)
+        assertFalse("an allowed microphone still showed the refusal",
+            activity.statusTextForTest().contains("microphone is not allowed"))
+    }
+
+    @Test
+    fun openingWithNoRecordingSaysItIsGone() {
+        val activity = Robolectric.buildActivity(DubActivity::class.java).setup().get()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+
+        assertTrue("the screen stayed open with no recording to dub", activity.isFinishing)
+    }
+
+    @Test
+    fun aRecordingWithNoRotationMetadataIsDrawnUpright() {
+        val activity = open()
+        val junk = File(RecordingStore.dir(app()), "no-metadata.mp4")
+        junk.writeBytes(ByteArray(64))
+
+        activity.readRotation(junk)
+
+        assertEquals("a file with no rotation metadata turned the picture",
+            0, field<Int>(activity, "rotationDegrees"))
+    }
+
+    @Test
+    fun attachingAPictureWithNoPlayerDoesNothing() {
+        val activity = open()
+        setField(activity, "player", null)
+
+        call(activity, "attachPicture")
+    }
+
+    @Test
+    fun theClockTickDoesNothingOnceTheTickerIsStopped() {
+        val activity = open()
+        setField(activity, "tickerRunning", false)
+        val tick = field<Runnable>(activity, "tick")
+
+        tick.run()
+    }
+
+    @Test
+    fun theScriptScrollIsLeftAloneWhileTheScriptIsHidden() {
+        val activity = open(script = "say this")
+
+        setField(activity, "scriptHidden", true)
+
+        call(activity, "updateScriptScroll")
+    }
+
+    @Test
+    fun theVolumeIsAppliedWithNoPlayerOpen() {
+        val activity = open()
+        setField(activity, "player", null)
+
+        activity.applyPlayerVolume()
+    }
+
+    @Test
+    fun leavingTheScreenWithNothingOpenIsHarmless() {
+        val controller = Robolectric.buildActivity(DubActivity::class.java).setup()
+
+        controller.pause().stop().destroy()
     }
 
     @Test
