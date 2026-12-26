@@ -75,6 +75,36 @@ class MainActivityLifecycleTest {
     }
 
     @Test
+    fun theReasonTheLastProcessDiedIsRecorded() {
+        val manager = app().getSystemService(android.content.Context.ACTIVITY_SERVICE)
+            as android.app.ActivityManager
+        shadowOf(manager).addApplicationExitInfo(
+            app().packageName, 1234, android.app.ApplicationExitInfo.REASON_LOW_MEMORY, 100
+        )
+
+        Robolectric.buildActivity(MainActivity::class.java).setup()
+
+        val log = DiagLog.exportText(app())
+        assertTrue("the previous exit was not recorded: $log",
+            log.contains("previous_exit") && log.contains("exit=low_memory"))
+    }
+
+    @Test
+    fun anExitReasonTheAppDoesNotKnowIsRecordedAsOther() {
+        val manager = app().getSystemService(android.content.Context.ACTIVITY_SERVICE)
+            as android.app.ActivityManager
+        shadowOf(manager).addApplicationExitInfo(
+            app().packageName, 4321, 999, 100
+        )
+
+        Robolectric.buildActivity(MainActivity::class.java).setup()
+
+        val log = DiagLog.exportText(app())
+        assertTrue("an unknown exit reason was not recorded: $log",
+            log.contains("previous_exit") && log.contains("exit=other"))
+    }
+
+    @Test
     fun theForegroundGateFollowsTheScreen() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
 
