@@ -61,6 +61,23 @@ class MainActivityTrimExportTest {
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
     /**
+     * Waits for the screen to reach a state, instead of counting idles.
+     *
+     * The export runs on a dispatcher and comes back to the main looper, so how
+     * many hops it takes is not something a test should know: it waits for what
+     * the person would see, and fails with the message if it never appears.
+     */
+    private fun awaitUntil(message: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            idle()
+            if (condition()) return
+            Thread.sleep(5)
+        }
+        assertTrue(message, condition())
+    }
+
+    /**
      * The trim screen's own dialog. Reading "the latest dialog" is a trap here:
      * the export path can put a second dialog on screen (the wraparound
      * warning), and the trim screen keeps running behind it. This finds the
@@ -190,11 +207,11 @@ class MainActivityTrimExportTest {
         setSpan("0", "300")
 
         button("Export GIF").performClick()
-        idle()
 
+        awaitUntil("the saved GIF was not named: ${texts()}") {
+            texts().any { it.startsWith("saved ") && it.contains("64x36") }
+        }
         assertTrue("the export never asked whether it should stop", stopAsked)
-        assertTrue("the saved GIF was not named: ${texts()}",
-            texts().any { it.startsWith("saved ") && it.contains("64x36") })
     }
 
     /**
