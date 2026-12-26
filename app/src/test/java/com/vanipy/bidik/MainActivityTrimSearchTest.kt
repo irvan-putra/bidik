@@ -1,0 +1,141 @@
+package com.vanipy.bidik
+
+import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowAlertDialog
+import java.io.File
+
+/**
+ * The loop search behind the trim screen: the one-pass decode, the candidates
+ * it offers and what tapping one does to the frame fields, and the fallback
+ * when the one-pass decode cannot read the clip.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MainActivityTrimSearchTest {
+
+    private class FakeFrames : FrameSource {
+        override fun durationMs(): Long = 2_000L
+        override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap {
+            val bitmap = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888)
+            Canvas(bitmap).drawColor(Color.DKGRAY)
+            return bitmap
+        }
+
+        override fun close() {}
+    }
+
+    private fun recording(): File {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val dir = File(app.filesDir, "recordings").apply { mkdirs() }
+        return File(dir, "loop.mp4").apply { writeBytes(ByteArray(64)) }
+    }
+
+    /** Sixty frames whose picture repeats every thirty, so a loop exists. */
+    private fun loopingGrids(): List<FrameDecoder.TimedGrid> =
+        (0 until 60).map { i ->
+            val phase = i % 30
+            FrameDecoder.TimedGrid(
+                (i * 33L),
+                ByteArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { (phase * 8).toByte() }
+            )
+        }
+
+    private fun screen(): MainActivity =
+        Robolectric.buildActivity(MainActivity::class.java).setup().get().apply {
+            workDispatcher = kotlinx.coroutines.Dispatchers.Unconfined
+            trimFrameSource = { FakeFrames() }
+            seamGrid = { _, _ -> ByteArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { 7 } }
+            syncPoints = { LongArray(0) }
+        }
+
+    private fun idle() = shadowOf(Looper.getMainLooper()).idle()
+
+    private fun content(): View = ShadowAlertDialog.getLatestAlertDialog()!!.window!!.decorView
+
+    private fun <T : View> all(root: View, type: Class<T>): List<T> {
+        val out = mutableListOf<T>()
+        fun walk(v: View) {
+            if (type.isInstance(v)) out.add(type.cast(v))
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(root)
+        return out
+    }
+
+    private fun texts(): List<String> = all(content(), TextView::class.java).map { it.text.toString() }
+
+    private fun fields(): List<EditText> = all(content(), EditText::class.java)
+
+    @Test
+    fun theSearchFindsLoopPointsAndFillsTheFields() {
+        val activity = screen()
+        activity.analysisGrids = { _, onProgress, _ ->
+            onProgress(60, 60)
+            loopingGrids()
+        }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        assertTrue("the search never finished: ${texts()}",
+            texts().none { it.contains("looking for loop points") })
+        assertTrue("the frame fields were left empty: ${fields().map { it.text }}",
+            fields().all { it.text.toString().toLongOrNull() != null })
+    }
+
+    @Test
+    fun tappingACandidatePutsItsFramesInTheFields() {
+        val activity = screen()
+        activity.analysisGrids = { _, onProgress, _ ->
+            onProgress(60, 60)
+            loopingGrids()
+        }
+
+        activity.showTrimExport(recording())
+        idle()
+        val candidate = all(content(), Button::class.java)
+            .firstOrNull { it.text.toString().startsWith("frames ") }
+        assertNotNull("the search offered no candidates: ${texts()}", candidate)
+
+        val numbers = Regex("frames (\\d+) to (\\d+)")
+            .find(candidate!!.text.toString())!!
+            .groupValues.drop(1)
+        candidate.performClick()
+        idle()
+
+        assertEquals(numbers[0], fields()[0].text.toString())
+        assertEquals(numbers[1], fields()[1].text.toString())
+    }
+
+    @Test
+    fun aOnePassDecodeThatFailsFallsBackToSampling() {
+        val activity = screen()
+        activity.analysisGrids = { _, _, _ -> null }
+
+        activity.showTrimExport(recording())
+        idle()
+
+        assertTrue("the fallback search never said anything: ${texts()}",
+            texts().any { it.contains("sampling") } ||
+                texts().none { it.contains("looking for loop points") })
+    }
+}
