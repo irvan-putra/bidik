@@ -69,6 +69,9 @@ import kotlin.math.hypot
 class DubActivity : AppCompatActivity() {
 
     companion object {
+        /** How long each source is measured before a take starts. */
+        private const val MIC_PROBE_MS = 200
+
         /**
          * Whether a reading takes over the held peak: it is at least as loud as
          * the held one, or the hold has expired.
@@ -1348,9 +1351,15 @@ class DubActivity : AppCompatActivity() {
         // 2211 the same day. Measuring first, at the rate the dub records at,
         // and taking the source that answers, is the fix and the evidence in
         // one step.
-        val micPeak = MicProbe.measure(android.media.MediaRecorder.AudioSource.MIC, sampleRate = spool.sampleRate)
-        val camcorderPeak = MicProbe.measure(
-            android.media.MediaRecorder.AudioSource.CAMCORDER, sampleRate = spool.sampleRate
+        // The readings go through the screen's own measure seam, which defaults
+        // to MicProbe.measure at the same 200 ms and the take's own rate: on a
+        // phone this is the same call, and a test can hand in a microphone that
+        // answers, which is what the silence warning below is for.
+        val micPeak = measureMic(
+            android.media.MediaRecorder.AudioSource.MIC, MIC_PROBE_MS, spool.sampleRate
+        )
+        val camcorderPeak = measureMic(
+            android.media.MediaRecorder.AudioSource.CAMCORDER, MIC_PROBE_MS, spool.sampleRate
         )
         val readings = CaptureDiagnosis.Readings(
             micWithoutPlayer = micWithoutPlayer,
