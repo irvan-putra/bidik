@@ -104,6 +104,34 @@ class MainActivityLifecycleTest {
             log.contains("previous_exit") && log.contains("exit=other"))
     }
 
+    /** Every reason Android reports, and the name the log gives it. */
+    @Test
+    fun everyExitReasonAndroidReportsIsNamed() {
+        val manager = app().getSystemService(android.content.Context.ACTIVITY_SERVICE)
+            as android.app.ActivityManager
+        val reasons = listOf(
+            android.app.ApplicationExitInfo.REASON_LOW_MEMORY to "low_memory",
+            android.app.ApplicationExitInfo.REASON_CRASH to "crash",
+            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE to "crash_native",
+            android.app.ApplicationExitInfo.REASON_ANR to "anr",
+            android.app.ApplicationExitInfo.REASON_SIGNALED to "signaled",
+            android.app.ApplicationExitInfo.REASON_USER_REQUESTED to "user_requested",
+            android.app.ApplicationExitInfo.REASON_USER_STOPPED to "user_stopped",
+            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "excessive_resource_usage",
+            android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE to "initialization_failure",
+            android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED to "dependency_died",
+            android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE to "permission_change",
+            android.app.ApplicationExitInfo.REASON_EXIT_SELF to "exit_self"
+        )
+
+        reasons.forEach { (reason, name) ->
+            shadowOf(manager).addApplicationExitInfo(app().packageName, 1000 + reason, reason, 100)
+            Robolectric.buildActivity(MainActivity::class.java).setup().destroy()
+            assertTrue("exit reason $reason was not recorded as $name",
+                DiagLog.exportText(app()).contains("exit=$name"))
+        }
+    }
+
     @Test
     fun theForegroundGateFollowsTheScreen() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
