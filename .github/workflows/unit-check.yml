@@ -78,7 +78,7 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest
       - name: The JaCoCo report, whatever the tests did
         if: always()
-        run: ./gradlew :app:jacocoTestReport
+        run: ./gradlew :app:jacocoTestReport -x testDebugUnitTest
       # A counter that moves between two runs of one commit is a test that
       # depends on something it does not control. The gate compares this run's
       # report against the previous completed run for the same head SHA; with
