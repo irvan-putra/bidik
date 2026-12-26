@@ -68,6 +68,19 @@ class TeleprompterCloseCameraTest {
     }
 
     @Test
+    fun aCameraThatWillNotCloseStillLetsTheScreenGo() {
+        addCamera()
+        val activity = Robolectric.buildActivity(TeleprompterActivity::class.java).setup().get()
+        setField(activity, "deviceClose", { throw IllegalStateException("the camera is already gone") })
+
+        call(activity, "closeCamera")
+
+        assertNull("the screen kept the camera device", field<Any?>(activity, "camera"))
+        assertNull("the screen kept the camera thread",
+            field<HandlerThread?>(activity, "cameraThread"))
+    }
+
+    @Test
     fun aSessionThatWillNotCloseStillLetsTheScreenGo() {
         addCamera()
         val activity = Robolectric.buildActivity(TeleprompterActivity::class.java).setup().get()

@@ -954,17 +954,18 @@ class TeleprompterActivity : AppCompatActivity() {
     private val deviceCallback = object : CameraDevice.StateCallback() {
         override fun onOpened(device: CameraDevice) {
             camera = device
+            deviceClose = { device.close() }
             startPreview(device)
         }
 
         override fun onDisconnected(device: CameraDevice) {
-            device.close()
+            closeDeviceNow()
             camera = null
             main.post { statusLine.text = "the camera was taken by another app" }
         }
 
         override fun onError(device: CameraDevice, error: Int) {
-            device.close()
+            closeDeviceNow()
             camera = null
             main.post { statusLine.text = "the camera stopped; open this screen again" }
             DiagLog.log(this@TeleprompterActivity, "camera", "failed", detail = "code=$error")
@@ -1483,11 +1484,21 @@ class TeleprompterActivity : AppCompatActivity() {
         )
 
     /**
-     * Closing the camera device, a seam over [CameraDevice.close]: a JVM's camera
-     * device is a shadow that will not refuse, and a phone's can, so the catch
-     * that keeps the screen usable afterwards is reached through this.
+     * The camera device's close, held as a seam.
+     *
+     * A JVM never holds a [CameraDevice], so a test cannot hand the screen one to
+     * close; the screen sets this when the camera opens and lets go of it through
+     * here. A phone's close can also refuse, which is what the catch is for.
      */
-    internal var closeDevice: (CameraDevice) -> Unit = { device -> device.close() }
+    internal var deviceClose: (() -> Unit)? = null
+
+    private fun closeDeviceNow() {
+        try {
+            deviceClose?.invoke()
+        } catch (_: Exception) {
+        }
+        deviceClose = null
+    }
 
     private fun closeCamera() {
         try {
@@ -1495,10 +1506,7 @@ class TeleprompterActivity : AppCompatActivity() {
         } catch (_: Exception) {
         }
         session = null
-        try {
-            camera?.let { closeDevice(it) }
-        } catch (_: Exception) {
-        }
+        closeDeviceNow()
         camera = null
         cameraThread?.quitSafely()
         cameraThread = null
