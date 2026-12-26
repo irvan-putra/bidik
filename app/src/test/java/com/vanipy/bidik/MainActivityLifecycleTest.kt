@@ -100,8 +100,11 @@ class MainActivityLifecycleTest {
         reasons.forEach { (reason, name) ->
             shadowOf(manager).addApplicationExitInfo(app().packageName, 1000 + reason, reason, 100)
             Robolectric.buildActivity(MainActivity::class.java).setup().destroy()
+            val log = DiagLog.exportText(app())
+            assertTrue("exit reason $reason was not logged under previous_exit",
+                log.contains("previous_exit"))
             assertTrue("exit reason $reason was not recorded as $name",
-                DiagLog.exportText(app()).contains("exit=$name"))
+                log.contains("exit=$name"))
         }
     }
 
