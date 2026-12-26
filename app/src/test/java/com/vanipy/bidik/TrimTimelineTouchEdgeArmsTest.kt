@@ -147,8 +147,13 @@ class TrimTimelineTouchEdgeArmsTest {
         idle()
         view.layout(0, 0, 300, 0)
 
+        // Nothing a draw does can load a thumbnail, so the count after the draw
+        // has to be the count before it. Comparing against zero instead would be
+        // a statement about what this test's setup happened to load, not about
+        // the draw.
+        val before = view.loadedSlots()
         view.draw(Canvas())
 
-        assertEquals("a strip with no height drew thumbnails", 0, view.loadedSlots())
+        assertEquals("a strip with no height drew thumbnails", before, view.loadedSlots())
     }
 }

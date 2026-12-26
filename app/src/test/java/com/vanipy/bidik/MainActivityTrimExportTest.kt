@@ -288,10 +288,10 @@ class MainActivityTrimExportTest {
         setSpan("0", "300")
 
         button("Export GIF").performClick()
-        idle()
 
-        assertTrue("an out-of-memory export did not say so: ${texts()}",
-            texts().any { it.contains("GIF export ran out of memory") })
+        awaitUntil("an out-of-memory export did not say so: ${texts()}") {
+            texts().any { it.contains("GIF export ran out of memory") }
+        }
     }
 
     @Test
@@ -306,10 +306,10 @@ class MainActivityTrimExportTest {
         setSpan("0", "300")
 
         button("Export GIF").performClick()
-        idle()
 
-        assertTrue("an empty GIF was reported as saved: ${texts()}",
-            texts().any { it.contains("could not move the GIF into place") })
+        awaitUntil("an empty GIF was reported as saved: ${texts()}") {
+            texts().any { it.contains("could not move the GIF into place") }
+        }
     }
 
     @Test
