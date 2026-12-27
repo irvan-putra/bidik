@@ -8,7 +8,9 @@ import android.os.Looper
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +56,27 @@ class ScreenRecordConsentTest {
         assertNotNull("the consent prompt was never opened", started)
         activity.activityResultRegistry.dispatchResult(started!!.requestCode, code, data)
         shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun theRecordButtonWithNoAudioWantedAsksForNothingAndOpensTheConsentPrompt() {
+        RecordOptions.setSoundEnabled(app(), false)
+        RecordOptions.setMicEnabled(app(), false)
+        shadowOf(app()).denyPermissions(Manifest.permission.RECORD_AUDIO)
+        val activity = screen()
+
+        pressRecord(activity)
+
+        assertNull(
+            "a recording with no audio must not ask for the microphone",
+            shadowOf(activity).lastRequestedPermission
+        )
+        val started = shadowOf(activity).nextStartedActivityForResult
+        assertNotNull("the consent prompt was never opened", started)
+        assertNotEquals(
+            "the grant must not be asked for when no audio is wanted",
+            "android.content.pm.action.REQUEST_PERMISSIONS", started!!.intent.action
+        )
     }
 
     @Test
