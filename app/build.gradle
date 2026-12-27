@@ -51,6 +51,14 @@ android {
             // jdk.internal.* is excluded because turning this on also walks the JDK's
             // own loader, which is not the app's code.
             all {
+                // A failing test has to say where it failed. Gradle's default prints the exception
+                // type and one line of location, which is what run 52143838158 gave for
+                // theDiagnosticsDialogsShareButtonSendsTheLogOn: "IllegalArgumentException at
+                // MainActivityTrimAndDiagnosticsControlsTest.kt:50", where line 50 is an idle()
+                // helper. With no frames the cause could not be named without another run.
+                testLogging {
+                    exceptionFormat = 'full'
+                }
                 jacoco {
                     includeNoLocationClasses = true
                     excludes = ['jdk.internal.*']
