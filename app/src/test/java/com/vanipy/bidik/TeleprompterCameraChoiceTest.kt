@@ -110,4 +110,16 @@ class TeleprompterCameraChoiceTest {
             status.text.toString().contains("no camera")
         )
     }
+
+    @Test
+    fun openingTheCameraWithoutTheGrantSaysWhatItNeeds() {
+        // No grant: it says what it needs instead of opening the camera.
+        val activity = Robolectric.buildActivity(TeleprompterActivity::class.java).setup().get()
+
+        open(activity)
+
+        val status: TextView = field(activity, "statusLine")
+        assertTrue("a screen without the grant must say what it needs: ${status.text}",
+            status.text.toString().contains("needs the camera"))
+    }
 }
