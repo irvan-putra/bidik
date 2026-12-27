@@ -295,4 +295,17 @@ class MotionLogTest {
         assertFalse("an empty file was reported as a saved log", log.stop(save = true))
         assertFalse("the empty log was left behind", partial().exists())
     }
+
+    @Test
+    fun theDefaultWriterWritesToTheFileItIsGiven() {
+        // The seam's default is the production writer, so this proves the file
+        // the log opens is the file the caller named.
+        val file = File(context().cacheDir, "motion-default.csv")
+        file.delete()
+        val log = MotionLog(context(), partial()) { 0L }
+
+        log.openWriter(file).use { writer -> writer.write("t_ms,x,y,z\n0,1,2,3\n") }
+
+        assertEquals("t_ms,x,y,z\n0,1,2,3\n", file.readText())
+    }
 }

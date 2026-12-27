@@ -72,7 +72,8 @@ internal class MotionLog(
      * cannot make them fail cannot show that a take survives either.
      */
     @JvmField
-    internal var openWriter: (File) -> java.io.BufferedWriter = { it.bufferedWriter() }
+    internal var openWriter: (File) -> java.io.BufferedWriter =
+        { java.io.BufferedWriter(java.io.FileWriter(it)) }
 
     @JvmField
     internal var registerListener: (Sensor, Handler) -> Boolean = { sensor, handler ->
