@@ -394,7 +394,12 @@ object LoopFinder {
         // The seam asks what looks the same; motion and ranking ask what is
         // content. They are different questions and get different weights
         // (see seamWeights).
-        val seamCells = seamWeights(frames) ?: weights
+        // Not "?: weights": the seam set is a superset of the activity set -
+        // same band, same RANGE_MIN, and no density requirement - so a window
+        // that produced activity weights always produces seam weights, and
+        // activityWeights answering above means at least one cell qualified.
+        // A fallback here would be a second copy of a guarantee already made.
+        val seamCells = seamWeights(frames)!!
         val found = ArrayList<Candidate>()
         val foundDeparture = ArrayList<Double>()
         var best: Candidate? = null
