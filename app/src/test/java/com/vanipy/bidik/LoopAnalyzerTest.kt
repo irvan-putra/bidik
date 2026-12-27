@@ -270,4 +270,26 @@ class LoopAnalyzerTest {
         assertEquals(800L, analysis.result.candidates.first().endMs -
             analysis.result.candidates.first().startMs)
     }
+
+    @Test
+    fun aBudgetThatRunsOutAfterMatchingKeepsTheCoarseAnswer() {
+        // The budget is spent part way through sampling, but only after enough
+        // frames are in hand for the coarse pass to match something: the scan
+        // stops early and answers with what it matched rather than refining.
+        val analysis = LoopAnalyzer.analyze(
+            sampler = { timeUs ->
+                Thread.sleep(20)
+                grid((timeUs / 200_000L % 4L).toInt())
+            },
+            clipMs = 5_000L,
+            budgetMs = 200,
+        )
+
+        assertTrue("the budget did not run out", analysis.stoppedEarly)
+        assertTrue("a spent budget stopped before matching: ${analysis.sampledFrames} frames",
+            analysis.sampledFrames >= 3)
+        assertTrue("a clip that repeats every 800ms matched nothing (${analysis.sampledFrames} frames)",
+            analysis.result.candidates.isNotEmpty())
+        assertFalse(analysis.cancelled)
+    }
 }
