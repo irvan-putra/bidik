@@ -64,6 +64,7 @@ Ideas, not built yet.
   issue #5.
 
 - [#4 Unit-test coverage, measured and gated](https://github.com/irvan-putra/bidik/issues/4)
+- [#6 Mutation testing: PIT on the JVM unit tests, the gate and the first measurement](https://github.com/irvan-putra/bidik/issues/6)
 
 ## License
 
