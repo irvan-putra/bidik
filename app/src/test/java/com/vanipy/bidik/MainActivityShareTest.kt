@@ -56,6 +56,21 @@ class MainActivityShareTest {
     }
 
     @Test
+    fun aShareOfItsOwnRecordingGoesThroughItsOwnProvider() {
+        // No fileUri override here: this is the default the app ships with, and
+        // the paths it is allowed to map are the ones in file_paths.xml.
+        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val file = recording("plain.m4a")
+
+        activity.shareRecording(file)
+
+        val target = chooserTarget(shadowOf(activity).nextStartedActivity)
+        val uri = streamOf(target)
+        assertTrue("the provider did not map the recording: $uri",
+            uri.toString().startsWith("content://com.vanipy.bidik.fileprovider/recordings/"))
+    }
+
+    @Test
     fun aGifIsSharedAsAGif() {
         val activity = screen()
         val file = recording("clip.gif")
