@@ -104,6 +104,23 @@ jobs:
                   if missed:
                       print(f"  {sf.get('name')}: {', '.join(missed)}")
           SUMMARY
+      # The gate grades the merged report: JVM unit tests plus every class the
+      # instrumented run pulled. It is the only report that can hold the code
+      # that only runs on a device, so it is the only one where 1.0 on lines and
+      # branches means "everything was measured" rather than "everything the JVM
+      # could reach was measured". The targets are unchanged; what changed is
+      # which report they are read from.
+      - name: The gate over the merged report
+        if: always()
+        timeout-minutes: 15
+        run: |
+          set +e
+          ./gradlew :app:mergedCoverageVerification -x testDebugUnitTest > "$RUNNER_TEMP/merged-gate.log" 2>&1
+          code=$?
+          echo "merged gate exit: $code"
+          grep -E "Rule violated|covered ratio" "$RUNNER_TEMP/merged-gate.log" | head -5
+          tail -30 "$RUNNER_TEMP/merged-gate.log"
+          exit $code
       # The ratchet, not a fixed number: see tools/coverage-ratchet.py for why.
       # Every file's covered lines are recorded in tools/coverage-baseline.json;
       # a run fails when any file drops below its record or sits at zero. The

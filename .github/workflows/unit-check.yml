@@ -166,31 +166,10 @@ jobs:
                   covered = int(c.get("covered") or 0)
                   print(f"{c.get('type').lower():<9}{covered}/{missed + covered} = {100.0 * covered / (missed + covered):.2f}%")
           SUMMARY
-      - name: Run the coverage gate and show its verdict
-        if: always()
-        # The verification task dependsOn testDebugUnitTest, and this job has
-        # already run the suite by now: without -x it starts a second full run
-        # nineteen minutes into a thirty minute job, which no step timeout can
-        # cover. Skipping it verifies the execution data this job just measured.
-        timeout-minutes: 15
-        run: |
-          set +e
-          ./gradlew :app:jacocoTestCoverageVerification -x testDebugUnitTest > "$RUNNER_TEMP/gate.log" 2>&1
-          echo "gate exit: $?"
-          grep -E "Rule violated|covered ratio" "$RUNNER_TEMP/gate.log" | head -5
-      - name: Show the coverage gate's log whatever happened
-        if: always()
-        # A step killed by its own timeout prints nothing, and the verdict is the
-        # one thing this job exists to show. Reading the log in its own step puts
-        # the gate's own words last in the log whether the step before it finished
-        # or was killed.
-        run: |
-          if [ -f "$RUNNER_TEMP/gate.log" ]; then
-            echo "--- coverage gate log ---"
-            tail -40 "$RUNNER_TEMP/gate.log"
-          else
-            echo "no gate log: the step that runs the gate did not start"
-          fi
+      # The gate is not here. It grades the merged report, in
+      # coverage-device.yml, because the JVM report cannot contain the classes
+      # only a device runs: a 1.0 gate over it is red by construction and says
+      # nothing anyone can act on. This job measures the JVM half and prints it.
       - name: Locate render evidence
         if: always()
         run: find "$GITHUB_WORKSPACE" -name 'bidik-*.png' -print
