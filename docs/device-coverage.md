@@ -31,6 +31,22 @@ input reaches it - and only then. There is one candidate, the rotation line in
 all four rotations covered by tests the file now measures with no missed branch
 at all, so nothing is recorded.
 
+## Reading a line that is partly covered
+
+A line number on a property declaration belongs to the generated accessor, not to
+an arm of the screen's logic. `javap -c -l` on the compiled class shows which
+methods map to the line; on `MainActivity.kt:49` the getter and the setter are the
+whole line, so a partly covered line there means an accessor nothing calls. The
+fix is to stop generating it (`private set`) or to leave it and say why - not to
+write a test that calls it.
+
+A name in a class file is not a call. The declaring class always carries its own
+method names, so searching a `.class` for a getter finds the declaration even when
+nothing invokes it. Read the disassembly and count the invokes.
+
+The screen's own reads of an `internal var` go straight to the backing field, so a
+getter can have no callers while the property is read on every path.
+
 ## What this note is not
 
 It is not an exclusion list, and nothing here is annotated `@Generated` or
