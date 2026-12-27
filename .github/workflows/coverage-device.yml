@@ -115,6 +115,12 @@ jobs:
         timeout-minutes: 15
         run: |
           set +e
+          # The report first, in its own invocation: the verification reads the execution data
+          # and judges it, but it does not write the XML, so a job that only runs the gate ends
+          # with a verdict and no report to read. Order matters, so they are two commands.
+          ./gradlew :app:mergedCoverageReport -x testDebugUnitTest > "$RUNNER_TEMP/merged-report.log" 2>&1
+          echo "merged report exit: $?"
+          tail -5 "$RUNNER_TEMP/merged-report.log"
           ./gradlew :app:mergedCoverageVerification -x testDebugUnitTest > "$RUNNER_TEMP/merged-gate.log" 2>&1
           code=$?
           echo "merged gate exit: $code"
@@ -128,6 +134,16 @@ jobs:
       - name: Coverage ratchet
         if: always()
         run: python3 tools/coverage-ratchet.py
+      # The report the gate reads, published on its own so the per-class and per-branch detail
+      # behind the two ratios can be read without a runner. if: always(), so a failing gate
+      # still hands over the report that explains it.
+      - name: Upload the merged coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: merged-coverage-report
+          path: app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml
+          if-no-files-found: warn
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
