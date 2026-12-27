@@ -7,6 +7,7 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,6 +110,32 @@ class TeleprompterCameraChoiceTest {
             "a phone with no camera must say so: ${status.text}",
             status.text.toString().contains("no camera")
         )
+    }
+
+    /** The camera arrives on the camera thread, so wait for it there. */
+    private fun awaitCamera(activity: TeleprompterActivity): Any? {
+        repeat(100) {
+            val camera = field<Any?>(activity, "camera")
+            if (camera != null) return camera
+            Thread.sleep(20)
+        }
+        return field<Any?>(activity, "camera")
+    }
+
+    @Test
+    fun aSecondOpenKeepsTheCameraItAlreadyHas() {
+        addCamera("0", CameraCharacteristics.LENS_FACING_FRONT, orientation = 90)
+        shadowOf(app()).grantPermissions(android.Manifest.permission.CAMERA)
+        val activity = Robolectric.buildActivity(TeleprompterActivity::class.java).setup().get()
+
+        open(activity)
+        val first = awaitCamera(activity)
+        assertNotNull("the first open produced no camera", first)
+
+        open(activity)
+
+        assertSame("a second open must keep the camera it already has",
+            first, field<Any?>(activity, "camera"))
     }
 
     @Test
