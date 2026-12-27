@@ -303,10 +303,19 @@ class TrimTimelineTouchArmsTest {
         probe.expectCalls(2 + slots)
 
         sizeChanged(view, 540, 96, 0, 0)
+        // Wait for the count, not for a latch that fires on one exact value: a
+        // layout before this line can start a load of its own, so the count can
+        // pass the expected number between two reads rather than land on it.
+        val wanted = 2 + slots
+        val deadline = System.currentTimeMillis() + WAIT_MS
+        while (probe.callsSoFar < wanted && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
         assertTrue(
-            "the load never finished its frames: expected ${2 + slots} frame reads, " +
+            "the load never finished its frames: wanted $wanted frame reads, " +
                 "saw ${probe.callsSoFar} in ${WAIT_MS / 1000}s",
-            probe.allRead.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            probe.callsSoFar >= wanted
         )
         // The post is queued on this thread's looper, which Robolectric leaves
         // paused, so the size can change before the post runs.
