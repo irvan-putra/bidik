@@ -431,8 +431,9 @@ class MainActivity : AppCompatActivity() {
      * The content URI another app is handed for a recording.
      *
      * A seam over [androidx.core.content.FileProvider]: a test may pin the URI
-     * so the shape it asserts is fixed, and the default maps the app-private
-     * recordings root declared in file_paths.xml.
+     * so the shape it asserts is fixed, and the default maps the roots declared
+     * in file_paths.xml. Every path that hands a file to another app goes
+     * through it.
      */
     internal var fileUri: (File) -> android.net.Uri = { file ->
         androidx.core.content.FileProvider.getUriForFile(
@@ -1365,9 +1366,7 @@ class MainActivity : AppCompatActivity() {
         val export = File(cacheDir, "diagnostics/bidik-diagnostics-" + DiagLog.stamp() + ".txt")
         export.parentFile?.mkdirs()
         export.writeText(DiagLog.exportText(this))
-        val uri = androidx.core.content.FileProvider.getUriForFile(
-            this, "com.vanipy.bidik.fileprovider", export
-        )
+        val uri = fileUri(export)
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(android.content.Intent.EXTRA_STREAM, uri)

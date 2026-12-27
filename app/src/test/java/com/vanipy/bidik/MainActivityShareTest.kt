@@ -56,6 +56,21 @@ class MainActivityShareTest {
     }
 
     @Test
+    fun theDiagnosticsShareUsesTheSameUriSeamAsARecording() {
+        val activity = screen()
+
+        activity.shareDiagnostics()
+
+        val target = chooserTarget(shadowOf(activity).nextStartedActivity)
+        assertEquals("text/plain", target.type)
+        val uri = streamOf(target)
+        assertTrue(
+            "the diagnostics export did not go through the fileUri seam: $uri",
+            uri.path!!.startsWith("/recordings/bidik-diagnostics-")
+        )
+    }
+
+    @Test
     fun aShareOfItsOwnRecordingGoesThroughItsOwnProvider() {
         // No fileUri override here: this is the default the app ships with, and
         // the paths it is allowed to map are the ones in file_paths.xml.
