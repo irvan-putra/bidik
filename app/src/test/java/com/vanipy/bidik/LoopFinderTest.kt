@@ -360,4 +360,20 @@ class LoopFinderTest {
         assertTrue("a sequence with no span long enough found a loop", result.candidates.isEmpty())
         assertNull("a sequence with no span long enough offered a best effort", result.bestEffort)
     }
+
+    @Test
+    fun aTailSpanWithNoUsableEarlierStepIsNotProven() {
+        // Frames 100ms apart, span from index 4 to the last index 5: nothing
+        // sits after the end, and the step back lands between the endpoints
+        // rather than before the start, so neither side can show the motion
+        // carries across the seam.
+        val frames = (0 until 6).map { k -> frameAt(k * 100L, blockCol = k % 2) }
+        val weights = DoubleArray(frames[0].luma.size) { 1.0 / frames[0].luma.size }
+        val seam = LoopFinder.similarity(frames[4], frames[5], weights)
+
+        assertFalse(
+            "a span with no usable step on either side cannot show a loop",
+            LoopFinder.continuesAcrossSeam(frames, 4, 5, weights, seam)
+        )
+    }
 }
