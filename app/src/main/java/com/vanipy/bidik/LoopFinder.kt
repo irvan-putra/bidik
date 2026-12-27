@@ -324,12 +324,19 @@ object LoopFinder {
     ): Int {
         var events = 0
         var last = from
-        for (k in from + 1..to) {
+        // A do-while, not a for over from+1..to: both callers pass from < to
+        // (the candidate loop starts j at i + 1, and the best-effort call
+        // takes a candidate whose span is at least MIN_LOOP_MS), so the range
+        // is never empty and a loop-entry check that can only ever pass is a
+        // branch no input can reach.
+        var k = from + 1
+        do {
             if (1.0 - similarity(frames[last], frames[k], weights) >= min) {
                 events++
                 last = k
             }
-        }
+            k++
+        } while (k <= to)
         return events
     }
 
@@ -464,7 +471,10 @@ object LoopFinder {
         }
         val beforeI = indexOfTime(frames, frames[i].timeMs - step)
         val beforeJ = indexOfTime(frames, frames[j].timeMs - step)
-        if (beforeI in 0 until i && beforeJ in i until j) {
+        // beforeI < i, not beforeI in 0 until i: indexOfTime always answers an
+        // index in frames.indices, so the "not negative" half of that range
+        // check can never be false.
+        if (beforeI < i && beforeJ in i until j) {
             return similarity(frames[beforeI], frames[beforeJ], weights) >=
                 seam - CONTINUATION_TOLERANCE
         }
