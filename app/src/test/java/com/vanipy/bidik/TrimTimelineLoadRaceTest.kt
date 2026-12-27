@@ -96,4 +96,38 @@ class TrimTimelineLoadRaceTest {
             view.loadedSlots())
         assertTrue("the overtaken load did not recycle what it decoded", shared.isRecycled)
     }
+
+    @Test
+    fun aLoadOvertakenBeforeItsPostRunsInstallsNothing() {
+        val view = strip()
+        val gen = generation(view)
+        // One bitmap for every slot, the way a source handing out a cached frame
+        // behaves: the first recycle covers the entry and the rest are already
+        // recycled by the time the loop reaches them.
+        val shared = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        var decodes = 0
+        val frames = object : FrameSource {
+            override fun durationMs(): Long = 6_000L
+            override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap {
+                decodes++
+                return shared
+            }
+            override fun close() {}
+        }
+        // Hold the post instead of running it, so the generation can be bumped
+        // between the decode finishing and the block that would install it. That
+        // is the third overtaken arm: the load was current while it decoded and
+        // stale by the time the main thread got to the result.
+        val posted = mutableListOf<Runnable>()
+        view.postToMain = { task -> posted.add(task); true }
+
+        view.loadThumbs(frames, 300, 60, gen)
+        bumpGeneration(view)
+        posted.forEach { it.run() }
+
+        assertTrue("the load decoded nothing, so nothing was overtaken", decodes > 0)
+        assertEquals("a load overtaken before its post installed thumbnails", 0,
+            view.loadedSlots())
+        assertTrue("the overtaken load kept the frame it decoded", shared.isRecycled)
+    }
 }
