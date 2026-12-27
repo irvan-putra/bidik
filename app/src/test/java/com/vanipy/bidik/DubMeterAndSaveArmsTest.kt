@@ -49,6 +49,19 @@ class DubMeterAndSaveArmsTest {
         m.invoke(activity)
     }
 
+    private var controller: org.robolectric.android.controller.ActivityController<DubActivity>? = null
+
+    /**
+     * The screen is destroyed after every test: its background probe posts back to
+     * the main looper, and a screen left standing lets that post land during the
+     * next test's setup, where Robolectric has no instrumentation yet.
+     */
+    @org.junit.After
+    fun closeScreen() {
+        controller?.destroy()
+        controller = null
+    }
+
     private fun open(): DubActivity {
         val dir = RecordingStore.dir(app())
         dir.mkdirs()
@@ -56,7 +69,9 @@ class DubMeterAndSaveArmsTest {
         shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
         val intent = Intent(app(), DubActivity::class.java)
             .putExtra(DubActivity.EXTRA_SOURCE, mp4.name)
-        return Robolectric.buildActivity(DubActivity::class.java, intent).setup().get()
+        val built = Robolectric.buildActivity(DubActivity::class.java, intent).setup()
+        controller = built
+        return built.get()
     }
 
     @Test

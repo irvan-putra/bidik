@@ -252,6 +252,9 @@ class DubActivity : AppCompatActivity() {
     @Volatile
     private var probeAbort = false
 
+    /** Cleared in onDestroy: a callback that lands after that must do nothing. */
+    private var uiAlive = true
+
     private lateinit var countdownView: TextView
 
     /** Where the countdown has got to, 3, 2, 1, then 0 and the picture runs. */
@@ -1239,10 +1242,13 @@ class DubActivity : AppCompatActivity() {
                 )
                 probeRunning = false
                 probeFinished.countDown()
-                runOnUiThread {
-                    if (isFinishing || isDestroyed || recorderStarted) return@runOnUiThread
+                // Posted on the ticker's queue so onDestroy can take it back: a probe
+                // that finishes after the screen is gone must not touch a dead screen.
+                val done = Runnable {
+                    if (!uiAlive || isFinishing || isDestroyed || recorderStarted) return@Runnable
                     startIdleMeter()
                 }
+                if (!probeAbort) ticker.post(done)
             }
         }, "dub-probe").start()
     }
@@ -1680,6 +1686,8 @@ class DubActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        uiAlive = false
+        probeAbort = true
         stopIdleMeter()
         stopTicker()
         recorder?.releaseQuietly()
