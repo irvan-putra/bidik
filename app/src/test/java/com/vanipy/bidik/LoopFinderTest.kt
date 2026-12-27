@@ -348,4 +348,16 @@ class LoopFinderTest {
             result.candidates.all { it.endMs - it.startMs <= 30_000L }
         )
     }
+
+    @Test
+    fun aSequenceTooShortToHoldAMinimumLoopOffersNoBestEffort() {
+        // Six frames 50ms apart: the whole sequence is 250ms, shorter than the
+        // 400ms minimum span, so no pair can qualify and there is no best
+        // effort to fall back on.
+        val frames = (0 until 6).map { k -> frameAt(k * 50L, blockCol = k % 2) }
+        val result = LoopFinder.find(frames)
+
+        assertTrue("a sequence with no span long enough found a loop", result.candidates.isEmpty())
+        assertNull("a sequence with no span long enough offered a best effort", result.bestEffort)
+    }
 }
