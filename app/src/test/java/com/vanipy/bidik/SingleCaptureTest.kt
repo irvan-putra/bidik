@@ -30,9 +30,17 @@ class SingleCaptureTest {
      * so it reads two records of different shapes at once and cannot hand
      * that to a single-source capture. The dub and the camera probe can, and
      * do.
+     *
+     * RealRecord.kt is on this list because it is the one file that owns the
+     * platform call: it was split out of MicCapture.kt so the session logic
+     * beside it stays provable on a JVM, and the construction went with it.
+     * That is the rule being extended for a file that owns the call, not the
+     * rule being relaxed - a fourth file that opens a microphone still fails
+     * this test, and the two that do it now both go through MicCapture.
      */
     private val allowed = mapOf(
         "MicCapture.kt" to "the shared microphone capture",
+        "RealRecord.kt" to "the shared capture's device half, split out of MicCapture.kt",
         "AppAudioRecorder.kt" to "screen recorder: playback plus mic in one loop"
     )
 
