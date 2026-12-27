@@ -320,4 +320,32 @@ class TeleprompterButtonsTest {
         m.isAccessible = true
         m.invoke(activity)
     }
+
+    @Test
+    fun theFormatButtonTogglesBothWays() {
+        val activity = screen(Manifest.permission.CAMERA)
+        val start = field<Boolean>(activity, "formatHorizontal")
+
+        button(activity, "formatBtn").performClick()
+        assertEquals("the first tap did not change the layout",
+            !start, field<Boolean>(activity, "formatHorizontal"))
+
+        button(activity, "formatBtn").performClick()
+        assertEquals("the second tap did not change it back",
+            start, field<Boolean>(activity, "formatHorizontal"))
+    }
+
+    @Test
+    fun theScriptButtonTogglesBothWays() {
+        val activity = screen(Manifest.permission.CAMERA)
+        val start = field<Boolean>(activity, "editing")
+
+        button(activity, "editBtn").performClick()
+        assertEquals("the first tap did not change the mode",
+            !start, field<Boolean>(activity, "editing"))
+
+        button(activity, "editBtn").performClick()
+        assertEquals("the second tap did not change it back",
+            start, field<Boolean>(activity, "editing"))
+    }
 }
