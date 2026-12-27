@@ -233,7 +233,11 @@ object LoopAnalyzer {
         } ?: return null
         fun frameAt(t: Long, luma: ByteArray) =
             LoopFinder.Frame(t, GRID_W, GRID_H, luma, skipTop, skipBottom)
-        var bestStart: LoopFinder.Frame? = null
+        // Seeded from the first frame, not from null: window() answers either a
+        // non-empty list or null, and the null case returned two lines above,
+        // so the loop always runs and its first frame always wins the -1.0
+        // comparison. A null best-start here is a state no input can reach.
+        var bestStart = frameAt(startGrid[0].first, startGrid[0].second)
         var bestStartSeam = -1.0
         for ((t, luma) in startGrid) {
             val seam = LoopFinder.similarity(
@@ -244,7 +248,7 @@ object LoopAnalyzer {
                 bestStart = frameAt(t, luma)
             }
         }
-        val start = bestStart ?: return null
+        val start = bestStart
         var best: LoopFinder.Candidate? = null
         for ((t, luma) in endGrid) {
             // The fine windows around the coarse endpoints can overlap
