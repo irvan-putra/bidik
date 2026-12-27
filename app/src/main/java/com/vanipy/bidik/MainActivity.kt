@@ -251,9 +251,7 @@ class MainActivity : AppCompatActivity() {
      * has no track to read, and every arm below it - no sound, already loud
      * enough, quiet enough to offer - is a state his own recordings reach.
      */
-    internal var planLoudness: (File) -> AudioLoudness.Plan = { file ->
-        AudioLoudness.plan(file)
-    }
+    internal var planLoudness: (File) -> AudioLoudness.Plan = AudioLoudness.defaultPlan
 
     /**
      * The boost itself: source, target, gain, a progress callback.
@@ -264,9 +262,7 @@ class MainActivity : AppCompatActivity() {
      */
     internal var boostLoudness:
         (File, File, Double, (Long, Long) -> Unit) -> AudioLoudness.Result =
-        { source, target, gain, onProgress ->
-            AudioLoudness.boost(source, target, gain, onProgress)
-        }
+        AudioLoudness.defaultBoost
 
     /**
      * One frame for the trim screen's preview: file, time in ms, and the width
@@ -275,13 +271,7 @@ class MainActivity : AppCompatActivity() {
      * A seam over [FrameDecoder.frameAt], which needs a real decoder.
      */
     internal var previewFrame: (File, Long, Int) -> android.graphics.Bitmap? =
-        { file, timeMs, width ->
-            FrameDecoder.frameAt(
-                file.absolutePath, timeMs * 1000L,
-                width,
-                FrameDecoder.PRIORITY_PREVIEW
-            )
-        }
+        FrameDecoder.previewFrame
 
     /**
      * The whole clip decoded once into coarse luma grids, which is what the
@@ -330,11 +320,7 @@ class MainActivity : AppCompatActivity() {
      *
      * A seam over [FrameDecoder.frameAt], which needs a real decoder.
      */
-    internal var seamGrid: (File, Long) -> ByteArray? = { file, timeMs ->
-        FrameDecoder.frameAt(
-            file.absolutePath, timeMs * 1000L, 320, FrameDecoder.PRIORITY_EXPORT
-        )?.let { LoopSampler.gridOf(it) }
-    }
+    internal var seamGrid: (File, Long) -> ByteArray? = FrameDecoder.gridForSeam
 
     /**
      * The GIF itself: source, span, target, progress, a stop check.
@@ -343,20 +329,7 @@ class MainActivity : AppCompatActivity() {
      */
     internal var gifExport:
         (File, Long, Long, File, ExportProgress, () -> Boolean) -> GifExporter.Outcome =
-        { file, startMs, endMs, partial, progress, shouldStop ->
-            GifExporter.export(
-                file, startMs, endMs, partial,
-                progress = progress,
-                decodeFrameAt = { timeUs ->
-                    FrameDecoder.frameAt(
-                        file.absolutePath, timeUs,
-                        GifExporter.DEFAULT_MAX_WIDTH,
-                        FrameDecoder.PRIORITY_EXPORT
-                    )
-                },
-                shouldStop = shouldStop
-            )
-        }
+        GifExporter.defaultExport
 
     /**
      * The copy-cut MP4 export: source, span, target, a stop check, progress.
@@ -365,13 +338,7 @@ class MainActivity : AppCompatActivity() {
      */
     internal var trimMp4:
         (File, Long, Long, File, () -> Boolean, ExportProgress) -> Mp4Trimmer.Result =
-        { file, startMs, endMs, partial, shouldStop, progress ->
-            Mp4Trimmer.trim(
-                file, startMs, endMs, partial,
-                shouldStop = shouldStop,
-                progress = progress
-            )
-        }
+        Mp4Trimmer.defaultTrim
 
     /**
      * The frame-exact MP4 export: the same, plus a per-frame callback.
@@ -381,14 +348,7 @@ class MainActivity : AppCompatActivity() {
     internal var trimMp4Exact: (
         File, Long, Long, File, () -> Boolean, ExportProgress, (Int, Int) -> Unit
     ) -> Mp4ExactTrimmer.Result =
-        { file, startMs, endMs, partial, shouldStop, progress, onFrame ->
-            Mp4ExactTrimmer.trim(
-                file, startMs, endMs, partial,
-                shouldStop = shouldStop,
-                progress = progress,
-                onFrame = onFrame
-            )
-        }
+        Mp4ExactTrimmer.defaultTrim
 
     /**
      * The frames the trim screen shows and searches: a duration, a frame at a
@@ -423,9 +383,7 @@ class MainActivity : AppCompatActivity() {
      */
     internal var cleanSound:
         (File, File, (Long, Long) -> Unit) -> SoundCleaner.Result =
-        { source, target, onProgress ->
-            SoundCleaner.clean(source, target, onProgress)
-        }
+        SoundCleaner.defaultClean
 
     /**
      * The content URI another app is handed for a recording.

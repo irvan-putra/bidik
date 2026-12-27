@@ -24,6 +24,10 @@ import java.nio.ByteOrder
  * and every player handles a 48 kHz mono track.
  */
 object SoundCleaner {
+    /** The home screen's seam default for the noise clean. */
+    internal val defaultClean: (File, File, (Long, Long) -> Unit) -> Result =
+        { source, target, onProgress -> clean(source, target, onProgress) }
+
 
     private const val AAC_MIME = "audio/mp4a-latm"
     private const val AAC_BIT_RATE = 128_000

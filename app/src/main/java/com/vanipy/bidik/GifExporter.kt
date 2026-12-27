@@ -19,6 +19,26 @@ import java.io.FileOutputStream
  * the trim dialog warns when a picked span does not loop.
  */
 object GifExporter {
+    /**
+     * The home screen's seam default for the GIF export, including the frame decoder it
+     * hands in - both are device calls, so the default lives where they do.
+     */
+    internal val defaultExport: (File, Long, Long, File, ExportProgress, () -> Boolean) -> Outcome =
+        { file, startMs, endMs, partial, progress, shouldStop ->
+            export(
+                file, startMs, endMs, partial,
+                progress = progress,
+                decodeFrameAt = { timeUs ->
+                    FrameDecoder.frameAt(
+                        file.absolutePath, timeUs,
+                        DEFAULT_MAX_WIDTH,
+                        FrameDecoder.PRIORITY_EXPORT
+                    )
+                },
+                shouldStop = shouldStop
+            )
+        }
+
 
     const val DEFAULT_FPS = 10
     const val DEFAULT_MAX_WIDTH = 480

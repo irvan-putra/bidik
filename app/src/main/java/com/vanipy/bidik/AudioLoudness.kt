@@ -25,6 +25,12 @@ import java.nio.ByteOrder
  * "done".
  */
 object AudioLoudness {
+    /** The home screen's seam defaults: the plan and the boost, called the way it calls them. */
+    internal val defaultPlan: (File) -> Plan = { plan(it) }
+
+    internal val defaultBoost: (File, File, Double, (Long, Long) -> Unit) -> Result =
+        { source, target, gain, onProgress -> boost(source, target, gain, onProgress) }
+
 
     private const val AAC_MIME = "audio/mp4a-latm"
     private const val AAC_BIT_RATE = 128_000

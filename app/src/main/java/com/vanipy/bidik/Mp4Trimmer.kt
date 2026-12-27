@@ -23,6 +23,12 @@ import java.nio.ByteBuffer
  * The source file is never modified.
  */
 object Mp4Trimmer {
+    /** The home screen's seam default for the copy-cut export. */
+    internal val defaultTrim: (File, Long, Long, File, () -> Boolean, ExportProgress) -> Result =
+        { file, startMs, endMs, partial, shouldStop, progress ->
+            trim(file, startMs, endMs, partial, shouldStop = shouldStop, progress = progress)
+        }
+
 
     /**
      * Sync-sample (keyframe) times of the video track, in ms. Reads the

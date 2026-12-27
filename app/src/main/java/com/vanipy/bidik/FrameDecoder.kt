@@ -2,6 +2,7 @@ package com.vanipy.bidik
 
 import android.content.Context
 import android.graphics.Bitmap
+import java.io.File
 import android.media.MediaMetadataRetriever
 import java.util.concurrent.Callable
 import java.util.concurrent.FutureTask
@@ -38,6 +39,21 @@ import kotlin.math.max
  * on-device diagnostics log with the requested time and error category.
  */
 object FrameDecoder {
+    /**
+     * The home screen's seam defaults: one preview frame and one coarse grid.
+     *
+     * They live here because the calls need a real decoder, and the screen's file is
+     * measured by JVM tests where a default sitting there could never be reached.
+     */
+    internal val previewFrame: (File, Long, Int) -> Bitmap? = { file, timeMs, width ->
+        frameAt(file.absolutePath, timeMs * 1000L, width, PRIORITY_PREVIEW)
+    }
+
+    internal val gridForSeam: (File, Long) -> ByteArray? = { file, timeMs ->
+        frameAt(file.absolutePath, timeMs * 1000L, 320, PRIORITY_EXPORT)
+            ?.let { LoopSampler.gridOf(it) }
+    }
+
     /** Interactive preview: always served first. */
     const val PRIORITY_PREVIEW = 0
     /** Explicit exports: behind the preview, ahead of background work. */

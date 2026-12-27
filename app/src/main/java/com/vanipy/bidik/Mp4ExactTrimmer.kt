@@ -34,6 +34,19 @@ import java.nio.ByteBuffer
  * sync. The source file is never modified.
  */
 object Mp4ExactTrimmer {
+    /** The home screen's seam default for the frame-exact export. */
+    internal val defaultTrim: (
+        File, Long, Long, File, () -> Boolean, ExportProgress, (Int, Int) -> Unit
+    ) -> Result =
+        { file, startMs, endMs, partial, shouldStop, progress, onFrame ->
+            trim(
+                file, startMs, endMs, partial,
+                shouldStop = shouldStop,
+                progress = progress,
+                onFrame = onFrame
+            )
+        }
+
 
     /** No frame in or out for this long means the encoder is wedged. */
     private const val STALL_MS = 90_000L
