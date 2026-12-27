@@ -5,6 +5,7 @@ import android.media.MediaFormat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,8 +32,11 @@ class AppAudioRecorderTest {
     private class RecordingSink : CaptureEngine.MuxSink {
         var tracks = 0
         var samples = 0
+        var mime: String? = null
+
         override fun muxAddTrack(format: MediaFormat): Int {
             tracks++
+            mime = format.getString(MediaFormat.KEY_MIME)
             return tracks - 1
         }
 
@@ -87,6 +91,27 @@ class AppAudioRecorderTest {
         Thread.sleep(300)
 
         assertFalse("a take that was not to be saved reported a saved one", recorder.stopDrain(save = false))
+    }
+
+    /**
+     * The microphone path from end to end on a device: the source opens, the
+     * loop mixes and encodes, the encoder is drained at end of stream, and a
+     * real AAC track reaches the muxer. What this cannot claim is the sound
+     * itself - an emulator's microphone may deliver silence, and silence
+     * encodes like anything else - so the claim is the path, not the signal.
+     */
+    @Test
+    fun aSavedTakeHandsARealAacTrackToTheMuxer() {
+        val sink = RecordingSink()
+        val recorder = recorder(sink)
+        recorder.prepare()
+        recorder.start()
+        Thread.sleep(600)
+
+        assertTrue("a take to be saved reported nothing saved", recorder.stopDrain(save = true))
+        assertEquals("no track was added to the muxer", 1, sink.tracks)
+        assertEquals("the track was not AAC: ${sink.mime}", "audio/mp4a-latm", sink.mime)
+        assertTrue("no encoded audio reached the muxer: ${sink.samples}", sink.samples > 0)
     }
 
     @Test
