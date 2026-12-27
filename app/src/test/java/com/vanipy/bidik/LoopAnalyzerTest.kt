@@ -293,4 +293,22 @@ class LoopAnalyzerTest {
             analysis.result.candidates.isNotEmpty())
         assertFalse(analysis.cancelled)
     }
+
+    @Test
+    fun aLoopAtTheShortestSpanIsRefinedWithoutCollapsingToNothing() {
+        // 1.2s of a block cycling through four columns every 100ms: an exact
+        // 400ms loop, the shortest span the finder accepts. The coarse pass
+        // lands on 0-400, and refine's end window reaches back to 0 as well, so
+        // the frames at or before the chosen start are exactly the ones that
+        // would collapse the loop to nothing.
+        val frames = (0 until 24).map { k -> frameAt(k * 50L, blockCol = (k * 50L / 100L % 4L).toInt()) }
+
+        val result = LoopAnalyzer.analyzeFrames(frames)
+
+        assertTrue("no loop in a clip that repeats every 400ms", result.candidates.isNotEmpty())
+        for (c in result.candidates) {
+            assertTrue("a ${c.endMs - c.startMs}ms loop is shorter than the finder allows",
+                c.endMs - c.startMs >= LoopFinder.MIN_LOOP_MS)
+        }
+    }
 }
