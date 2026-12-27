@@ -89,10 +89,15 @@ class MainActivityTrimAndDiagnosticsControlsTest {
             "the log must be shared as plain text: ${target!!.type}",
             target.type == "text/plain"
         )
-        val exported = File(
-            activity.cacheDir, "diagnostics/bidik-diagnostics-" + DiagLog.stamp() + ".txt"
-        )
-        assertTrue("the shared log was never written: ${exported.name}", exported.exists())
+        @Suppress("DEPRECATION")
+        val shared = target.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        assertNotNull("the log was not attached to the intent", shared)
+        // The app names the file after the minute it exported in. Take the name
+        // from the intent instead of stamping a second one here: a second stamp
+        // taken across a minute boundary names a file that was never written.
+        val name = shared!!.lastPathSegment!!
+        val exported = File(activity.cacheDir, "diagnostics/$name")
+        assertTrue("the shared log was never written: $name", exported.exists())
         assertTrue("the shared log is empty", exported.readText().isNotBlank())
     }
 
