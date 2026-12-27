@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
      *  trim test, which cannot reach the dialog's custom views through
      *  the emulator's accessibility tree. */
     internal var trimDialogViews: Pair<android.widget.ImageView, TrimTimelineView>? = null
+        private set
     internal lateinit var status: TextView
 
     /**
