@@ -7,8 +7,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * A microphone handle that will not initialise, and one whose release also
- * fails on the way out.
+ * A phone that refuses a buffer size, a handle that will not initialise, and one
+ * whose release also fails on the way out.
  *
  * Opening a microphone is the one thing a JVM test cannot do, so the screen's
  * capture takes its handle from a seam and every arm of the open is meant to be
@@ -33,6 +33,20 @@ class MicCaptureOpenArmsTest {
             released = true
             if (releaseThrows) throw IllegalStateException("the audio server is gone")
         }
+    }
+
+    @Test
+    fun aPhoneThatRefusesABufferSizeNeverOpensOne() {
+        val capture = MicCapture()
+        var asked = false
+        capture.minBufferBytes = { 0 }
+        capture.openRecord = { _, _, _ ->
+            asked = true
+            Handle(AudioRecord.STATE_INITIALIZED, releaseThrows = false)
+        }
+
+        assertFalse("a refused buffer size must not open the microphone", capture.open())
+        assertFalse("a refused buffer size must not even try to open one", asked)
     }
 
     @Test

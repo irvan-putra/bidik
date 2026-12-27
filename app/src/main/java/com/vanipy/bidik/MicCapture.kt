@@ -50,21 +50,6 @@ internal interface RecordHandle {
     fun release()
 }
 
-private class RealRecord(source: Int, sampleRate: Int, bytes: Int) : RecordHandle {
-    private val record = AudioRecord(
-        source, sampleRate, AudioFormat.CHANNEL_IN_MONO,
-        AudioFormat.ENCODING_PCM_16BIT, bytes
-    )
-
-    override val state: Int get() = record.state
-    override fun start() = record.startRecording()
-    override fun read(buffer: ShortArray, offset: Int, count: Int): Int =
-        record.read(buffer, offset, count)
-    override fun routedType(): Int = record.routedDevice?.type ?: 0
-    override fun stop() = record.stop()
-    override fun release() = record.release()
-}
-
 internal class MicCapture(
     private val source: Int = MediaRecorder.AudioSource.MIC,
     private val sampleRate: Int = MicProbe.SAMPLE_RATE
@@ -77,11 +62,17 @@ internal class MicCapture(
         RealRecord(src, rate, bytes)
     }
 
+    /**
+     * The phone's smallest buffer for a rate, 0 when it refuses one. A seam for the same
+     * reason as [openRecord]: the query is a platform call, the decision to refuse on it
+     * is this class's, and a JVM test can prove the decision if it can hand over the value.
+     */
+    @JvmField
+    internal var minBufferBytes: (Int) -> Int = { rate -> RealRecord.minBufferBytes(rate) }
+
     /** Opens the microphone. Returns false when the phone refuses it. */
     override fun open(): Boolean {
-        val min = AudioRecord.getMinBufferSize(
-            sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-        )
+        val min = minBufferBytes(sampleRate)
         if (min <= 0) return false
         val bytes = maxOf(min * 2, FRAME_BYTES * 8)
         val opened = try {

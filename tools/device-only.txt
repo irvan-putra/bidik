@@ -31,3 +31,4 @@ com/vanipy/bidik/AudioLoudness.kt | MediaExtractor + MediaCodec + MediaMuxer re-
 com/vanipy/bidik/AudioRouteReader.kt | Context.getSystemService + AudioManager device list and active recordings; the pure reading it feeds stays in AudioRoute.kt; measured by AppAudioRecorderTest in coverage-device.yml
 com/vanipy/bidik/RetrieverFrameSource.kt | FrameDecoder frame pulls (MediaMetadataRetriever) behind TrimTimeline's FrameSource; split out so TrimTimeline.kt stays provable on a JVM; measured by FrameDecoderTest in coverage-device.yml
 com/vanipy/bidik/MicDeviceList.kt | AudioManager.getDevices + AudioDeviceInfo (its fields live in one private mPort a test cannot set); measured by DubResultAndLandscapeDeviceTest in coverage-device.yml
+com/vanipy/bidik/RealRecord.kt | AudioRecord construction, routedDevice and the platform minimum buffer size, split out of MicCapture.kt so that file stays provable on a JVM; measured by DubRecorderMicTest in coverage-device.yml
