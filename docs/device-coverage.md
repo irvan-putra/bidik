@@ -14,8 +14,10 @@ has a stated cause and a place to look.
   which no JVM delivers, and the landscape preview shape.
 - `TeleprompterRealSessionDeviceTest` - the real `CameraCaptureSession` callback
   and the `SessionHandle` that wraps it.
-- `MainActivityFileUriDeviceTest` - the FileProvider call behind `fileUri`, which
-  a JVM's provider refuses with "Failed to find configured root".
+- `MainActivityFileUriDeviceTest` - the FileProvider call behind `fileUri`, on a
+  device with the real provider and storage. A JVM test covers the same call now
+  (`MainActivityShareTest`), so this one is the device-side check rather than the
+  only route to it.
 - `MainActivityRealSeamsDeviceTest` - `AudioLoudness.boost`,
   `GifEncoder`'s frame decoding and `SoundCleaner.clean`, run on a two-second mp4
   the test encodes for itself, so no binary lives in the repo.
