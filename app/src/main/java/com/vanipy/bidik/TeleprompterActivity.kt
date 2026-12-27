@@ -1432,12 +1432,13 @@ class TeleprompterActivity : AppCompatActivity() {
         RecordingStore.clearActive(this)
         progress.progress = 0
         recBadge.visibility = View.GONE
-        if (saved && file != null) {
+        val savedFile = if (saved) file else null
+        if (savedFile != null) {
             DiagLog.log(
                 this, "camera", "saved",
-                detail = "seconds=${(elapsed / 1000).toInt()} bytes=${file.length()}"
+                detail = "seconds=${(elapsed / 1000).toInt()} bytes=${savedFile.length()}"
             )
-            statusLine.text = "saved ${file.name} - it is in the list on the main screen"
+            statusLine.text = "saved ${savedFile.name} - it is in the list on the main screen"
             flash("saved")
         } else {
             statusLine.text = "nothing was saved"
