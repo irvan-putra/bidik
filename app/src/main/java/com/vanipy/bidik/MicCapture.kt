@@ -156,9 +156,10 @@ internal class MicCapture(
             source: Int,
             millis: Int = 200,
             sampleRate: Int = MicProbe.SAMPLE_RATE,
+            captureFactory: (Int, Int) -> MicSession = { src, rate -> MicCapture(src, rate) },
             onLevel: (Int) -> Unit = {}
         ): Int {
-            val capture = MicCapture(source, sampleRate)
+            val capture = captureFactory(source, sampleRate)
             if (!capture.open()) return -1
             if (!capture.start()) {
                 capture.release()

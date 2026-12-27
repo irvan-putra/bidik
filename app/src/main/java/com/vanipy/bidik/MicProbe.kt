@@ -93,5 +93,5 @@ object MicProbe {
         millis: Int,
         sampleRate: Int = SAMPLE_RATE,
         onLevel: (Int) -> Unit
-    ): Int = MicCapture.measurePeak(source, millis, sampleRate, onLevel)
+    ): Int = MicCapture.measurePeak(source, millis, sampleRate, onLevel = onLevel)
 }
