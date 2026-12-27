@@ -242,4 +242,32 @@ class LoopAnalyzerTest {
         assertEquals("a step past the last frame did not stop the sweep", 1, one.size)
         assertTrue("the single entry is not the first frame", one[0] === frames[0])
     }
+
+    @Test
+    fun aDecoderThatGivesOutPartWayThroughAFineWindowKeepsWhatItDecoded() {
+        // The clip decodes for the coarse pass and for the start of the end
+        // window, then one fine frame - 1050ms, a time the coarse pass never
+        // asks for - comes back empty. The frames already decoded are the
+        // window, and the refined answer comes from them.
+        val sampler: (Long) -> ByteArray? = { tUs ->
+            val t = tUs / 1000L
+            if (t == 1_050L) {
+                null
+            } else {
+                val luma = ByteArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { 20.toByte() }
+                val col = ((t / 200L) % 4L).toInt()
+                for (row in 1 until LoopAnalyzer.GRID_H - 1) {
+                    luma[row * LoopAnalyzer.GRID_W + col] = 220.toByte()
+                }
+                luma
+            }
+        }
+
+        val analysis = LoopAnalyzer.analyze(sampler = sampler, clipMs = 4_000L)
+
+        assertTrue("a repeating clip lost its loop when one fine frame failed",
+            analysis.result.candidates.isNotEmpty())
+        assertEquals(800L, analysis.result.candidates.first().endMs -
+            analysis.result.candidates.first().startMs)
+    }
 }
