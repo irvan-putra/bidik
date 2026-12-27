@@ -1499,11 +1499,18 @@ class DubActivity : AppCompatActivity() {
         this.recorder = null
         recorderStarted = false
         applyPlayerVolume()
+        // The take's spool is non-null in here by construction: onCreate assigns
+        // it before any player or recorder exists, saveDub returns before
+        // calling this when it is absent, and onDestroy resets and releases the
+        // player before it clears the spool - a released MediaPlayer delivers no
+        // completion, so the picture-end path cannot arrive afterwards either.
+        // The elvis arms that guarded these reads had no state to catch.
+        val take = spool!!
         val spoolPeak = spool?.let { runCatching { DubMuxer.spoolPeak(it) }.getOrNull() } ?: 0.0
         val spoolPeakLevel = (spoolPeak * Short.MAX_VALUE).toInt()
         DiagLog.log(
             this, "dub", "stop",
-            detail = "ms=${spool?.durationMs ?: 0L} frames=$frames " +
+            detail = "ms=${take.durationMs} frames=$frames " +
                 "resync=${recorder.resyncs} pos=${positionSource()}"
         )
         // Two numbers that settle a quiet take in one look: what the
@@ -1511,7 +1518,7 @@ class DubActivity : AppCompatActivity() {
         DiagLog.log(
             this, "dub", "levels",
             detail = CaptureDiagnosis.levelsDetail(
-                recorder.micPeak, spoolPeakLevel, spool?.frames ?: 0L, frames,
+                recorder.micPeak, spoolPeakLevel, take.frames, frames,
                 recorder.loudChunks, recorder.chunks
             )
         )
@@ -1538,7 +1545,7 @@ class DubActivity : AppCompatActivity() {
         if (hadTake) announceSilentTake(lastTakePeak)
         DiagLog.log(
             this, "dub", "ended",
-            detail = "frames=${spool?.frames ?: 0L} pos=${positionSource()}"
+            detail = "frames=${spool!!.frames} pos=${positionSource()}"
         )
     }
 
