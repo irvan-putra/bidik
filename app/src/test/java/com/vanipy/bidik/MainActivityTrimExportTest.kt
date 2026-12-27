@@ -473,4 +473,45 @@ class MainActivityTrimExportTest {
         }
     }
 
+
+    @Test
+    fun aCutThatKeptTheSoundSaysSo() {
+        val activity = screen()
+        activity.trimMp4 = { _, _, _, partial, _, _ ->
+            partial.writeBytes(ByteArray(8))
+            Mp4Trimmer.Result(actualStartMs = 0L, durationMs = 10_000L,
+                videoSamples = 300, audioSamples = 48_000)
+        }
+        openTrim(activity)
+        setSpan("0", "300")
+
+        button("Export MP4").performClick()
+
+        awaitUntil("a cut that kept the sound did not say so: ${texts()}") {
+            texts().any { it.startsWith("saved ") && it.contains("with sound") }
+        }
+    }
+
+    @Test
+    fun aCutThatKeptNoSoundDoesNotClaimAny() {
+        val activity = screen()
+        activity.trimMp4 = { _, _, _, partial, _, _ ->
+            partial.writeBytes(ByteArray(8))
+            Mp4Trimmer.Result(actualStartMs = 0L, durationMs = 10_000L,
+                videoSamples = 300, audioSamples = 0)
+        }
+        openTrim(activity)
+        setSpan("0", "300")
+
+        button("Export MP4").performClick()
+
+        awaitUntil("the saved cut was not named: ${texts()}") {
+            texts().any { it.startsWith("saved ") && it.contains("300 frames") }
+        }
+        assertTrue(
+            "a silent cut must not claim to have sound: ${texts()}",
+            texts().none { it.startsWith("saved ") && it.contains("with sound") }
+        )
+    }
+
 }
