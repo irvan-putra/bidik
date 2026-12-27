@@ -51,6 +51,18 @@ object DubMuxer {
     }
 
     /**
+     * The dub screen's seam default: this muxer, called the way the screen calls it.
+     *
+     * It lives here rather than in DubActivity.kt because the screen's file is measured
+     * by JVM tests and this call needs a media codec, so a default sitting there could
+     * never be reached on a JVM. This file is measured on a phone.
+     */
+    internal val defaultDub: (File, DubSpool, File, Boolean, ((Long, Long) -> Unit)?) -> Result =
+        { source, spool, target, boost, onProgress ->
+            dub(source, spool, target, boost, onProgress)
+        }
+
+    /**
      * @param boost raise the take's peak to just under full scale before
      *   encoding, so a quiet recording comes out audible.
      * @param onProgress called with (doneMs, totalMs) while the audio is

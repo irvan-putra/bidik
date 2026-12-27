@@ -235,7 +235,7 @@ class DubActivity : AppCompatActivity() {
      * the screen closing itself - is only ever measured on a device.
      */
     internal var dubMuxer: (File, DubSpool, File, Boolean, ((Long, Long) -> Unit)?) -> DubMuxer.Result =
-        { source, spool, target, boost, onProgress -> DubMuxer.dub(source, spool, target, boost, onProgress) }
+        DubMuxer.defaultDub
 
     /** When this screen started opening, so the ready line can carry the cost. */
     private var openedAt = 0L
@@ -793,9 +793,7 @@ class DubActivity : AppCompatActivity() {
         probeFinished.await(2, java.util.concurrent.TimeUnit.SECONDS)
     }
 
-    internal var deviceDetails: (android.content.Context) -> List<String> = { context ->
-        MicDeviceList.devices(context).map { MicDeviceProbe.deviceDetail(it) }
-    }
+    internal var deviceDetails: (android.content.Context) -> List<String> = MicDeviceList.details
 
     internal var newRecorder: (DubSpool, Int) -> DubRecorder = { spool, source ->
         DubRecorder(

@@ -17,6 +17,16 @@ import android.media.AudioManager
  */
 internal object MicDeviceList {
 
+    /**
+     * The screen's detail lines for this phone's inputs, as its diagnostics show them.
+     *
+     * Here for the same reason as [devices]: the mapping needs a real AudioDeviceInfo, so
+     * a default sitting in the dub screen's file could never be reached on a JVM.
+     */
+    internal val details: (Context) -> List<String> = { context ->
+        devices(context).map { MicDeviceProbe.deviceDetail(it) }
+    }
+
     fun devices(context: Context): List<MicDeviceProbe.Device> {
         val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             ?: return emptyList()
