@@ -45,7 +45,11 @@ class TrimTimelineLoaderTest {
         private val lock = Any()
         private val gate = CountDownLatch(1)
         val reachedBlock = CountDownLatch(1)
-        val handed: MutableList<Bitmap> = Collections.synchronizedList(ArrayList())
+        // Written by the loader thread and read by the test while it runs, so it is a
+        // copy-on-write list: a synchronized list is safe for a single add, but the
+        // test walks it with `all`, and walking it while the thread appends is the
+        // ConcurrentModificationException this test hit on the runner.
+        val handed: MutableList<Bitmap> = java.util.concurrent.CopyOnWriteArrayList()
         @Volatile
         var calls = 0
             private set
