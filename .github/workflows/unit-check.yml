@@ -168,16 +168,29 @@ jobs:
           SUMMARY
       - name: Run the coverage gate and show its verdict
         if: always()
-        # Gradle can sit on this verification for twenty minutes with nothing
-        # to show for it (seen on run 51717976632). A step that can hang forever
-        # is worse than one that fails: the failure names a problem, the hang
-        # just burns the job and leaves no artifact behind.
-        timeout-minutes: 10
+        # The verification task dependsOn testDebugUnitTest, and this job has
+        # already run the suite by now: without -x it starts a second full run
+        # nineteen minutes into a thirty minute job, which no step timeout can
+        # cover. Skipping it verifies the execution data this job just measured.
+        timeout-minutes: 15
         run: |
           set +e
-          ./gradlew :app:jacocoTestCoverageVerification > "$RUNNER_TEMP/gate.log" 2>&1
+          ./gradlew :app:jacocoTestCoverageVerification -x testDebugUnitTest > "$RUNNER_TEMP/gate.log" 2>&1
           echo "gate exit: $?"
           grep -E "Rule violated|covered ratio" "$RUNNER_TEMP/gate.log" | head -5
+      - name: Show the coverage gate's log whatever happened
+        if: always()
+        # A step killed by its own timeout prints nothing, and the verdict is the
+        # one thing this job exists to show. Reading the log in its own step puts
+        # the gate's own words last in the log whether the step before it finished
+        # or was killed.
+        run: |
+          if [ -f "$RUNNER_TEMP/gate.log" ]; then
+            echo "--- coverage gate log ---"
+            tail -40 "$RUNNER_TEMP/gate.log"
+          else
+            echo "no gate log: the step that runs the gate did not start"
+          fi
       - name: Locate render evidence
         if: always()
         run: find "$GITHUB_WORKSPACE" -name 'bidik-*.png' -print
