@@ -64,13 +64,26 @@ object AudioLoudness {
     }
 
     /** Measures the recording's audio track, decoding it once. */
-    fun measure(file: File): Levels {
+    fun measure(file: File): Levels = measureWith(file, ::decode)
+
+    /**
+     * The same measurement over a decode the caller supplies.
+     *
+     * A JVM has no AAC decoder, so the samples arrive through this parameter:
+     * the peak, the mean, the duration and the two ways a recording can turn
+     * out to have no sound at all are arithmetic over those samples, and they
+     * are worth proving without a codec.
+     */
+    internal fun measureWith(
+        file: File,
+        decodeAudio: (File, (ShortArray, Int, Int, Int) -> Unit) -> Boolean
+    ): Levels {
         var peak = 0.0
         var sumSquares = 0.0
         var samples = 0L
         var sampleRate = 0
         var channels = 1
-        val found = decode(file) { pcm, frames, chunkChannels, rate ->
+        val found = decodeAudio(file) { pcm, frames, chunkChannels, rate ->
             sampleRate = rate
             channels = chunkChannels
             val count = frames * chunkChannels
