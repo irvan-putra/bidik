@@ -5,34 +5,28 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 
 /**
  * Whether the recording screen is listening for the service's status, and what
  * it takes back when it goes away.
  *
- * The screen registers for those broadcasts while it is being built and gives
- * the registration back when it is destroyed. Both halves are plain state, and
- * a screen that never registered has nothing to give back - which used to be a
- * swallowed exception rather than a decision.
+ * The screen registers while it is being built and gives the registration back
+ * when it is destroyed. What is counted here is the registration itself, not a
+ * flag beside it: a flag can say the right thing while the receiver is gone.
  */
 @RunWith(RobolectricTestRunner::class)
 class ScreenRecordReceiverLifecycleTest {
 
-    private fun <T> field(activity: ScreenRecordActivity, name: String): T {
-        val f = ScreenRecordActivity::class.java.getDeclaredField(name)
-        f.isAccessible = true
-        @Suppress("UNCHECKED_CAST")
-        return f.get(activity) as T
-    }
+    private fun registered(): Int =
+        shadowOf(RuntimeEnvironment.getApplication()).registeredReceivers.size
 
     @Test
     fun theScreenIsListeningOnceItIsUp() {
-        val activity = Robolectric.buildActivity(ScreenRecordActivity::class.java).setup().get()
+        Robolectric.buildActivity(ScreenRecordActivity::class.java).setup()
 
-        assertEquals(
-            "a screen that is up must be listening for the service",
-            true, field<Boolean>(activity, "receiverRegistered")
-        )
+        assertEquals("a screen that is up must be listening for the service", 1, registered())
     }
 
     @Test
@@ -41,9 +35,6 @@ class ScreenRecordReceiverLifecycleTest {
 
         controller.destroy()
 
-        assertEquals(
-            "a destroyed screen must not still claim to be listening",
-            false, field<Boolean>(controller.get(), "receiverRegistered")
-        )
+        assertEquals("a destroyed screen must not still be listening", 0, registered())
     }
 }

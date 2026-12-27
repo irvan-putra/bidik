@@ -51,12 +51,9 @@ class ScreenRecordActivity : AppCompatActivity() {
     private lateinit var shakeSwitch: android.widget.Switch
     private var updatingOptions = false
 
-    /** Whether this screen is listening for the service's status broadcasts. */
-    private var receiverRegistered = false
-
     private val recordConsent =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            if (result.resultCode == RESULT_OK && result.data != null) {
+            if (consentGranted(result.resultCode, result.data)) {
                 val intent = Intent(this, ScreenRecordService::class.java).apply {
                     action = ScreenRecordService.ACTION_START
                     putExtra(ScreenRecordService.EXTRA_RESULT_CODE, result.resultCode)
@@ -74,28 +71,12 @@ class ScreenRecordActivity : AppCompatActivity() {
 
     private val recordStatusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            when (intent.getStringExtra(ScreenRecordService.EXTRA_STATE)) {
-                ScreenRecordService.STATE_STARTING -> {
-                    val left = intent.getIntExtra(ScreenRecordService.EXTRA_REMAINING_SEC, -1)
-                    status.text = if (left > 0) {
-                        "recording starts in ${left}s - switch to the screen to share"
-                    } else {
-                        "preparing the recorder..."
-                    }
-                }
-                ScreenRecordService.STATE_RECORDING ->
-                    status.text = if (intent.getBooleanExtra(
-                            ScreenRecordService.EXTRA_SOUND_MISSING, false
-                        )
-                    ) {
-                        "recording without the sound you chose (see the notification)"
-                    } else {
-                        "recording the screen... stop from the notification or here"
-                    }
-                ScreenRecordService.STATE_SAVED -> status.text = "recording saved on this phone"
-                ScreenRecordService.STATE_FAILED -> status.text = "screen recording failed or was empty"
-                ScreenRecordService.STATE_CANCELED -> status.text = "recording canceled before it started"
-            }
+            status.text = statusTextFor(
+                state = intent.getStringExtra(ScreenRecordService.EXTRA_STATE),
+                current = status.text,
+                remainingSec = intent.getIntExtra(ScreenRecordService.EXTRA_REMAINING_SEC, -1),
+                soundMissing = intent.getBooleanExtra(ScreenRecordService.EXTRA_SOUND_MISSING, false)
+            )
             renderPanel()
         }
     }
@@ -248,7 +229,6 @@ class ScreenRecordActivity : AppCompatActivity() {
             @Suppress("DEPRECATION")
             registerReceiver(recordStatusReceiver, filter)
         }
-        receiverRegistered = true
         renderPanel()
     }
 
@@ -270,8 +250,10 @@ class ScreenRecordActivity : AppCompatActivity() {
             )
             return
         }
-        val wantsAudio =
-            RecordOptions.soundEnabled(this) || RecordOptions.micEnabled(this)
+        val wantsAudio = wantsAudio(
+            RecordOptions.soundEnabled(this),
+            RecordOptions.micEnabled(this)
+        )
         val audioGranted = ContextCompat.checkSelfPermission(
             this, Manifest.permission.RECORD_AUDIO
         ) == PackageManager.PERMISSION_GRANTED
@@ -403,7 +385,7 @@ class ScreenRecordActivity : AppCompatActivity() {
             override fun onProgressChanged(
                 seekBar: android.widget.SeekBar?, progress: Int, fromUser: Boolean
             ) {
-                if (fromUser && !updatingOptions) onStep(progress)
+                if (sliderStepApplies(fromUser, updatingOptions)) onStep(progress)
             }
 
             override fun onStartTrackingTouch(seekBar: android.widget.SeekBar?) {}
@@ -414,15 +396,46 @@ class ScreenRecordActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        // Only what was registered is unregistered: a screen that never got as
-        // far as registering has nothing to take back, and asking anyway throws.
-        if (receiverRegistered) {
-            unregisterReceiver(recordStatusReceiver)
-            receiverRegistered = false
-        }
+        unregisterReceiver(recordStatusReceiver)
     }
 
     companion object {
         fun intent(context: Context): Intent = Intent(context, ScreenRecordActivity::class.java)
+
+        /** Consent starts a recording only when the dialog said yes and handed back a token. */
+        internal fun consentGranted(resultCode: Int, data: Intent?): Boolean =
+            resultCode == RESULT_OK && data != null
+
+        /** The line the screen shows for a service status broadcast. */
+        internal fun statusTextFor(
+            state: String?,
+            current: CharSequence,
+            remainingSec: Int,
+            soundMissing: Boolean
+        ): CharSequence = when (state) {
+            ScreenRecordService.STATE_STARTING ->
+                if (remainingSec > 0) {
+                    "recording starts in ${remainingSec}s - switch to the screen to share"
+                } else {
+                    "preparing the recorder..."
+                }
+            ScreenRecordService.STATE_RECORDING ->
+                if (soundMissing) {
+                    "recording without the sound you chose (see the notification)"
+                } else {
+                    "recording the screen... stop from the notification or here"
+                }
+            ScreenRecordService.STATE_SAVED -> "recording saved on this phone"
+            ScreenRecordService.STATE_FAILED -> "screen recording failed or was empty"
+            ScreenRecordService.STATE_CANCELED -> "recording canceled before it started"
+            else -> current
+        }
+
+        /** Whether the chosen options need the microphone permission. */
+        internal fun wantsAudio(sound: Boolean, mic: Boolean): Boolean = sound || mic
+
+        /** A slider change counts only when a person moved it, not when the screen set it. */
+        internal fun sliderStepApplies(fromUser: Boolean, updating: Boolean): Boolean =
+            fromUser && !updating
     }
 }
