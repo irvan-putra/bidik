@@ -4,10 +4,13 @@ import android.app.Application
 import android.widget.Switch
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The option switches on the recording screen, flipped.
@@ -89,15 +92,37 @@ class ScreenRecordOptionSwitchesTest {
         assertEquals("the shake switch did not reach its option", true, RecordOptions.shakeEnabled(app()))
     }
 
+    /**
+     * Game sound is offered only from Android 10 up, where the platform can
+     * capture app audio. Both arms are driven here rather than skipped: on a
+     * device that offers it the switch is on the screen and reaches the option,
+     * and on one that does not the switch is absent and the option stays off
+     * even when something writes it.
+     */
     @Test
-    fun theGameSoundSwitchIsStoredWhenTheDeviceOffersIt() {
+    @Config(sdk = [34])
+    fun aDeviceThatCanCaptureAppSoundOffersTheSwitchAndStoresIt() {
         val activity = screen()
-        val sound: Switch? = field(activity, "soundSwitch")
-        org.junit.Assume.assumeTrue("this device offers no game-sound option", sound != null)
         RecordOptions.setSoundEnabled(app(), false)
+        assertNotNull("a device that can capture app sound offers no switch", field<Switch?>(activity, "soundSwitch"))
 
         flip(activity, "soundSwitch", true)
 
         assertEquals("the game sound switch did not reach its option", true, RecordOptions.soundEnabled(app()))
+    }
+
+    @Test
+    @Config(sdk = [28])
+    fun aDeviceThatCannotCaptureAppSoundOffersNoSwitchAndStaysOff() {
+        val activity = screen()
+        RecordOptions.setSoundEnabled(app(), false)
+
+        assertNull("a device that cannot capture app sound must not offer the switch",
+            field<Switch?>(activity, "soundSwitch"))
+
+        RecordOptions.setSoundEnabled(app(), true)
+
+        assertEquals("an option the device cannot honour must read back off",
+            false, RecordOptions.soundEnabled(app()))
     }
 }
