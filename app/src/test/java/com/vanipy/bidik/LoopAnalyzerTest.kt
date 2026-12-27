@@ -276,13 +276,14 @@ class LoopAnalyzerTest {
         // The budget is spent part way through sampling, but only after enough
         // frames are in hand for the coarse pass to match something: the scan
         // stops early and answers with what it matched rather than refining.
+        // The clock is handed in and advances 20ms a read, so the state is the
+        // same on an idle runner and a loaded one.
+        var clock = 0L
         val analysis = LoopAnalyzer.analyze(
-            sampler = { timeUs ->
-                Thread.sleep(20)
-                grid((timeUs / 200_000L % 4L).toInt())
-            },
+            sampler = { timeUs -> grid((timeUs / 200_000L % 4L).toInt()) },
             clipMs = 5_000L,
             budgetMs = 200,
+            nowMs = { clock += 20; clock },
         )
 
         assertTrue("the budget did not run out", analysis.stoppedEarly)

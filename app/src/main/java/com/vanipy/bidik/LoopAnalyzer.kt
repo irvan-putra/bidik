@@ -147,10 +147,14 @@ object LoopAnalyzer {
         // N" line reads as a hang (the 0.1.13 "seems stuck?" report).
         onStage: ((stage: String, done: Int, total: Int) -> Unit)? = null,
         shouldStop: (() -> Boolean)? = null,
-        budgetMs: Long = Long.MAX_VALUE
+        budgetMs: Long = Long.MAX_VALUE,
+        // The clock the budget is spent against. A default of wall time keeps
+        // every existing caller honest; handing one in is what lets a test
+        // spend the budget on purpose instead of racing the runner.
+        nowMs: () -> Long = System::currentTimeMillis
     ): Analysis {
         val sample = sampler
-        val startedMs = System.currentTimeMillis()
+        val startedMs = nowMs()
         var stoppedEarly = false
         var cancelled = false
         run {
@@ -161,7 +165,7 @@ object LoopAnalyzer {
             val frames = ArrayList<LoopFinder.Frame>(frameCount)
             for (k in 0 until frameCount) {
                 if (shouldStop?.invoke() == true) { cancelled = true; break }
-                if (System.currentTimeMillis() - startedMs > budgetMs) { stoppedEarly = true; break }
+                if (nowMs() - startedMs > budgetMs) { stoppedEarly = true; break }
                 val t = k * stepMs
                 if (t >= clipMs) break
                 val grid = sample(t * 1000L) ?: break
