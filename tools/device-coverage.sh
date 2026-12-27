@@ -95,8 +95,24 @@ ls -l app/build/device-coverage || true
 # When it is missing that step fails with a bare traceback, which reads as a
 # harness fault and hides the cause. Say here which of the two it was: the gradle
 # merge did not finish, or it finished and wrote nothing.
+# The merged report needs the JVM half as well as the device half, but the merge
+# must not be the thing that runs the unit suite. When it was, one failing unit
+# test failed the whole job before the report was written (run 52143838158:
+# MainActivityTrimAndDiagnosticsControlsTest), so a nineteen-minute device run
+# earned nothing. Run the suite here, name its result, then merge with -x: the
+# report is written either way and the failure is reported at the end, with the
+# instrumented classes, instead of replacing the coverage with nothing.
+./gradlew testDebugUnitTest --no-daemon > /tmp/unit-tests.log 2>&1
+unit_status=$?
+grep -E "tests completed|BUILD" /tmp/unit-tests.log | tail -3 || true
+if [ "$unit_status" -ne 0 ]; then
+  echo "unit tests failed (gradle exit $unit_status); the merged report is still built" >&2
+  grep -E "^[a-zA-Z0-9_.]+ > .* FAILED|IllegalArgumentException|Exception" /tmp/unit-tests.log | head -20 >&2
+  tail -30 /tmp/unit-tests.log >&2
+fi
+
 merged=app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml
-./gradlew :app:mergedCoverageReport --no-daemon > /tmp/merged-report.log 2>&1
+./gradlew :app:mergedCoverageReport -x testDebugUnitTest --no-daemon > /tmp/merged-report.log 2>&1
 merge_status=$?
 cat /tmp/merged-report.log
 if [ ! -f "$merged" ]; then
@@ -114,5 +130,9 @@ fi
 
 if [ -n "$failed" ]; then
   echo "instrumented classes failed:$failed" >&2
+  exit 1
+fi
+if [ "$unit_status" -ne 0 ]; then
+  echo "unit tests failed in this run: gradle exit $unit_status (see /tmp/unit-tests.log)" >&2
   exit 1
 fi
