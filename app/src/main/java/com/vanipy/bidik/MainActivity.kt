@@ -429,10 +429,9 @@ class MainActivity : AppCompatActivity() {
     /**
      * The content URI another app is handed for a recording.
      *
-     * A seam over [androidx.core.content.FileProvider]: a JVM's provider has no
-     * root that matches its data directory, so the call that turns a file into
-     * a shareable URI cannot run in a test, and the intent built around it - the
-     * type, the grant, the chooser - is what the phone actually sees.
+     * A seam over [androidx.core.content.FileProvider]: a test may pin the URI
+     * so the shape it asserts is fixed, and the default maps the app-private
+     * recordings root declared in file_paths.xml.
      */
     internal var fileUri: (File) -> android.net.Uri = { file ->
         androidx.core.content.FileProvider.getUriForFile(
