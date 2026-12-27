@@ -60,4 +60,17 @@ class TeleprompterUnbuiltPanelTest {
 
         assertEquals("an unbuilt screen has no overlay to place", 0, field<Int>(activity, "overlayOffsetX"))
     }
+
+    /**
+     * The width button's own path, which is also the call the screen makes with
+     * no panel top to hand in: a width change arrives before the views exist.
+     */
+    @Test
+    fun aWidthChangeBeforeTheButtonsExistPlacesNothing() {
+        val activity = unbuilt()
+
+        activity.cycleWidth()
+
+        assertEquals("an unbuilt screen has no overlay to place", 0, field<Int>(activity, "overlayOffsetX"))
+    }
 }

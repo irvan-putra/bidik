@@ -256,9 +256,7 @@ class TeleprompterActivity : AppCompatActivity() {
         } else {
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
-        if (::formatBtn.isInitialized) {
-            formatBtn.text = if (horizontal) "16:9" else "9:16"
-        }
+        formatBtn.text = if (horizontal) "16:9" else "9:16"
         panel.post { applyOverlayGeometry() }
     }
 
@@ -849,7 +847,7 @@ class TeleprompterActivity : AppCompatActivity() {
         if (recording) return
         clipMs = TeleprompterScript.clipMsForSeconds(seconds)
         TeleprompterScript.setClipMs(this, clipMs)
-        if (::clipBtn.isInitialized) clipBtn.text = "Clip " + TeleprompterScript.clipLabel(clipMs)
+        clipBtn.text = "Clip " + TeleprompterScript.clipLabel(clipMs)
         progress.max = clipMs.toInt()
         refreshSoundState()
         DiagLog.log(this, "camera", "clip-length", detail = "seconds=${clipMs / 1000}")
