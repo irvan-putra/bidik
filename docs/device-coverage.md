@@ -18,6 +18,21 @@ has a stated cause and a place to look.
   device with the real provider and storage. A JVM test covers the same call now
   (`MainActivityShareTest`), so this one is the device-side check rather than the
   only route to it.
+- `MainActivityTrimSeamsDeviceTest` - the home screen's five device-only defaults:
+  a preview frame, the container's sync points, a coarse grid, the copy-cut export
+  and the frame-exact export. Nothing there overrides a seam.
+- `DubActivityRealSeamsDeviceTest` - the dub screen's two: the save's real muxer
+  (`dubMuxer`, which encodes AAC and copies a real container) and the phone's own
+  audio device list (`deviceDetails`). Nothing there overrides a seam either.
+- `DubRecorderMicTest` - the recorder's real microphone through `AudioRecordMic`,
+  including the two checks a refused microphone hits.
+- `TeleprompterSeamsDeviceTest` - the teleprompter's device-only defaults: a real
+  microphone measurement, the phone's camera list, a real MediaRecorder, and
+  closing a camera the phone opened.
+- `DiagnosticsExportDeviceTest` - the diagnostics export written to the cache and
+  read back through the app's own provider, which only a device resolves for real.
+- `ScreenRecordSliderDragDeviceTest` - the recording screen's sliders as the real
+  widget reports a drag, rather than Robolectric's SeekBar.
 - `MainActivityRealSeamsDeviceTest` - `AudioLoudness.boost`,
   `GifEncoder`'s frame decoding and `SoundCleaner.clean`, run on a two-second mp4
   the test encodes for itself, so no binary lives in the repo.
