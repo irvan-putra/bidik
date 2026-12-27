@@ -72,4 +72,20 @@ class LoopFinderMaskTest {
         val b = LoopFinder.Frame(100, 0, 6, ByteArray(0), 0, 0)
         assertEquals(0.0, LoopFinder.similarity(a, b), 1e-9)
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun theWeightedScoreRejectsFramesOfDifferentGridSizes() {
+        // The weighted score has the same shape guard as the plain one, and it
+        // is the path every matching pass goes through.
+        val weights = DoubleArray(24) { 1.0 / 24 }
+        LoopFinder.similarity(frame(0, 20, w = 4, h = 6), frame(100, 20, w = 8, h = 6), weights)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun theWeightedScoreRejectsTheSameWidthWithDifferentHeights() {
+        // Same width, different height: the width check passes and the height
+        // check is the one that has to reject the pair.
+        val weights = DoubleArray(24) { 1.0 / 24 }
+        LoopFinder.similarity(frame(0, 20, w = 4, h = 6), frame(100, 20, w = 4, h = 8), weights)
+    }
 }
