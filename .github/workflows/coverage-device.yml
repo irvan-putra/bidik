@@ -3,7 +3,18 @@
 # FrameDecoder, CaptureEngine, DubMuxer, ScreenRecordService and Rnnoise all run
 # through a media codec, a muxer, MediaProjection or JNI, so they are measured
 # here and merged with the unit-test run by :app:mergedCoverageReport.
-# Manual trigger only. No secrets, no signing, contents: read.
+# Manual trigger only, and deliberately: an instrumented run takes up to an hour of
+# the runner queue to measure code that does not change between most pushes, so it
+# runs when the answer is worth an hour rather than on every head. The JVM half runs
+# per head through unit-check; the device half does not, and the merged report's
+# device figure is only as current as the last dispatch.
+#
+# Dispatch it when the JVM list is down to the paths only a device can reach - the
+# recording consent callback, the RECORD_AUDIO hop, the service start - so that one
+# run takes the merged report as close to green as it can get. Dispatching it sooner
+# buys a confirmation of what the JVM list already says.
+#
+# No secrets, no signing, contents: read.
 name: coverage-device
 on:
   workflow_dispatch:
