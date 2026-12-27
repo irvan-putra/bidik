@@ -280,6 +280,11 @@ object LoopAnalyzer {
             onSample(out.size)
             t += stepMs
         }
-        return if (out.isEmpty()) null else out
+        // Not "if (out.isEmpty()) null else out": t starts at
+        // max(0, center - REFINE_WINDOW_MS), which is at most the window's own
+        // end, so the loop always runs at least once, and a sample that comes
+        // back empty returns above with whatever it had. Reaching here means
+        // at least one frame was decoded.
+        return out
 }
 }
