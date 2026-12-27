@@ -95,4 +95,21 @@ class TeleprompterStopTest {
             status(activity).contains("list on the main screen")
         )
     }
+
+    @Test
+    fun leavingTheScreenEndsAClipThatIsRunning() {
+        val controller = Robolectric.buildActivity(TeleprompterActivity::class.java).setup()
+        val activity = controller.get()
+        setField(activity, "recording", true)
+        setField(activity, "recorder", null)
+        setField(activity, "output", clip("take.mp4", 128))
+
+        controller.pause().stop()
+
+        assertTrue(
+            "a clip must be kept when the screen goes away: ${status(activity)}",
+            status(activity).startsWith("saved take.mp4")
+        )
+    }
+
 }
