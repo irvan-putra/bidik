@@ -17,6 +17,7 @@ else by construction, and its own definition comes from the default branch.
 Environment: GITHUB_TOKEN (contents: write), GITHUB_REPOSITORY, GITHUB_API_URL.
 Exits non-zero on any failure. There is no fallback that commits a tree.
 """
+
 import argparse
 import base64
 import json
@@ -24,11 +25,12 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from typing import Any
 
 HISTORY = "coverage-history.json"
 
 
-def api(method, url, token, body=None):
+def api(method: str, url: str, token: str, body: dict[str, Any] | None = None) -> Any:
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
     req.add_header("Authorization", "Bearer " + token)
@@ -40,49 +42,65 @@ def api(method, url, token, body=None):
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "replace")
-        raise SystemExit("record_coverage_point: %s %s failed: HTTP %s %s"
-                         % (method, url, e.code, detail))
+        raise SystemExit(
+            f"record_coverage_point: {method} {url} failed: HTTP {e.code} {detail}"
+        ) from None
     except urllib.error.URLError as e:
-        raise SystemExit("record_coverage_point: %s %s failed: %s" % (method, url, e.reason))
+        raise SystemExit(
+            f"record_coverage_point: {method} {url} failed: {e.reason}"
+        ) from None
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description="write this run's coverage point through the API")
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        description="write this run's coverage point through the API"
+    )
     ap.add_argument("--point", required=True, help="the artifact this run uploaded")
     ap.add_argument("--history", default=HISTORY)
-    ap.add_argument("--branch", default=None, help="defaults to the repository's default branch")
+    ap.add_argument(
+        "--branch", default=None, help="defaults to the repository's default branch"
+    )
     args = ap.parse_args(argv)
 
     token = os.environ.get("GITHUB_TOKEN")
     repo = os.environ.get("GITHUB_REPOSITORY")
     if not token or not repo:
-        print("record_coverage_point: GITHUB_TOKEN and GITHUB_REPOSITORY are required", file=sys.stderr)
+        print(
+            "record_coverage_point: GITHUB_TOKEN and GITHUB_REPOSITORY are required",
+            file=sys.stderr,
+        )
         return 2
     api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com")
 
     if not os.path.exists(args.point):
         # A coverage run that measured nothing - no report to read - uploads no artifact, and that
         # is not a failure of the recorder. Anything else about the file is.
-        print("record_coverage_point: this run uploaded no point, so nothing is recorded")
+        print(
+            "record_coverage_point: this run uploaded no point, so nothing is recorded"
+        )
         return 0
     try:
         with open(args.point, encoding="utf-8") as f:
-            incoming = json.load(f)
+            incoming: dict[str, Any] = json.load(f)
     except (OSError, ValueError) as e:
-        print("record_coverage_point: cannot read %s: %s" % (args.point, e), file=sys.stderr)
+        print(f"record_coverage_point: cannot read {args.point}: {e}", file=sys.stderr)
         return 1
-    points = incoming.get("points") or []
+    points: list[dict[str, Any]] = incoming.get("points") or []
     if not points:
-        print("record_coverage_point: %s carries no point, so nothing is recorded" % args.point,
-              file=sys.stderr)
+        print(
+            f"record_coverage_point: {args.point} carries no point, so nothing is recorded",
+            file=sys.stderr,
+        )
         return 1
 
     branch = args.branch
     if not branch:
-        info = api("GET", "%s/repos/%s" % (api_url, repo), token)
+        info = api("GET", f"{api_url}/repos/{repo}", token)
         branch = info.get("default_branch") or "main"
 
-    url = "%s/repos/%s/contents/%s?ref=%s" % (api_url, repo, args.history, branch)
+    url = f"{api_url}/repos/{repo}/contents/{args.history}?ref={branch}"
+    doc: dict[str, Any]
+    sha: Any
     try:
         current = api("GET", url, token)
         content = base64.b64decode(current["content"]).decode("utf-8")
@@ -93,24 +111,31 @@ def main(argv=None):
             raise
         doc, sha = {"started": points[0].get("run_at", "")[:10], "points": []}, None
 
-    have = {p.get("run_id") for p in doc.get("points", [])}
+    recorded: list[dict[str, Any]] = doc.get("points", [])
+    have = {p.get("run_id") for p in recorded}
     added = [p for p in points if p.get("run_id") not in have]
     if not added:
-        print("record_coverage_point: run %s is already recorded" % points[0].get("run_id"))
+        print(
+            f"record_coverage_point: run {points[0].get('run_id')} is already recorded"
+        )
         return 0
-    doc.setdefault("points", []).extend(added)
-    doc["points"].sort(key=lambda p: (p.get("run_at") or "", p.get("run_id") or ""))
+    recorded.extend(added)
+    recorded.sort(key=lambda p: (p.get("run_at") or "", p.get("run_id") or ""))
 
-    body = {
+    body: dict[str, Any] = {
         "message": "chore: record this run's coverage",
-        "content": base64.b64encode((json.dumps(doc, indent=1) + "\n").encode("utf-8")).decode("ascii"),
+        "content": base64.b64encode(
+            (json.dumps(doc, indent=2) + "\n").encode("utf-8")
+        ).decode("ascii"),
         "branch": branch,
     }
     if sha:
         body["sha"] = sha
-    api("PUT", "%s/repos/%s/contents/%s" % (api_url, repo, args.history), token, body)
-    print("record_coverage_point: wrote %d point(s) for run %s into %s"
-          % (len(added), added[0].get("run_id"), args.history))
+    api("PUT", f"{api_url}/repos/{repo}/contents/{args.history}", token, body)
+    print(
+        f"record_coverage_point: wrote {len(added)} point(s) for run "
+        f"{added[0].get('run_id')} into {args.history}"
+    )
     return 0
 
 
