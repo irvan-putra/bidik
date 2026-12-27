@@ -111,6 +111,27 @@ class TeleprompterSessionSeamTest {
         )
     }
 
+    /**
+     * The camera takes the session and then refuses the request on it: a real
+     * state on a phone whose camera service is busy, and the arm that only the
+     * camera can produce. The screen logs it and leaves the line alone, because
+     * the refusal says nothing the person can act on.
+     */
+    @Test
+    fun aPreviewSessionThatRefusesItsRequestIsLoggedNotCrashing() {
+        addCamera()
+        val activity = screen()
+        val handle = FakeHandle()
+        handle.onRequest = { throw IllegalStateException("the session refused the request") }
+        val before = status(activity)
+
+        activity.previewSessionEvents(android.view.Surface(android.graphics.SurfaceTexture(0)))
+            .onReady(handle)
+        idle(activity)
+
+        assertEquals("a refused request changed the status line", before, status(activity))
+    }
+
     @Test
     fun aPreviewSessionThatFailsSaysTheCameraWouldNotStart() {
         addCamera()
