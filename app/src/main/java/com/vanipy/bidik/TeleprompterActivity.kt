@@ -653,9 +653,7 @@ class TeleprompterActivity : AppCompatActivity() {
         controlsHidden = true
         panel.visibility = View.GONE
         hintText.visibility = View.VISIBLE
-        main.postDelayed({
-            if (controlsHidden) hintText.visibility = View.GONE
-        }, 2500L)
+        main.postDelayed({ hintText.visibility = View.GONE }, 2500L)
         panel.post { applyOverlayGeometry() }
     }
 
