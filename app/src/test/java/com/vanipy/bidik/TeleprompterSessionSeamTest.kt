@@ -43,6 +43,12 @@ class TeleprompterSessionSeamTest {
         return f.get(activity) as T
     }
 
+    private fun setField(activity: TeleprompterActivity, name: String, value: Any?) {
+        val f = TeleprompterActivity::class.java.getDeclaredField(name)
+        f.isAccessible = true
+        f.set(activity, value)
+    }
+
     private fun status(activity: TeleprompterActivity): String =
         field<TextView>(activity, "statusLine").text.toString()
 
@@ -170,6 +176,33 @@ class TeleprompterSessionSeamTest {
             field<View>(activity, "stopBtn").visibility)
         assertFalse("the screen said the recorder would not start",
             status(activity) == "the recorder would not start")
+    }
+
+    /**
+     * The session arrives after the take's output file has gone - the recorder
+     * is still there, the file it was writing to is not. Nothing is marked
+     * active because there is nothing to mark, and the take still starts.
+     */
+    @Test
+    fun aRecordingThatStartsWithNoOutputFileStillStarts() {
+        addCamera()
+        val activity = screen()
+        val sessions = mutableListOf<TeleprompterActivity.SessionEvents>()
+        activity.openSession = { _, _, e, _ -> sessions += e }
+        call(activity, "openCamera")
+        idle(activity)
+        call(activity, "startRecording")
+        idle(activity)
+        val events = sessions.last()
+        setField(activity, "output", null)
+
+        events.onReady(FakeHandle())
+        idle(activity)
+
+        assertTrue(
+            "a take with no output file did not start",
+            field<Boolean>(activity, "recording")
+        )
     }
 
     @Test
