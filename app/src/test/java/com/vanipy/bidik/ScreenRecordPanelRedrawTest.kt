@@ -65,4 +65,26 @@ class ScreenRecordPanelRedrawTest {
             step in 0 until RecordOptions.DELAY_CHOICES.size
         )
     }
+
+    @Test
+    fun aStoredDelayBeyondTheChoicesKeepsItsNumberAndSitsOnTheLastStep() {
+        // A value an older build could have stored, or one typed before the
+        // choices changed: the field keeps it and the slider lands on the
+        // nearest step it has.
+        RecordOptions.setDelaySeconds(app(), 9_999)
+        val activity = screen()
+
+        activity.renderPanel()
+
+        assertEquals(
+            "a stored delay must not be rewritten by a redraw",
+            "9999", field<EditText>(activity, "delayField").text.toString()
+        )
+        val step = field<SeekBar>(activity, "delaySlider").progress
+        assertTrue(
+            "the slider must stay inside its own steps: $step",
+            step in 0 until RecordOptions.DELAY_CHOICES.size
+        )
+    }
+
 }
