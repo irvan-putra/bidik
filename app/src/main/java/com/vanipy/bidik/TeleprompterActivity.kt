@@ -595,8 +595,8 @@ class TeleprompterActivity : AppCompatActivity() {
         editing = edit
         scriptField.visibility = if (edit) View.VISIBLE else View.GONE
         promptScroll.visibility = if (edit) View.GONE else View.VISIBLE
-        if (::editBtn.isInitialized) editBtn.text = if (edit) "Done" else "Script"
-        if (::panel.isInitialized) panel.post { applyOverlayGeometry() }
+        editBtn.text = if (edit) "Done" else "Script"
+        panel.post { applyOverlayGeometry() }
     }
 
     /** A- and A+: the overlay's text size, kept for the next clip. */
