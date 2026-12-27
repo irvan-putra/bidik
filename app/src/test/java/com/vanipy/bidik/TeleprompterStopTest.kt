@@ -50,6 +50,17 @@ class TeleprompterStopTest {
     private fun status(activity: TeleprompterActivity): String =
         field<TextView>(activity, "statusLine").text.toString()
 
+    /**
+     * The phone's failure, in the shape the screen sees it: stop() throws
+     * because no frame ever reached the encoder. Robolectric's recorder does
+     * not throw, so the throw is the one thing this test supplies.
+     */
+    private class RecorderThatNeverReachedTheEncoder : android.media.MediaRecorder() {
+        override fun stop() {
+            throw IllegalStateException("no frame reached the encoder")
+        }
+    }
+
     private fun clip(name: String, bytes: Int): File {
         val dir = File(app().filesDir, "recordings").apply { mkdirs() }
         return File(dir, name).apply { writeBytes(ByteArray(bytes)) }
@@ -94,6 +105,26 @@ class TeleprompterStopTest {
             "a saved clip must say where it went: ${status(activity)}",
             status(activity).contains("list on the main screen")
         )
+    }
+
+    /**
+     * A recorder that throws on stop, with a file already on disk: the take
+     * never reached the encoder, so the file it was writing to is unplayable
+     * and is removed rather than listed. The other side of this catch - no
+     * file to remove - was the only one ever reached.
+     */
+    @Test
+    fun aTakeWhoseRecorderThrowsIsRemovedRatherThanListed() {
+        val activity = screen()
+        val dead = clip("dead.mp4", 128)
+        setField(activity, "recording", true)
+        setField(activity, "recorder", RecorderThatNeverReachedTheEncoder())
+        setField(activity, "output", dead)
+
+        stop(activity)
+
+        assertTrue("the unplayable take was left on disk", !dead.exists())
+        assertEquals("nothing was saved", status(activity))
     }
 
     @Test
