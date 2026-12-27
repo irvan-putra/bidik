@@ -69,6 +69,20 @@ class MainActivityTrimSearchTest {
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
 
+    /**
+     * The search decodes on a background thread and posts its last status line to
+     * the main looper when it is done, so a single [idle] can return before that
+     * line lands. Drain the looper and look again, a bounded number of times: the
+     * test clock is simulated, so a wall-clock deadline here would never pass.
+     */
+    private fun awaitText(fragment: String) {
+        repeat(1_000) {
+            idle()
+            if (texts().any { it.contains(fragment) }) return
+            Thread.sleep(10)
+        }
+    }
+
     private fun content(): View = ShadowAlertDialog.getLatestAlertDialog()!!.window!!.decorView
 
     private fun <T : View> all(root: View, type: Class<T>): List<T> {
@@ -192,7 +206,7 @@ class MainActivityTrimSearchTest {
         activity.analysisGrids = { _, _, _ -> loopingGrids() }
 
         activity.showTrimExport(recording())
-        idle()
+        awaitText("time limit")
 
         assertTrue("a partial search did not say it stopped early: ${texts()}",
             texts().any { it.contains("time limit") })
