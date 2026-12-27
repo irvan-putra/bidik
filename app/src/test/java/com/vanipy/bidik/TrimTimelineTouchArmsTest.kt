@@ -19,6 +19,16 @@ import org.robolectric.annotation.Config
  * Each is a branch the strip reaches from a touch or a layout the screen really
  * produces, and each has a defined answer rather than a crash.
  */
+/**
+ * How long a wait gives the strip's background load to land.
+ *
+ * These waits assert that a load finished, not how fast it finished: the work
+ * runs on an executor the test cannot drive, so on a loaded machine the only
+ * honest deadline is a generous one. A tight deadline turns a slow runner into
+ * a failure that reads like a hang.
+ */
+private const val WAIT_MS = 30_000L
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class TrimTimelineTouchArmsTest {
@@ -153,7 +163,7 @@ class TrimTimelineTouchArmsTest {
         sizeChanged(view, 540, 96, 0, 0)
         sizeChanged(view, 320, 96, 540, 96)
 
-        val deadline = System.currentTimeMillis() + 5_000
+        val deadline = System.currentTimeMillis() + WAIT_MS
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(10)
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -237,7 +247,7 @@ class TrimTimelineTouchArmsTest {
         field<HashMap<Int, Bitmap>>(view, "thumbs")[0] = recycled
 
         sizeChanged(view, 540, 96, 0, 0)
-        val deadline = System.currentTimeMillis() + 5_000
+        val deadline = System.currentTimeMillis() + WAIT_MS
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(10)
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -265,11 +275,11 @@ class TrimTimelineTouchArmsTest {
 
         sizeChanged(view, 540, 96, 0, 0)
         assertTrue("the load never reached its last frame",
-            probe.blocked.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            probe.blocked.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS))
         sizeChanged(view, 320, 96, 540, 96)
         probe.release.countDown()
 
-        val deadline = System.currentTimeMillis() + 5_000
+        val deadline = System.currentTimeMillis() + WAIT_MS
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(10)
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -293,8 +303,11 @@ class TrimTimelineTouchArmsTest {
         probe.expectCalls(2 + slots)
 
         sizeChanged(view, 540, 96, 0, 0)
-        assertTrue("the load never finished its frames",
-            probe.allRead.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertTrue(
+            "the load never finished its frames: expected ${2 + slots} frame reads, " +
+                "saw ${probe.callsSoFar} in ${WAIT_MS / 1000}s",
+            probe.allRead.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+        )
         // The post is queued on this thread's looper, which Robolectric leaves
         // paused, so the size can change before the post runs.
         sizeChanged(view, 320, 96, 540, 96)
@@ -314,7 +327,7 @@ class TrimTimelineTouchArmsTest {
         field<HashMap<Int, Bitmap>>(view, "thumbs")[0] = held
 
         sizeChanged(view, 540, 96, 0, 0)
-        val deadline = System.currentTimeMillis() + 5_000
+        val deadline = System.currentTimeMillis() + WAIT_MS
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(10)
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
@@ -337,13 +350,16 @@ class TrimTimelineTouchArmsTest {
             expected = count
         }
 
+        /** How many frames the strip has asked for, for a failure that names the gap. */
+        val callsSoFar: Int get() = calls.get()
+
         override fun durationMs(): Long = 6_000L
 
         override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap? {
             val n = calls.incrementAndGet()
             if (n == blockOn) {
                 blocked.countDown()
-                release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                release.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
             }
             if (n == expected) allRead.countDown()
             return frame
