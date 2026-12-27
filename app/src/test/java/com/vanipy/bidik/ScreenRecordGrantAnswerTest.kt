@@ -71,6 +71,29 @@ class ScreenRecordGrantAnswerTest {
         )
     }
 
+    /**
+     * The microphone was granted on an earlier take: with a sound option on and
+     * the grant already given, Record goes straight to the screen-capture
+     * prompt. The other side of that check - asking for a grant that is not
+     * there - is what the two tests beside this one take.
+     */
+    @Test
+    fun anAlreadyGrantedMicrophoneGoesStraightToTheConsentPrompt() {
+        RecordOptions.setSoundEnabled(app(), true)
+        shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        val activity = screen()
+
+        pressRecord(activity)
+
+        val asked = shadowOf(activity).nextStartedActivityForResult
+        assertNotNull("pressing Record started nothing", asked)
+        assertTrue(
+            "an already granted microphone asked for the grant again: " +
+                "${asked!!.intent.action}",
+            asked.intent.action != "android.content.pm.action.REQUEST_PERMISSIONS"
+        )
+    }
+
     @Test
     fun refusingTheMicrophoneDoesNotLeadToTheConsentPrompt() {
         RecordOptions.setSoundEnabled(app(), true)
