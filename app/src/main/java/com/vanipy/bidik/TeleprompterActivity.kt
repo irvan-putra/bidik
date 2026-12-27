@@ -671,7 +671,10 @@ class TeleprompterActivity : AppCompatActivity() {
      * height follows the free space, and a drag is clamped so the script can
      * never be pushed under the controls or off the screen.
      */
-    private fun applyOverlayGeometry(panelTop: Int = panel.top) {
+    private fun applyOverlayGeometry(
+        panelTop: Int = if (::panel.isInitialized) panel.top else 0
+    ) {
+        if (!::promptScroll.isInitialized) return
         val dm = resources.displayMetrics
         // The fit itself is arithmetic and lives in TeleprompterLayout; the
         // screen hands over its numbers and applies the answer.
