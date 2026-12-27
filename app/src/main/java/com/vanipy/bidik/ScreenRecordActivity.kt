@@ -51,6 +51,9 @@ class ScreenRecordActivity : AppCompatActivity() {
     private lateinit var shakeSwitch: android.widget.Switch
     private var updatingOptions = false
 
+    /** Whether this screen is listening for the service's status broadcasts. */
+    private var receiverRegistered = false
+
     private val recordConsent =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             if (result.resultCode == RESULT_OK && result.data != null) {
@@ -245,6 +248,7 @@ class ScreenRecordActivity : AppCompatActivity() {
             @Suppress("DEPRECATION")
             registerReceiver(recordStatusReceiver, filter)
         }
+        receiverRegistered = true
         renderPanel()
     }
 
@@ -410,9 +414,11 @@ class ScreenRecordActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        try {
+        // Only what was registered is unregistered: a screen that never got as
+        // far as registering has nothing to take back, and asking anyway throws.
+        if (receiverRegistered) {
             unregisterReceiver(recordStatusReceiver)
-        } catch (_: IllegalArgumentException) {
+            receiverRegistered = false
         }
     }
 
