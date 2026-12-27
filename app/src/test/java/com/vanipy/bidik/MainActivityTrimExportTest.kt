@@ -309,6 +309,30 @@ class MainActivityTrimExportTest {
         }
     }
 
+    /**
+     * The other half of that check. The three tests beside this one hand back a
+     * result without writing the partial file at all, so the rename fails and
+     * the second half of the condition is never asked. Here the file exists and
+     * is empty - the encoder ran, wrote nothing, and the move succeeds - which
+     * is the state that leaves him holding a GIF that will not open.
+     */
+    @Test
+    fun aGifThatMovedButIsEmptySaysSo() {
+        val activity = screen()
+        activity.gifExport = { _, _, _, partial, _, _ ->
+            partial.writeBytes(ByteArray(0))
+            GifExporter.Outcome(frames = 10, width = 64, height = 36, bytes = 0, durationMs = 300L)
+        }
+        openTrim(activity)
+        setSpan("0", "300")
+
+        button("Export GIF").performClick()
+
+        awaitUntil("an empty GIF was reported as saved: ${texts()}") {
+            texts().any { it.contains("could not move the GIF into place") }
+        }
+    }
+
     @Test
     fun anMp4ThatIsCutButNotWrittenSaysSo() {
         val activity = screen()
