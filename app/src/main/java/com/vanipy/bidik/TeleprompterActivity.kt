@@ -259,12 +259,12 @@ class TeleprompterActivity : AppCompatActivity() {
         if (::formatBtn.isInitialized) {
             formatBtn.text = if (horizontal) "16:9" else "9:16"
         }
-        if (::panel.isInitialized) panel.post { applyOverlayGeometry() }
+        panel.post { applyOverlayGeometry() }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (::panel.isInitialized) panel.post { applyOverlayGeometry() }
+        panel.post { applyOverlayGeometry() }
         chosen?.let { applyPreviewShape(it) }
     }
 
