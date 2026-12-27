@@ -311,4 +311,34 @@ class LoopAnalyzerTest {
                 c.endMs - c.startMs >= LoopFinder.MIN_LOOP_MS)
         }
     }
+
+    @Test
+    fun aDecoderThatGivesOutBeforeTheEndWindowKeepsTheCoarseAnswer() {
+        // A 4s clip at 5fps is 20 coarse decodes (t = 0..3800ms), and the coarse
+        // top is 0-800, so refine's start window around 0 is nine fine decodes
+        // (0 to 400ms in 50ms steps). The 30th call is the first frame of the
+        // end window, and it comes back empty: there is no end window to refine
+        // against, so the coarse answer has to stand.
+        var calls = 0
+        val sampler: (Long) -> ByteArray? = { tUs ->
+            calls++
+            if (calls > 29) {
+                null
+            } else {
+                val t = tUs / 1000L
+                val luma = ByteArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { 20.toByte() }
+                val col = ((t / 200L) % 4L).toInt()
+                for (row in 1 until LoopAnalyzer.GRID_H - 1) {
+                    luma[row * LoopAnalyzer.GRID_W + col] = 220.toByte()
+                }
+                luma
+            }
+        }
+
+        val analysis = LoopAnalyzer.analyze(sampler = sampler, clipMs = 4_000L)
+
+        assertTrue("the coarse pass never finished: $calls decodes", calls > 29)
+        assertTrue("a clip that repeats every 800ms lost its coarse answer",
+            analysis.result.candidates.isNotEmpty())
+    }
 }
