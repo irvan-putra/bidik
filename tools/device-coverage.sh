@@ -39,7 +39,9 @@ sleep 2
 # It is back in the list, first, as the freshly-booted-device requirement above
 # says.
 failed=""
-for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest; do
+for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest \
+    SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest \
+    MainActivityRealSeamsDeviceTest TeleprompterRealSessionDeviceTest; do
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
     -e coverage true \
