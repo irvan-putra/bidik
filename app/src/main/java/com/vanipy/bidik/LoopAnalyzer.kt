@@ -86,7 +86,14 @@ object LoopAnalyzer {
         // a test can hand in. The answer is the one the candidate check gives.
         val weights = LoopFinder.activityWeights(coarse) ?: return coarseResult
         val top = coarseResult.candidates.firstOrNull() ?: return coarseResult
-        val refined = refineFromFrames(frames, top, weights) ?: return coarseResult
+        // Not "?: return coarseResult": refineFromFrames cannot answer null
+        // here. Its best start is the frame in the start window most similar to
+        // the candidate's end, and that window contains the candidate's own
+        // start, so the chosen start is never later than the candidate's; the
+        // end window then contains the candidate's end, which is at least
+        // MIN_LOOP_MS past that start, so it survives the skip and best is set.
+        // A fallback here is a second copy of a guarantee the candidate makes.
+        val refined = refineFromFrames(frames, top, weights)!!
         val reranked = LoopFinder.rankCandidates(
             listOf(refined) + coarseResult.candidates.drop(1),
             coarseResult.candidates.size
