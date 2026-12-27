@@ -432,4 +432,45 @@ class MainActivityTrimExportTest {
         }
         assertTrue("the cancel control was not offered while the export ran", cancelOffered)
     }
+
+    @Test
+    fun anExportWhoseEndIsBeforeItsStartAsksForFrameNumbers() {
+        val activity = screen()
+        openTrim(activity)
+        setSpan("40", "10")
+
+        button("Export MP4").performClick()
+        awaitUntil("an MP4 export with the end before the start did not say so: ${texts()}") {
+            texts().any { it.contains("end after start") }
+        }
+
+        setSpan("40", "10")
+        button("Export GIF").performClick()
+        awaitUntil("a GIF export with the end before the start did not say so: ${texts()}") {
+            texts().any { it.contains("end after start") }
+        }
+    }
+
+    @Test
+    fun aCutThatSnappedBackToAKeyframeSaysHowMuchEarlierItStarts() {
+        val activity = screen()
+        activity.trimMp4 = { _, startMs, _, partial, _, _ ->
+            partial.writeBytes(ByteArray(8))
+            Mp4Trimmer.Result(
+                actualStartMs = startMs - 250L,
+                durationMs = 9_000L,
+                videoSamples = 300,
+                audioSamples = 0
+            )
+        }
+        openTrim(activity)
+        setSpan("15", "300")
+
+        button("Export MP4").performClick()
+
+        awaitUntil("a cut that snapped to a keyframe did not say so: ${texts()}") {
+            texts().any { it.contains("video starts 250ms earlier") }
+        }
+    }
+
 }
