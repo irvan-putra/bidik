@@ -376,4 +376,21 @@ class LoopFinderTest {
             LoopFinder.continuesAcrossSeam(frames, 4, 5, weights, seam)
         )
     }
+
+    @Test
+    fun aSpanWhoseEarlierStepLandsPastTheEndIsNotProven() {
+        // Frames at 0, 100, 5000 and 5200ms: the span from index 1 to index 2
+        // has nothing after its end, and the step back from the end lands on
+        // the end itself rather than before the start, so the earlier sample
+        // is not a step before the seam and the seam stays unproven.
+        val times = longArrayOf(0L, 100L, 5_000L, 5_200L)
+        val frames = times.mapIndexed { k, t -> frameAt(t, blockCol = k % 2) }
+        val weights = DoubleArray(frames[0].luma.size) { 1.0 / frames[0].luma.size }
+        val seam = LoopFinder.similarity(frames[1], frames[2], weights)
+
+        assertFalse(
+            "a step that lands on the end is not a step before the seam",
+            LoopFinder.continuesAcrossSeam(frames, 1, 2, weights, seam)
+        )
+    }
 }
