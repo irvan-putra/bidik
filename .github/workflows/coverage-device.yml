@@ -64,9 +64,15 @@ jobs:
         if: always()
         run: |
           python3 - <<'SUMMARY'
+          import os
+          import sys
           import xml.etree.ElementTree as ET
 
           report = "app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml"
+          if not os.path.exists(report):
+              print(f"the merged report is not there: {report}", file=sys.stderr)
+              print("the emulator step's own merge output above says why", file=sys.stderr)
+              sys.exit(1)
           root = ET.parse(report).getroot()
           rows = []
           for cls in root.iter("class"):

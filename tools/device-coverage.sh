@@ -38,10 +38,29 @@ sleep 2
 # 50640295311 photographed the untouched options screen from inside the test).
 # It is back in the list, first, as the freshly-booted-device requirement above
 # says.
-failed=""
-for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest \
+# The list stays hard-coded because ScreenRecordTest has to run first, and a
+# class added to androidTest without being added here is measured by nothing at
+# all: run 52143838158 reported DubActivityRealSeamsDeviceTest's two defaults as
+# missed while the class that covers them had never been executed, because this
+# list did not name it. The check under the list prints every class on disk that
+# the list misses, so the next one to drift is visible in the log instead of in
+# a report nobody reads.
+classes="ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4ExactTrimmerTest \
     SoundCleanerTest DubMuxerTest AppAudioRecorderTest FrameDecoderTest AudioLoudnessTest \
-    MainActivityRealSeamsDeviceTest TeleprompterRealSessionDeviceTest; do
+    MainActivityRealSeamsDeviceTest TeleprompterRealSessionDeviceTest \
+    DubActivityRealSeamsDeviceTest DubResultAndLandscapeDeviceTest DubRecorderMicTest \
+    MainActivityTrimSeamsDeviceTest MainActivityFileUriDeviceTest TeleprompterSeamsDeviceTest \
+    ScreenRecordSliderDragDeviceTest DiagnosticsExportDeviceTest"
+for f in $(find app/src/androidTest -name '*Test.kt' -o -name '*Test.java' \
+    | sed 's#.*/##; s#\.\(kt\|java\)$##'); do
+  case " $classes " in
+    *" $f "*) ;;
+    *) echo "androidTest class not in the list above, so it never runs here: $f" >&2 ;;
+  esac
+done
+failed=""
+for cls in $classes; do
+  started=$(date +%s)
   adb shell am instrument -w \
     -e class "com.vanipy.bidik.$cls" \
     -e coverage true \
@@ -66,10 +85,32 @@ for cls in ScreenRecordTest TrimDialogTest Mp4VideoAudioTest Mp4TrimmerTest Mp4E
   # loop-analysis.txt (the search's own candidates and bestEffort) and the clip it
   # analyzed, and a failure there cannot be read without them.
   adb pull /sdcard/Android/data/com.vanipy.bidik/files/recordings-evidence "app/build/device-coverage/evidence" || true
+  # The job has an hour for every class in this list; a class that grows to ten
+  # minutes has to be visible in the log before the timeout, not after it.
+  echo "== $cls took $(( $(date +%s) - started ))s"
 done
 
 ls -l app/build/device-coverage || true
-./gradlew :app:mergedCoverageReport --no-daemon || exit 1
+# The workflow step after this one reads this file for the gate and the ratchet.
+# When it is missing that step fails with a bare traceback, which reads as a
+# harness fault and hides the cause. Say here which of the two it was: the gradle
+# merge did not finish, or it finished and wrote nothing.
+merged=app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml
+./gradlew :app:mergedCoverageReport --no-daemon > /tmp/merged-report.log 2>&1
+merge_status=$?
+cat /tmp/merged-report.log
+if [ ! -f "$merged" ]; then
+  if [ "$merge_status" -ne 0 ]; then
+    echo "merged report missing: the gradle merge failed with exit $merge_status" >&2
+  else
+    echo "merged report missing: the gradle merge succeeded and wrote no $merged" >&2
+  fi
+  exit 1
+fi
+if [ "$merge_status" -ne 0 ]; then
+  echo "the merge wrote $merged but exited $merge_status" >&2
+  exit 1
+fi
 
 if [ -n "$failed" ]; then
   echo "instrumented classes failed:$failed" >&2
