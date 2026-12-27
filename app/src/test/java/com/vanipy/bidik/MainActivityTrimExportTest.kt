@@ -514,4 +514,22 @@ class MainActivityTrimExportTest {
         )
     }
 
+    fun anExactCutThatKeptTheSoundSaysSo() {
+        val activity = screen()
+        activity.trimMp4Exact = { _, _, _, partial, _, _, onFrame ->
+            onFrame(20, 300)
+            partial.writeBytes(ByteArray(8))
+            Mp4ExactTrimmer.Result(durationMs = 10_000L, videoSamples = 300, audioSamples = 48_000)
+        }
+        openTrim(activity)
+        setSpan("0", "300")
+        all(content(), android.widget.CheckBox::class.java).first().isChecked = true
+
+        button("Export MP4").performClick()
+
+        awaitUntil("an exact cut that kept the sound did not say so: ${texts()}") {
+            texts().any { it.contains("starts exactly at frame 0") && it.contains("with sound") }
+        }
+    }
+
 }
