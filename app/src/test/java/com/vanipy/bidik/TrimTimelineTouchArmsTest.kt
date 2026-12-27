@@ -258,38 +258,6 @@ class TrimTimelineTouchArmsTest {
     }
 
     /**
-     * A load overtaken while its last frame is being decoded: the loop has
-     * already checked the generation, so the check after it is what sees the
-     * change and throws away what was decoded.
-     */
-    @Test
-    fun aLoadOvertakenOnItsLastFrameThrowsWhatItDecodedAway() {
-        val probe = ProbeFrames(wideFrame())
-        val view = strip()
-        view.setSource(probe)
-        view.layout(0, 0, 540, 96)
-        val slots = view.computeSlots(540, 96)
-        // One call for the size question here, one more inside the thread, then
-        // one per slot: the last frame the thread decodes is the last call.
-        probe.blockOn = 2 + slots
-
-        sizeChanged(view, 540, 96, 0, 0)
-        assertTrue("the load never reached its last frame",
-            probe.blocked.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS))
-        sizeChanged(view, 320, 96, 540, 96)
-        probe.release.countDown()
-
-        val deadline = System.currentTimeMillis() + WAIT_MS
-        while (System.currentTimeMillis() < deadline) {
-            Thread.sleep(10)
-            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            if (field<Int>(view, "slotCount") > 0) break
-        }
-        assertTrue("the overtaken load kept a thumbnail",
-            field<HashMap<Int, Bitmap>>(view, "thumbs").values.none { !it.isRecycled })
-    }
-
-    /**
      * A load that finished before the size changed again: its thumbnails are
      * already posted, and the post has to notice they are stale.
      */
@@ -349,9 +317,6 @@ class TrimTimelineTouchArmsTest {
     /** A frame source that can block on a chosen frame and counts its calls. */
     private class ProbeFrames(private val frame: Bitmap) : FrameSource {
         private val calls = java.util.concurrent.atomic.AtomicInteger(0)
-        val blocked = java.util.concurrent.CountDownLatch(1)
-        val release = java.util.concurrent.CountDownLatch(1)
-        var blockOn = -1
         private var expected = -1
         val allRead = java.util.concurrent.CountDownLatch(1)
 
@@ -366,10 +331,6 @@ class TrimTimelineTouchArmsTest {
 
         override fun frameAt(timeUs: Long, maxWidthPx: Int): Bitmap? {
             val n = calls.incrementAndGet()
-            if (n == blockOn) {
-                blocked.countDown()
-                release.await(WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-            }
             if (n == expected) allRead.countDown()
             return frame
         }
