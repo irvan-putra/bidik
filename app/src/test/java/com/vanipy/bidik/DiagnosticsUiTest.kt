@@ -21,8 +21,15 @@ import java.io.FileOutputStream
 
 /**
  * Pixel proof for the opened Diagnostics dialog and a boundary proof for
- * the export: the share must carry a content:// URI from our own
- * FileProvider with a read grant, never a file path.
+ * the export: the share must carry the content URI the screen's own seam
+ * produced, with a read grant, never a file path.
+ *
+ * The seam is pinned here on purpose. FileProvider keeps its path strategy in a
+ * static keyed by the authority alone, and Robolectric hands every test its own
+ * temp dir, so the first unit test in a sandbox to call the real provider fixes
+ * the roots for every test after it. Pinning keeps this test's result its own.
+ * That the real provider resolves the export is proven on a device, by
+ * DiagnosticsExportDeviceTest.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -67,6 +74,8 @@ class DiagnosticsUiTest {
         DiagLog.log(app, "run", "end", ms = 42, detail = "ok=2 failed=0")
         DiagLog.log(app, "capture", "failed", detail = "category=dns_resolution_failed https://internal.example.test/private?id=page-123")
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        val pinned = Uri.parse("content://com.vanipy.bidik.fileprovider/export/bidik-diagnostics.txt")
+        activity.fileUri = { pinned }
         activity.shareDiagnostics()
         val chooser = Shadows.shadowOf(activity).nextStartedActivity
         assertNotNull("a chooser should have been started", chooser)
@@ -79,6 +88,7 @@ class DiagnosticsUiTest {
         val uri = send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)!!
         assertEquals("content", uri.scheme)
         assertEquals("com.vanipy.bidik.fileprovider", uri.authority)
+        assertEquals("the share did not hand over the URI the seam produced", pinned, uri)
         assertTrue(
             "read grant flag required",
             send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0
