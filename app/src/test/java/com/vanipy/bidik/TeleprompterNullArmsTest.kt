@@ -8,6 +8,7 @@ import android.view.SurfaceView
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -76,6 +77,44 @@ class TeleprompterNullArmsTest {
         controller.pause().stop()
 
         controller.destroy()
+    }
+
+    /** A mic test that has finished: the field still holds its thread, the thread is dead. */
+    private fun finishedThread(): Thread = Thread {}.apply { start(); join() }
+
+    /**
+     * The countdown's guard asks whether a microphone test is still running.
+     * A test that has finished leaves its thread behind, dead, and that is the
+     * side of the question the device run never took: the thread is there, and
+     * it is not listening any more, so the countdown goes ahead.
+     */
+    @Test
+    fun aCountdownStartsOnceTheMicrophoneTestHasFinished() {
+        val activity = screen()
+        setField(activity, "micTestThread", finishedThread())
+
+        val m = TeleprompterActivity::class.java.getDeclaredMethod("beginCountdown")
+        m.isAccessible = true
+        m.invoke(activity)
+
+        assertTrue(
+            "a finished microphone test still blocked the countdown",
+            field<Boolean>(activity, "counting")
+        )
+    }
+
+    /** The same state on the microphone test's own path: it starts again. */
+    @Test
+    fun aMicrophoneTestStartsAgainOnceTheLastOneHasFinished() {
+        val activity = screen()
+        setField(activity, "micTestThread", finishedThread())
+
+        activity.startMicTest()
+
+        assertFalse(
+            "the microphone test button was left usable while it listens",
+            field<android.widget.Button>(activity, "micTestBtn").isEnabled
+        )
     }
 
     @Test
