@@ -52,6 +52,12 @@ class MainActivityLouderTest {
     private fun title(): String? =
         ShadowAlertDialog.getLatestAlertDialog()?.let { shadowOf(it).title?.toString() }
 
+    private fun setStatus(activity: MainActivity, text: String) {
+        val field = MainActivity::class.java.getDeclaredField("status")
+        field.isAccessible = true
+        (field.get(activity) as TextView).text = text
+    }
+
     @Test
     fun aRecordingWhoseSoundCannotBeReadSaysSo() {
         val activity = screen()
@@ -129,6 +135,28 @@ class MainActivityLouderTest {
         assertEquals("the confirmation left its message on screen", "", status(activity))
         assertEquals("a louder copy was written after he cancelled",
             before, File(activity.filesDir, "recordings").list()?.size ?: 0)
+    }
+
+    /**
+     * The other way out of the confirmation: the dialog is dismissed instead of
+     * answered. The status line is already clear when the dialog opens, so this
+     * puts a message there first - otherwise a missing listener and a working
+     * one would look exactly the same.
+     */
+    @Test
+    fun dismissingTheLouderConfirmationClearsWhatIsLeftOnScreen() {
+        val activity = screen()
+        activity.confirmLouderForTest(
+            recording("quiet.mp4"), plan(-18.0, -30.0, hasAudio = true, gain = 4.0)
+        )
+        idle()
+        setStatus(activity, "measuring the sound...")
+
+        ShadowAlertDialog.getLatestAlertDialog()!!.cancel()
+        idle()
+
+        assertEquals("a dismissed confirmation left its message on screen",
+            "", status(activity))
     }
 
     @Test

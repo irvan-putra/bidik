@@ -77,6 +77,38 @@ class MainActivityTrimPreviewTest {
 
     private fun texts(): List<String> = all(content(), TextView::class.java).map { it.text.toString() }
 
+    /**
+     * The fields are the other way to move the handles, and the picture has to
+     * follow them: after two frame numbers are left in the fields, the preview
+     * is asked for a time other than the first frame.
+     */
+    @Test
+    fun frameNumbersLeftInTheFieldsMoveTheHandlesAndThePicture() {
+        val activity = screen()
+        val asked = mutableListOf<Long>()
+        activity.trimFrameSource = { FakeFrames(20_000L) }
+        activity.previewFrame = { _, timeMs, _ ->
+            asked.add(timeMs)
+            Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        }
+        activity.showTrimExport(recording())
+        idle()
+        val fields = all(content(), EditText::class.java)
+        assertTrue("the trim screen has no frame fields", fields.size >= 2)
+        val before = asked.size
+
+        fields[0].setText("10")
+        fields[1].setText("100")
+        fields[1].requestFocus()
+        fields[1].clearFocus()
+        idle()
+
+        assertTrue("the frame fields were emptied",
+            fields[0].text.toString().isNotEmpty() && fields[1].text.toString().isNotEmpty())
+        assertTrue("the picture did not follow the frame numbers: $asked",
+            asked.drop(before).any { it > 0L })
+    }
+
     @Test
     fun scrubbingTheStripMovesTheFieldsAndAsksForThatFrame() {
         val activity = screen()

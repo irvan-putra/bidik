@@ -9,6 +9,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -134,6 +135,35 @@ class MainActivityCancelDeleteAndEmptyFieldTest {
         idle()
 
         assertTrue("an empty field must not be filled with a guess", fields[0].text.toString().isEmpty())
+    }
+
+    /**
+     * The other empty field. The start field has a test of its own; the end
+     * field's `?: return` had never been reached, and a span that moves while
+     * the end reads blank would cut at a time nobody asked for.
+     */
+    @Test
+    fun leavingTheEndFrameFieldEmptyLeavesTheSpanAlone() {
+        val activity = screen()
+        activity.trimFrameSource = { FakeFrames(10_000L) }
+        activity.previewFrame = { _, _, _ -> Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888) }
+        activity.showTrimExport(recording())
+        idle()
+        val dialog = ShadowAlertDialog.getShownDialogs().lastOrNull { it.isShowing }
+        assertNotNull("the trim screen did not open", dialog)
+        val fields = all(dialog!!.window!!.decorView, EditText::class.java)
+        assertTrue("the trim screen has no frame fields", fields.size >= 2)
+
+        fields[0].setText("0")
+        fields[1].setText("")
+        fields[1].requestFocus()
+        fields[1].clearFocus()
+        idle()
+
+        assertTrue("an empty end field must not be filled with a guess",
+            fields[1].text.toString().isEmpty())
+        assertEquals("the start field was changed while the end read blank",
+            "0", fields[0].text.toString())
     }
 
     private class FakeFrames(private val duration: Long) : FrameSource {

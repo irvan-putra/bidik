@@ -118,4 +118,67 @@ class MainActivityProgressCallbacksTest {
             seen.any { it.contains("30%") }
         )
     }
+
+    /**
+     * A source that reports progress without a total. The percentage is worked
+     * out from the two numbers, so the screen has to have an answer for a total
+     * it cannot divide by.
+     */
+    @Test
+    fun aLouderCopyWithNoTotalSaysZeroPercent() {
+        val activity = screen()
+        val seen = mutableListOf<String>()
+        activity.boostLoudness = { _, _, _, onProgress ->
+            onProgress(0L, 0L)
+            idle()
+            seen.add(status(activity))
+            AudioLoudness.Result(
+                beforeDb = -20.0, afterDb = -14.0, gainDb = 6.0,
+                durationMs = 4_000, audioSamples = 4_000, videoSamples = 120
+            )
+        }
+
+        activity.confirmLouderForTest(recording(), plan())
+        idle()
+        acceptTheConfirmation()
+
+        assertTrue(
+            "a boost with no total did not say 0%: $seen",
+            seen.any { it.endsWith(" 0%") }
+        )
+    }
+
+    @Test
+    fun aCleanedCopyWithNoTotalSaysZeroPercent() {
+        val activity = screen()
+        val seen = mutableListOf<String>()
+        activity.planCleaner = {
+            SoundCleaner.Plan(
+                levels = SoundCleaner.Levels(
+                    peakDb = -20.0, meanDb = -30.0, hasAudio = true, durationMs = 4_000
+                ),
+                usable = true,
+                reason = ""
+            )
+        }
+        activity.cleanSound = { _, _, onProgress ->
+            onProgress(0L, 0L)
+            idle()
+            seen.add(status(activity))
+            SoundCleaner.Result(
+                beforeDb = -20.0, afterDb = -16.0, durationMs = 4_000,
+                audioSamples = 4_000, videoSamples = 120,
+                framesProcessed = 40, framesWithVoice = 38
+            )
+        }
+
+        activity.startCleaning(recording())
+        idle()
+        acceptTheConfirmation()
+
+        assertTrue(
+            "a cleaning with no total did not say 0%: $seen",
+            seen.any { it.endsWith(" 0%") }
+        )
+    }
 }

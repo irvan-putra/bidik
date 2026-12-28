@@ -556,4 +556,82 @@ class MainActivityTrimExportTest {
         }
     }
 
+    /**
+     * A cut nobody cancelled is not told to stop. The screen hands the trimmer
+     * its own stop flag, and a flag left set by an earlier cancelled export
+     * would kill this one before it wrote a byte.
+     */
+    @Test
+    fun aCopyCutIsNotToldToStopBeforeAnyoneAsks() {
+        val activity = screen()
+        var toldToStop: Boolean? = null
+        activity.trimMp4 = { _, _, _, partial, cancelled, _ ->
+            toldToStop = cancelled()
+            partial.writeBytes(ByteArray(8))
+            Mp4Trimmer.Result(actualStartMs = 0L, durationMs = 10_000L,
+                videoSamples = 300, audioSamples = 0)
+        }
+        openTrim(activity)
+        setSpan("0", "300")
+
+        button("Export MP4").performClick()
+
+        awaitUntil("the saved MP4 was not named: ${texts()}") {
+            texts().any { it.startsWith("saved ") && it.contains("300 frames") }
+        }
+        assertEquals("a fresh cut was told to stop before anyone cancelled",
+            false, toldToStop)
+    }
+
+    @Test
+    fun anExactCutIsNotToldToStopBeforeAnyoneAsks() {
+        val activity = screen()
+        var toldToStop: Boolean? = null
+        activity.trimMp4Exact = { _, _, _, partial, cancelled, _, onFrame ->
+            toldToStop = cancelled()
+            onFrame(20, 300)
+            partial.writeBytes(ByteArray(8))
+            Mp4ExactTrimmer.Result(durationMs = 10_000L, videoSamples = 300, audioSamples = 48_000)
+        }
+        openTrim(activity)
+        setSpan("0", "300")
+        all(content(), android.widget.CheckBox::class.java).first().isChecked = true
+
+        button("Export MP4").performClick()
+
+        awaitUntil("the exact export did not report its frame: ${texts()}") {
+            texts().any { it.contains("starts exactly at frame 0") }
+        }
+        assertEquals("a fresh exact cut was told to stop before anyone cancelled",
+            false, toldToStop)
+    }
+
+    /**
+     * The other half of the exact export's message. The copy path has both
+     * halves of it tested; here the re-encode keeps no sound at all, and the
+     * screen must not claim otherwise.
+     */
+    @Test
+    fun anExactCutThatKeptNoSoundDoesNotClaimAny() {
+        val activity = screen()
+        activity.trimMp4Exact = { _, _, _, partial, _, _, onFrame ->
+            onFrame(20, 300)
+            partial.writeBytes(ByteArray(8))
+            Mp4ExactTrimmer.Result(durationMs = 10_000L, videoSamples = 300, audioSamples = 0)
+        }
+        openTrim(activity)
+        setSpan("0", "300")
+        all(content(), android.widget.CheckBox::class.java).first().isChecked = true
+
+        button("Export MP4").performClick()
+
+        awaitUntil("the saved exact cut was not named: ${texts()}") {
+            texts().any { it.contains("starts exactly at frame 0") }
+        }
+        assertTrue(
+            "a silent exact cut must not claim to have sound: ${texts()}",
+            texts().none { it.contains("starts exactly at frame 0") && it.contains("with sound") }
+        )
+    }
+
 }
