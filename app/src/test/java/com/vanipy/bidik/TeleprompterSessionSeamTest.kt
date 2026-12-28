@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -224,6 +225,102 @@ class TeleprompterSessionSeamTest {
             field<Boolean>(activity, "recording"))
         assertTrue("the Start button was not given back",
             field<View>(activity, "startBtn").isEnabled)
+    }
+
+    /**
+     * The session arrives after the recorder has gone. Nothing is writing the
+     * clip, so the screen must not say it is recording one.
+     */
+    @Test
+    fun aRecordingSessionThatArrivesWithNoRecorderSaysSo() {
+        addCamera()
+        val activity = screen()
+        val sessions = mutableListOf<TeleprompterActivity.SessionEvents>()
+        activity.openSession = { _, _, e, _ -> sessions += e }
+        call(activity, "openCamera")
+        idle(activity)
+        call(activity, "startRecording")
+        idle(activity)
+        setField(activity, "recorder", null)
+
+        sessions.last().onReady(FakeHandle())
+        idle(activity)
+
+        assertEquals("the recorder would not start", status(activity))
+        assertFalse("the screen says it is recording with no recorder",
+            field<Boolean>(activity, "recording"))
+    }
+
+    /**
+     * The session arrives before a stream size was ever chosen, which is a log
+     * line with no size to report - the take still starts.
+     */
+    @Test
+    fun aRecordingThatStartsWithNoSizeChosenStillStarts() {
+        addCamera()
+        val activity = screen()
+        val sessions = mutableListOf<TeleprompterActivity.SessionEvents>()
+        activity.openSession = { _, _, e, _ -> sessions += e }
+        call(activity, "openCamera")
+        idle(activity)
+        call(activity, "startRecording")
+        idle(activity)
+        setField(activity, "chosen", null)
+
+        sessions.last().onReady(FakeHandle())
+        idle(activity)
+
+        assertTrue("a take with no size chosen did not start",
+            field<Boolean>(activity, "recording"))
+    }
+
+    /**
+     * The stop of a take that did open a session closes it and lets the screen
+     * forget it, so the next take starts on a fresh one.
+     */
+    @Test
+    fun aStopClosesTheSessionTheTakeOpened() {
+        addCamera()
+        val activity = screen()
+        val sessions = mutableListOf<TeleprompterActivity.SessionEvents>()
+        activity.openSession = { _, _, e, _ -> sessions += e }
+        call(activity, "openCamera")
+        idle(activity)
+        call(activity, "startRecording")
+        idle(activity)
+        val handle = FakeHandle()
+        sessions.last().onReady(handle)
+        idle(activity)
+
+        call(activity, "stopRecording")
+        idle(activity)
+
+        assertTrue("the session the take opened was not closed", handle.closed)
+        assertNull("the screen kept a session it had closed",
+            field<Any?>(activity, "session"))
+    }
+
+    /**
+     * A stop while the camera is open but the session never arrived: there is
+     * nothing to close, and the preview still comes back.
+     */
+    @Test
+    fun aStopWithNoSessionStillKeepsTheCamera() {
+        addCamera()
+        val activity = screen()
+        activity.openSession = { _, _, _, _ -> }
+        call(activity, "openCamera")
+        idle(activity)
+        call(activity, "startRecording")
+        idle(activity)
+        // The session never arrived, but the take is running.
+        setField(activity, "recording", true)
+
+        call(activity, "stopRecording")
+        idle(activity)
+
+        assertNotNull("the camera was let go by a stop with no session",
+            field<CameraDevice?>(activity, "camera"))
     }
 
     @Test

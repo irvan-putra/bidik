@@ -65,6 +65,50 @@ class TeleprompterStopArmsTest {
     private fun screen(): TeleprompterActivity =
         Robolectric.buildActivity(TeleprompterActivity::class.java).setup().get()
 
+    /** A recorder that never got a frame: stop() throws, as the encoder's does. */
+    private inner class RefusingRecorder : MediaRecorder() {
+        override fun stop() {
+            throw IllegalStateException("no frame reached the encoder")
+        }
+    }
+
+    /**
+     * The stop the encoder refuses, with no output file left to remove: the
+     * take is lost and the screen says so rather than leaving the last message
+     * on the line.
+     */
+    /**
+     * The same refused stop with a file on disk: the take is unplayable, so the
+     * file is removed rather than left in the list.
+     */
+    @Test
+    fun aStopTheEncoderRefusesRemovesTheUnplayableFile() {
+        val activity = screen()
+        val file = File(app().cacheDir, "half-written.mp4").apply { writeBytes(ByteArray(8)) }
+        setField(activity, "recorder", RefusingRecorder())
+        setField(activity, "output", file)
+        setField(activity, "recording", true)
+
+        call(activity, "stopRecording")
+        idle(activity)
+
+        assertTrue("a take the encoder refused was left on disk", !file.exists())
+        assertEquals("nothing was saved", status(activity))
+    }
+
+    @Test
+    fun aStopTheEncoderRefusesWithNoFileSaysNothingWasSaved() {
+        val activity = screen()
+        setField(activity, "recorder", RefusingRecorder())
+        setField(activity, "output", null)
+        setField(activity, "recording", true)
+
+        call(activity, "stopRecording")
+        idle(activity)
+
+        assertEquals("nothing was saved", status(activity))
+    }
+
     /** A recorder whose stop re-enters the screen's stop, the way a second tap would. */
     private inner class ReentrantRecorder(
         private val activity: TeleprompterActivity
