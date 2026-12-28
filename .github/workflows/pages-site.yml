@@ -1,10 +1,13 @@
 name: pages-site
 
 on:
-  # This deploy waits for the coverage gate rather than running beside it: a green site
-  # built on a red gate is the same lie as a check that never runs.
+  # This deploy waits on the repository's behaviour checks (unit-check), not on the coverage
+  # gate: coverage is a measurement that stays red until its figures close and does not hold the
+  # site back (Irvan, 28 December 2026: "okay 1 and make sure we have similar setup for all
+  # repod"). It waited on coverage-device before this, which meant a red coverage figure kept the
+  # site on its last published build.
   workflow_run:
-    workflows: ["coverage-device", "unit-check"]
+    workflows: ["unit-check"]
     types: [completed]
     branches: [main]
   push:
