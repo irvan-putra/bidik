@@ -345,8 +345,8 @@ class TeleprompterActivity : AppCompatActivity() {
             maxLines = 4
             gravity = Gravity.TOP or Gravity.START
             addTextChangedListener(object : android.text.TextWatcher {
-                override fun afterTextChanged(s: android.text.Editable?) {
-                    val text = s?.toString().orEmpty()
+                override fun afterTextChanged(s: android.text.Editable) {
+                    val text = s.toString()
                     TeleprompterScript.set(this@TeleprompterActivity, text)
                     promptText.text = if (text.isBlank()) EMPTY_SCRIPT else text
                     if (!recording) promptScroll.scrollTo(0, 0)
