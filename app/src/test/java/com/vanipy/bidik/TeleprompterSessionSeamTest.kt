@@ -139,6 +139,24 @@ class TeleprompterSessionSeamTest {
         assertEquals("a refused request changed the status line", before, status(activity))
     }
 
+    /**
+     * A preview that reports ready while a take is recording: the line belongs
+     * to the take, and the preview must not write over it.
+     */
+    @Test
+    fun aPreviewThatReportsReadyDuringATakeLeavesTheLineAlone() {
+        addCamera()
+        val activity = screen()
+        setField(activity, "recording", true)
+        val before = status(activity)
+
+        activity.previewSessionEvents(android.view.Surface(android.graphics.SurfaceTexture(0)))
+            .onReady(FakeHandle())
+        idle(activity)
+
+        assertEquals("a preview reported ready over a recording", before, status(activity))
+    }
+
     @Test
     fun aPreviewSessionThatFailsSaysTheCameraWouldNotStart() {
         addCamera()
