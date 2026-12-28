@@ -47,7 +47,10 @@ class TeleprompterSeamsDeviceTest {
         val activity = screen()
         val levels = mutableListOf<Int>()
 
-        val peak = activity.streamMic(MediaRecorder.AudioSource.MIC, 200) { levels.add(it) }
+        val peak =
+            activity.streamMic(MediaRecorder.AudioSource.MIC, 200, MicProbe.SAMPLE_RATE) {
+                levels.add(it)
+            }
 
         assertTrue("a streamed peak cannot be negative: $peak", peak >= 0)
     }
