@@ -223,6 +223,9 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.robolectric:robolectric:4.14.1' // 4.14.1 as in denyut; the bump from 4.11.1 was tried for the missing-coverage fault and did not fix it
     testImplementation 'androidx.test:core:1.5.0'
+    // A platform class whose constructor is package-private cannot be subclassed
+    // from our package, so the session-refusal test mocks it.
+    testImplementation 'org.mockito:mockito-core:5.14.2'
     androidTestImplementation 'androidx.test.ext:junit:1.1.5'
     androidTestImplementation 'androidx.test:runner:1.5.2'
     androidTestImplementation 'androidx.test:rules:1.5.0'
