@@ -910,7 +910,7 @@ class MainActivity : AppCompatActivity() {
                 val found = LoopAnalyzer.analyzeFrames(frames)
                 LoopAnalyzer.Analysis(
                     found, grids.size, totalFrames,
-                    stoppedEarly = totalFrames > 0 && grids.size < totalFrames - 1,
+                    stoppedEarly = grids.size < totalFrames - 1,
                     cancelled = searchCancelled.get()
                 )
             } else {
