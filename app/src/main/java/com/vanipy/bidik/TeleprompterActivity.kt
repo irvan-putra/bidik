@@ -1262,9 +1262,7 @@ class TeleprompterActivity : AppCompatActivity() {
      * silence, and the arm that keeps a working microphone could never run
      * anywhere but on his phone.
      */
-    internal var measureMic: (Int, Int, Int) -> Int = { source, ms, rate ->
-        MicProbe.measure(source, ms, rate)
-    }
+    internal var measureMic: (Int, Int, Int) -> Int = MicProbe::measure
 
     /**
      * A microphone source listened to while it runs, each level handed back as
@@ -1295,7 +1293,7 @@ class TeleprompterActivity : AppCompatActivity() {
      * could not be opened is the only place that tells him, and a JVM's camera
      * service answers every time.
      */
-    internal var cameraIds: (CameraManager) -> Array<String> = { it.cameraIdList }
+    internal var cameraIds: (CameraManager) -> Array<String> = CameraManager::getCameraIdList
 
     /**
      * A configured capture session, as far as this screen needs one: it asks for
