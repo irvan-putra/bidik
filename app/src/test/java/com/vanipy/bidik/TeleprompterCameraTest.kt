@@ -20,6 +20,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -202,6 +203,70 @@ class TeleprompterCameraTest {
 
         assertNull("a camera with no facing was kept", field<CameraDevice?>(activity, "camera"))
         assertEquals("this phone reports no camera", status(activity))
+    }
+
+    /**
+     * Coming back to the screen with the camera already open: nothing is opened
+     * a second time.
+     */
+    /** Calls the screen's own onResume, which is protected. */
+    private fun resume(activity: TeleprompterActivity) {
+        val m = TeleprompterActivity::class.java.getDeclaredMethod("onResume")
+        m.isAccessible = true
+        m.invoke(activity)
+    }
+
+    @Test
+    fun aResumeWithTheCameraOpenDoesNotOpenItAgain() {
+        grantCamera()
+        registerCamera(CameraCharacteristics.LENS_FACING_FRONT)
+        val activity = build()
+        withPreviewSurface(activity)
+        open(activity)
+        val first = field<CameraDevice?>(activity, "camera")
+        assertNotNull("the camera was not opened", first)
+
+        resume(activity)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertSame("the camera was opened a second time on resume", first,
+            field<CameraDevice?>(activity, "camera"))
+    }
+
+    /**
+     * Coming back with a usable preview and no camera open: the camera is
+     * opened, which is what makes the preview live again.
+     */
+    /**
+     * Coming back with no camera and no usable preview: there is nothing to
+     * open a camera for, so none is opened.
+     */
+    @Test
+    fun aResumeWithNoUsablePreviewOpensNoCamera() {
+        grantCamera()
+        registerCamera(CameraCharacteristics.LENS_FACING_FRONT)
+        val activity = build()
+
+        resume(activity)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNull("a resume with no usable preview opened a camera",
+            field<CameraDevice?>(activity, "camera"))
+    }
+
+    @Test
+    fun aResumeWithNoCameraOpensOne() {
+        grantCamera()
+        registerCamera(CameraCharacteristics.LENS_FACING_FRONT)
+        val activity = build()
+        withPreviewSurface(activity)
+
+        resume(activity)
+        shadowOf(Looper.getMainLooper()).idle()
+        field<HandlerThread?>(activity, "cameraThread")?.let { shadowOf(it.looper).idle() }
+
+        assertNotNull("a resume with a usable preview opened no camera",
+            field<CameraDevice?>(activity, "camera"))
     }
 
     @Test

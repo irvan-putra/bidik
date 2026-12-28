@@ -694,10 +694,9 @@ class TeleprompterActivity : AppCompatActivity() {
             leftMargin = box.left
             topMargin = box.top
         }
-        (countdownText.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.topMargin = box.numeralTop
-            countdownText.layoutParams = lp
-        }
+        val numeral = countdownText.layoutParams as FrameLayout.LayoutParams
+        numeral.topMargin = box.numeralTop
+        countdownText.layoutParams = numeral
     }
 
     /**
