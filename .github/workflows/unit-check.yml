@@ -75,7 +75,28 @@ jobs:
       # ride in the same Gradle invocation as the tests, so a failing suite produced no report and
       # the recorder had nothing to read.
       - name: Unit tests under coverage
-        run: ./gradlew :app:testDebugUnitTest
+        # A fetch that fails is not a test that failed, and it used to arrive as one: Maven Central
+        # answered 429 for org.robolectric:nativeruntime-dist-compat, this step went red, and
+        # nothing in the log named the cause. The retry is here, where the resolution happens, and
+        # it says which status code it got.
+        env:
+          TEST_LOG: ${{ runner.temp }}/unit-tests.log
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testDebugUnitTest 2>&1 | tee "$TEST_LOG"; then
+              exit 0
+            fi
+            code=$(grep -oE 'status code: [0-9]{3}|HTTP [0-9]{3}|response status of [0-9]{3}|\b429\b' "$TEST_LOG" | grep -oE '[0-9]{3}' | head -n 1 || true)
+            if [ -z "$code" ] && ! grep -qE 'Could not (resolve|GET|HEAD|download)|Could not determine the dependencies' "$TEST_LOG"; then
+              exit 1
+            fi
+            echo "::warning::dependency resolution failed with HTTP ${code:-unknown} on attempt ${attempt} of 3"
+            echo "RESOLUTION_CODE=${code:-unknown}" >> "$GITHUB_ENV"
+            sleep $((attempt * 20))
+          done
+          echo "::error::the tests could not run: dependency resolution failed with HTTP ${RESOLUTION_CODE:-unknown} after 3 attempts, so nothing was measured."
+          exit 1
       - name: The JaCoCo report, whatever the tests did
         if: always()
         run: ./gradlew :app:jacocoTestReport -x testDebugUnitTest
@@ -112,8 +133,23 @@ jobs:
           unzip -o -q "$RUNNER_TEMP/previous.zip" -d "$RUNNER_TEMP/previous"
           echo "previous=$RUNNER_TEMP/previous/jacocoTestReport.xml" >> "$GITHUB_OUTPUT"
 
-      - name: JVM coverage gate
+      - name: The report the gate reads
+        id: report
         if: always()
+        # A report that is missing and a report that is short are two sentences, and the gate only
+        # has the second one: "not every measure is covered" is true of a report that exists and
+        # misleading when none was produced, because nothing was measured and nothing can be
+        # short. This step is where a resolution failure stops reading as a coverage failure.
+        run: |
+          report=app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml
+          if [ -s "$report" ]; then
+            echo "report=$report" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::error::the report was not produced, so nothing was measured and nothing is short: ${report} is missing or empty. The tests did not run to completion. Look at the resolution failure above (HTTP ${RESOLUTION_CODE:-not seen}), not at the coverage figure."
+          exit 1
+      - name: JVM coverage gate
+        if: always() && steps.report.outputs.report != ''
         # 100% of instructions, branches, functions and lines for every file no
         # device API is needed for. Files that need a codec, MediaProjection,
         # AudioRecord or JNI are listed in tools/device-only.txt and are checked
@@ -123,7 +159,7 @@ jobs:
           PREVIOUS: ${{ steps.earlier.outputs.previous }}
         run: python3 tools/coverage-ratchet.py --mode jvm --previous "$PREVIOUS"
       - name: Coverage by class
-        if: always()
+        if: always() && steps.report.outputs.report != ''
         run: |
           python3 - <<'SUMMARY'
           import xml.etree.ElementTree as ET
