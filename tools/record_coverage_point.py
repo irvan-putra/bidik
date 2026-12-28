@@ -22,12 +22,46 @@ import argparse
 import base64
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from typing import Any
 
 HISTORY = "coverage-history.json"
+
+
+PRETTIER = "prettier@3.10.2"
+
+
+def through_prettier(text):
+    """Format the record the way the repository's own format check wants it.
+
+    The record step committed this file as json.dumps wrote it, and Prettier
+    puts short objects and arrays on one line where json.dumps never does, so
+    the next run failed its format group on a file the record step itself had
+    produced. If Prettier cannot be reached the plain form is committed with a
+    note rather than the point being lost.
+    """
+    handle, path = tempfile.mkstemp(suffix=".json")
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as fh:
+            fh.write(text)
+        subprocess.run(
+            ["npx", "--yes", PRETTIER, "--write", path],
+            check=True,
+            capture_output=True,
+            timeout=180,
+        )
+        with open(path, encoding="utf-8") as fh:
+            return fh.read()
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"record: prettier unavailable ({exc}); keeping the plain form", file=sys.stderr)
+        return text
+    finally:
+        os.unlink(path)
+
 
 
 def api(method: str, url: str, token: str, body: dict[str, Any] | None = None) -> Any:
@@ -125,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     body: dict[str, Any] = {
         "message": "chore: record this run's coverage",
         "content": base64.b64encode(
-            (json.dumps(doc, indent=2) + "\n").encode("utf-8")
+            through_prettier(json.dumps(doc, indent=2) + "\n").encode("utf-8")
         ).decode("ascii"),
         "branch": branch,
     }

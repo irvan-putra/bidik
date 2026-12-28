@@ -12,6 +12,9 @@ on:
     types: [completed]
 permissions:
   contents: write
+concurrency:
+  group: coverage-record-${{ github.repository }}
+  cancel-in-progress: false
 jobs:
   record:
     # A cancelled or skipped run measured nothing and uploaded nothing; every other run,
