@@ -39,6 +39,18 @@ class TeleprompterSeamDefaultsTest {
     }
 
     @Test(timeout = 20_000)
+    fun theStreamSeamReachesTheProbe() {
+        val peak = screen().streamMic(
+            MediaRecorder.AudioSource.MIC, 10, MicProbe.SAMPLE_RATE
+        ) { }
+
+        assertFalse(
+            "the stream seam did not reach a probe reading the JVM's silence: $peak",
+            MicProbe.hasSignal(peak)
+        )
+    }
+
+    @Test(timeout = 20_000)
     fun theCameraListSeamReachesTheService() {
         val activity = screen()
         val manager = activity.getSystemService(Context.CAMERA_SERVICE) as CameraManager
