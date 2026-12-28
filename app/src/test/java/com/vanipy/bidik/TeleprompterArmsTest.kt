@@ -207,7 +207,7 @@ class TeleprompterArmsTest {
     @Test
     fun theMicrophoneTestPrefersTheLouderSource() {
         val activity = screen(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-        activity.streamMic = { source, _, onLevel ->
+        activity.streamMic = { source, _, _, onLevel ->
             if (source == MediaRecorder.AudioSource.CAMCORDER) {
                 onLevel(900)
                 900

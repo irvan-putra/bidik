@@ -1210,11 +1210,13 @@ class TeleprompterActivity : AppCompatActivity() {
             // silence, which made CAMCORDER a consolation prize: his camera
             // app records through CAMCORDER, and the audio recorders that use
             // MIC are the ones coming back as room tone.
-            val micPeak = streamMic(MediaRecorder.AudioSource.MIC, 1500) { level ->
+            val micPeak = streamMic(
+                MediaRecorder.AudioSource.MIC, 1500, MicProbe.SAMPLE_RATE
+            ) { level ->
                 main.post { micMeter.progress = MicProbe.meterPercent(level) }
             }
             val camcorderPeak = streamMic(
-                MediaRecorder.AudioSource.CAMCORDER, 1500
+                MediaRecorder.AudioSource.CAMCORDER, 1500, MicProbe.SAMPLE_RATE
             ) { level ->
                 main.post { micMeter.progress = MicProbe.meterPercent(level) }
             }
@@ -1273,9 +1275,7 @@ class TeleprompterActivity : AppCompatActivity() {
      * and the arm that prefers the louder one could never run anywhere but on
      * his phone.
      */
-    internal var streamMic: (Int, Int, (Int) -> Unit) -> Int = { source, ms, onLevel ->
-        MicProbe.stream(source, ms, onLevel = onLevel)
-    }
+    internal var streamMic: (Int, Int, Int, (Int) -> Unit) -> Int = MicProbe::stream
 
     /**
      * The recorder a clip is captured with.
