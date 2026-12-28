@@ -133,13 +133,14 @@ jobs:
           grep -E "Rule violated|covered ratio" "$RUNNER_TEMP/merged-gate.log" | head -5
           tail -30 "$RUNNER_TEMP/merged-gate.log"
           exit $code
-      # The ratchet, not a fixed number: see tools/coverage-ratchet.py for why.
+      # The gate: 100 on every measure, per file, with no baseline to sit on. Irvan, 28 December
+      # 2026: "no rachet please". See tools/coverage-gate.py.
       # Every file's covered lines are recorded in tools/coverage-baseline.json;
       # a run fails when any file drops below its record or sits at zero. The
       # end state is still 1.0, and nothing is excluded to get there.
       - name: Coverage ratchet
         if: always()
-        run: python3 tools/coverage-ratchet.py
+        run: python3 tools/coverage-gate.py
       # The report the gate reads, published on its own so the per-class and per-branch detail
       # behind the two ratios can be read without a runner. if: always(), so a failing gate
       # still hands over the report that explains it.

@@ -1,56 +1,33 @@
-#!/usr/bin/env python3
-"""Coverage ratchet over the merged (JVM + instrumented) JaCoCo report.
+"""The coverage gate: 100 on every measure, over the JVM report and the merged one.
 
-Why a ratchet and not a fixed number
-------------------------------------
-The target is 100% lines and branches, with no exclusions and no ignore
-list. That is where this ends. It is not where it starts: the media and
-projection code only becomes measurable once the instrumented classes run
-on an emulator, so a 1.0 gate switched on today would fail on code nobody
-has written a test for yet and would say nothing about whether anything
-got worse.
+Irvan, 28 December 2026: "no rachet please". There is no baseline, no record to update and
+nothing to lower. Every source file this repository writes is held at 100% of instructions,
+branches, functions and lines, with no exclusions and no ignore list. A file at zero fails like
+any other, and a new file starts at whatever it actually covers rather than disappearing into an
+average. The only ways to green are to write the test or to delete the code a test cannot reach.
 
-A ratchet keeps the gate honest in the meantime: every file's covered
-line count is recorded, and a run fails when any file covers fewer lines
-than its record or covers nothing at all. Coverage can only go up, and
-the end state is still 1.0 rather than a lower bar someone picked once.
+Per file, not only the total: a total alone lets a new file at zero hide behind a file that
+improved.
 
-Per file, not only the total: a total alone lets a new file at zero hide
-behind a file that improved. Each source file is checked against its own
-recorded figure, so a new file starts at its real number (and fails if
-that number is zero) instead of disappearing into an average.
+Two sets, one gate
+------------------
+Every source file is in exactly one of two sets, and both are held at 100%:
 
-What is recorded
-----------------
-The figure kept per file per counter is how many are MISSED, not the ratio
-covered. A ratio punishes deleting covered code - the numerator and the
-denominator both fall and the fraction drops - so a ratio ratchet argues
-against removing code nobody needs, which is the opposite of what this gate
-is for. Missed counts have no such failure: deleting covered code leaves them
-unchanged, deleting uncovered code lowers them, and new uncovered code raises
-them. It also means there is nothing to force: the gate has no legitimate
-override.
+  * JVM-reachable - checked by --mode jvm against a JVM-only report, which runs anywhere,
+    including a host with no emulator.
+  * device-only - the files tools/device-only.txt names, measured by the instrumented classes
+    in the merged report. An entry there names the androidTest class that measures it, and that
+    class has to exist: the list is where a file is measured, not an exemption, and a file that
+    no measurement reaches fails the gate instead of dropping out of it.
 
-Raising the baseline
---------------------
-`--update` rewrites the baseline from the report it just read. It only ever
-lowers a figure: a run that misses more than the record is a regression, and
-recording it would be the same as lowering the gate. A file that is deleted
-or renamed simply drops out of the record on the next `--update`.
-
-The check also fails when the report misses LESS than the record. A ratchet
-that only refuses to go down is a floor, not a ratchet: it can sit still
-while coverage climbs and then wave through a later drop back to the old
-floor. So a run that misses less than the baseline records is red until the
-baseline is raised with `--update` and committed in the same change. That is
-what makes "only ever up" true instead of remembered.
+The merged run checks every file, both sets together.
 
 Two measurements of one commit
 ------------------------------
 A counter that moves between two runs of the same commit is a test that
 depends on something it does not control. `--previous` takes the earlier
 run's report for the same head SHA and refuses, naming every counter that
-moved, before any ratchet logic runs. With no earlier report - a first run, a
+moved, before the gate itself runs. With no earlier report - a first run, a
 re-run, a force-push - it says the comparison is skipped and carries on.
 
 A re-run is never its own second measurement: GitHub keeps the run id across
@@ -61,38 +38,19 @@ dispatches.
 
 Usage
 -----
-    python3 tools/coverage-ratchet.py                  # merged gate (CI, device + JVM)
-    python3 tools/coverage-ratchet.py --update         # raise the merged baseline
-    python3 tools/coverage-ratchet.py --mode jvm       # JVM gate (local and CI)
-    python3 tools/coverage-ratchet.py --mode jvm --update
-
-Two sets, one gate
-------------------
-Every source file is in exactly one of two sets, and both are held at 100%
-of instructions, branches, functions and lines:
-
-  * JVM-reachable - checked by --mode jvm against a JVM-only report, which
-    runs anywhere, including a host with no emulator.
-  * device-only   - checked by the merged gate in CI, because the code needs
-    a media codec, MediaProjection, AudioRecord or JNI and no JVM test can
-    reach it. Every one of those files is listed in tools/device-only.txt
-    with the device API it needs and where its coverage is measured.
-
-A source file in neither set fails the JVM check, so a new file cannot slip
-in unclassified. The device list is a map of where each file is checked, not
-a set of exemptions: those files still have to reach 100% in the merged run.
+    python3 tools/coverage-gate.py                  # merged gate (CI, device + JVM)
+    python3 tools/coverage-gate.py --mode jvm       # JVM gate (local and CI)
+    python3 tools/coverage-gate.py --mode jvm --previous earlier.xml
 """
+
 import argparse
-import json
 import os
 import re
 import sys
 import xml.etree.ElementTree as ET
 
 DEFAULT_REPORT = "app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml"
-DEFAULT_BASELINE = "tools/coverage-baseline.json"
 JVM_REPORT = "app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml"
-JVM_BASELINE = "tools/coverage-baseline-jvm.json"
 DEVICE_LIST = "tools/device-only.txt"
 ANDROID_TEST_DIR = "app/src/androidTest"
 
@@ -245,7 +203,7 @@ def compare_two_measurements(args, files, label, exclude=()):
 
     A counter that moves between two runs of the same commit is a test that
     depends on something it does not control - a timing, an order, a shared
-    fixture - and the ratchet cannot tell that apart from a real change in
+    fixture - and the gate cannot tell that apart from a real change in
     coverage. The workflow hands in the previous run's report for the same head
     SHA. When there is none, say so and carry on: a first run, a re-run and a
     force-push all have nothing to compare against, and none of them is a
@@ -284,21 +242,6 @@ def compare_two_measurements(args, files, label, exclude=()):
     return 0
 
 
-def missed_of(entry):
-    """How many one recorded counter missed, in either baseline shape.
-
-    Baselines written before the switch to missed counts hold covered and
-    total; the missed figure is the difference. Both are read, so an old
-    baseline keeps working until the next --update rewrites it.
-    """
-    if not isinstance(entry, dict):
-        return None
-    if "missed" in entry:
-        return entry["missed"]
-    if "covered" in entry and "total" in entry:
-        return entry["total"] - entry["covered"]
-    return None
-
 
 def check_jvm(args):
     if not os.path.exists(args.report):
@@ -335,20 +278,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=("merged", "jvm"), default="merged")
     ap.add_argument("--report")
-    ap.add_argument("--baseline")
     ap.add_argument("--device-list", default=DEVICE_LIST)
     ap.add_argument("--previous",
                     help="a second report of the same commit, from the previous run of "
                          "the same workflow; a counter that differs between the two is "
                          "refused as a measurement that depends on luck")
-    ap.add_argument("--update", action="store_true")
     args = ap.parse_args()
     if args.mode == "jvm":
         args.report = args.report or JVM_REPORT
-        args.baseline = args.baseline or JVM_BASELINE
         return check_jvm(args)
     args.report = args.report or DEFAULT_REPORT
-    args.baseline = args.baseline or DEFAULT_BASELINE
     return check_merged(args)
 
 

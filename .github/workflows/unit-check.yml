@@ -157,7 +157,7 @@ jobs:
         # neither set fails this step.
         env:
           PREVIOUS: ${{ steps.earlier.outputs.previous }}
-        run: python3 tools/coverage-ratchet.py --mode jvm --previous "$PREVIOUS"
+        run: python3 tools/coverage-gate.py --mode jvm --previous "$PREVIOUS"
       - name: Coverage by class
         if: always() && steps.report.outputs.report != ''
         run: |
