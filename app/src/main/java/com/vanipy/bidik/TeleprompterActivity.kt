@@ -57,7 +57,7 @@ import java.io.File
  */
 class TeleprompterActivity : AppCompatActivity() {
 
-    private lateinit var previewView: SurfaceView
+    private var previewView: SurfaceView? = null
     private lateinit var promptScroll: ScrollView
     private lateinit var promptText: TextView
     private lateinit var countdownText: TextView
@@ -147,7 +147,7 @@ class TeleprompterActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         formatHorizontal = TeleprompterScript.isHorizontal(this)
-        buildScreen()
+        val preview = buildScreen()
         clipMs = TeleprompterScript.clipMs(this)
         progress.max = clipMs.toInt()
         applyFormat(formatHorizontal, save = false)
@@ -155,7 +155,7 @@ class TeleprompterActivity : AppCompatActivity() {
             scriptField.setText(saved)
             promptText.text = if (saved.isBlank()) EMPTY_SCRIPT else saved
         }
-        previewView.holder.addCallback(object : SurfaceHolder.Callback {
+        preview.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
                 if (camera == null) openCamera()
             }
@@ -276,13 +276,14 @@ class TeleprompterActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildScreen() {
-        previewView = SurfaceView(this).apply {
+    private fun buildScreen(): SurfaceView {
+        val preview = SurfaceView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
             ).apply { gravity = Gravity.CENTER }
         }
+        previewView = preview
         textSizeSp = TeleprompterScript.textSize(this)
         widthPercent = TeleprompterScript.widthPercent(this)
         touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
@@ -520,7 +521,7 @@ class TeleprompterActivity : AppCompatActivity() {
         }
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            addView(previewView)
+            addView(preview)
             // Placed by applyOverlayGeometry once the panel has been measured:
             // its height is the space free above the panel, never a fixed
             // share of the screen.
@@ -563,14 +564,15 @@ class TeleprompterActivity : AppCompatActivity() {
         panel.addOnLayoutChangeListener { _, _, top, _, _, _, _, _, _ ->
             if (top > 0) applyOverlayGeometry(top)
         }
-        previewView.setOnClickListener { onPreviewTap() }
-        previewView.setOnLongClickListener {
+        preview.setOnClickListener { onPreviewTap() }
+        preview.setOnLongClickListener {
             showControls()
             true
         }
         promptScroll.setOnTouchListener(dragOverlay)
         updateWidthLabel()
         setEditing(editing)
+        return preview
     }
 
     /**
@@ -942,8 +944,9 @@ class TeleprompterActivity : AppCompatActivity() {
             )
         }
         params.gravity = Gravity.CENTER
-        previewView.layoutParams = params
-        previewView.holder.setFixedSize(size.width, size.height)
+        val preview = previewView ?: return
+        preview.layoutParams = params
+        preview.holder.setFixedSize(size.width, size.height)
     }
 
     private val deviceCallback = object : CameraDevice.StateCallback() {
@@ -993,7 +996,8 @@ class TeleprompterActivity : AppCompatActivity() {
     }
 
     private fun startPreview(device: CameraDevice) {
-        val surface = previewView.holder.surface ?: return
+        val preview = previewView ?: return
+        val surface = preview.holder.surface ?: return
         if (!surface.isValid) return
         try {
             openSession(
@@ -1076,11 +1080,12 @@ class TeleprompterActivity : AppCompatActivity() {
     internal fun recordSessionEvents(recordSurface: Surface, withSound: Boolean) =
         object : SessionEvents {
             override fun onReady(handle: SessionHandle) {
+                val preview = previewView ?: return
                 session = handle
                 try {
                     handle.repeatingRequest(
                         CameraDevice.TEMPLATE_RECORD,
-                        listOf(previewView.holder.surface, recordSurface)
+                        listOf(preview.holder.surface, recordSurface)
                     )
                     val rec = recorder ?: error("the recorder went away before the session")
                     rec.start()
@@ -1124,6 +1129,7 @@ class TeleprompterActivity : AppCompatActivity() {
         }
 
     private fun startRecording() {
+        val preview = previewView ?: return
         stopIdleMeter("check stopped - this take is recording")
         val device = camera
         val size = chosen
@@ -1175,7 +1181,7 @@ class TeleprompterActivity : AppCompatActivity() {
             session = null
             openSession(
                 device,
-                listOf(previewView.holder.surface, recordSurface),
+                listOf(preview.holder.surface, recordSurface),
                 recordSessionEvents(recordSurface, withSound),
                 cameraHandler
             )
@@ -1509,10 +1515,11 @@ class TeleprompterActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val preview = previewView ?: return
         // Coming back from the system settings, the microphone may have
         // just been allowed; read it again rather than trusting a flag.
         refreshSoundState()
-        if (camera == null && previewView.holder.surface?.isValid == true) openCamera()
+        if (camera == null && preview.holder.surface?.isValid == true) openCamera()
         startBtn.visibility = if (recording) View.GONE else View.VISIBLE
         stopBtn.visibility = if (recording) View.VISIBLE else View.GONE
     }
