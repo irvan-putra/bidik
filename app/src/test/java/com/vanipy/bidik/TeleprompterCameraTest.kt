@@ -85,6 +85,21 @@ class TeleprompterCameraTest {
         shadowOf(manager).addCamera(id, chars)
     }
 
+    /**
+     * A camera whose characteristics carry no facing at all.
+     *
+     * The screen asks the characteristic for LENS_FACING, which is absent on a
+     * camera that does not say which way it points; the answer is null, and the
+     * screen has to read that as neither front nor back.
+     */
+    private fun registerCameraWithoutFacing(orientation: Int = 90, id: String = "0") {
+        val manager = app().getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val chars = ShadowCameraCharacteristics.newCameraCharacteristics()
+        Shadow.extract<ShadowCameraCharacteristics>(chars)
+            .set(CameraCharacteristics.SENSOR_ORIENTATION, orientation)
+        shadowOf(manager).addCamera(id, chars)
+    }
+
     private fun <T> field(activity: TeleprompterActivity, name: String): T {
         val f = TeleprompterActivity::class.java.getDeclaredField(name)
         f.isAccessible = true
@@ -174,6 +189,19 @@ class TeleprompterCameraTest {
 
         assertEquals("this phone reports no camera", status(activity))
         assertNull(field<CameraDevice?>(activity, "camera"))
+    }
+
+    @Test
+    fun aCameraThatDoesNotSayWhichWayItFacesIsNotUsed() {
+        grantCamera()
+        registerCameraWithoutFacing()
+        val activity = build()
+        withPreviewSurface(activity)
+
+        open(activity)
+
+        assertNull("a camera with no facing was kept", field<CameraDevice?>(activity, "camera"))
+        assertEquals("this phone reports no camera", status(activity))
     }
 
     @Test
