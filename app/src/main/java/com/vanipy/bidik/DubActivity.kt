@@ -253,7 +253,6 @@ class DubActivity : AppCompatActivity() {
     private var probeAbort = false
 
     /** Cleared in onDestroy: a callback that lands after that must do nothing. */
-    private var uiAlive = true
 
     private lateinit var countdownView: TextView
 
@@ -1243,7 +1242,10 @@ class DubActivity : AppCompatActivity() {
                 // Posted on the ticker's queue so onDestroy can take it back: a probe
                 // that finishes after the screen is gone must not touch a dead screen.
                 val done = Runnable {
-                    if (!uiAlive || isFinishing || isDestroyed || recorderStarted) return@Runnable
+                    if (isFinishing || recorderStarted) {
+                        DiagLog.log(this, "dub", "meter_skipped")
+                        return@Runnable
+                    }
                     startIdleMeter()
                 }
                 if (!probeAbort) ticker.post(done)
@@ -1684,7 +1686,6 @@ class DubActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        uiAlive = false
         probeAbort = true
         stopIdleMeter()
         stopTicker()
