@@ -1,5 +1,6 @@
 package com.vanipy.bidik
 
+import android.Manifest
 import android.app.Application
 import android.media.MediaRecorder
 import android.os.Looper
@@ -96,6 +97,25 @@ class TeleprompterLoopArmsTest {
 
         assertEquals("allow the microphone to see a level",
             field<TextView>(activity, "meterNote").text.toString())
+    }
+
+    /**
+     * A runner that is no longer running is not a meter: the next check starts a
+     * fresh one instead of keeping a dead one on screen.
+     */
+    @Test
+    fun aDeadMeterIsReplacedByAFreshOne() {
+        val activity = screen()
+        shadowOf(app()).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        val dead = MicLevelRunner(
+            MediaRecorder.AudioSource.MIC, MicProbe.SAMPLE_RATE, onState = { }
+        )
+        setField(activity, "meterRunner", dead)
+
+        call(activity, "startIdleMeter")
+
+        assertTrue("a meter that was not running was kept instead of replaced",
+            field<MicLevelRunner?>(activity, "meterRunner") !== dead)
     }
 
     @Test
