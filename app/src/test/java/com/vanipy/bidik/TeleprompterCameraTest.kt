@@ -27,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.mockito.Mockito.mock
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowCameraCharacteristics
@@ -251,6 +252,49 @@ class TeleprompterCameraTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertNull("a resume with no usable preview opened a camera",
+            field<CameraDevice?>(activity, "camera"))
+    }
+
+    /**
+     * A resume with a camera already in hand: the screen keeps it and opens
+     * nothing. The camera is set directly so the state is certain - the open
+     * path delivers its device on a thread the test cannot always see end of.
+     */
+    @Test
+    fun aResumeWithACameraInHandKeepsIt() {
+        grantCamera()
+        val activity = build()
+        withPreviewSurface(activity)
+        val device = mock(CameraDevice::class.java)
+        val f = TeleprompterActivity::class.java.getDeclaredField("camera")
+        f.isAccessible = true
+        f.set(activity, device)
+
+        resume(activity)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertSame("the camera in hand was replaced on resume", device,
+            field<CameraDevice?>(activity, "camera"))
+    }
+
+    /**
+     * A preview that exists but is not valid yet - the state between the view
+     * being laid out and its surface being created. Nothing is opened for it.
+     */
+    @Test
+    fun aResumeWithASurfaceThatIsNotValidOpensNoCamera() {
+        grantCamera()
+        registerCamera(CameraCharacteristics.LENS_FACING_FRONT)
+        val activity = build()
+        val f = TeleprompterActivity::class.java.getDeclaredField("previewView")
+        f.isAccessible = true
+        val released = Surface(SurfaceTexture(0)).apply { release() }
+        f.set(activity, PreviewSurfaceView(activity, released))
+
+        resume(activity)
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNull("a resume opened a camera for a surface that is not valid",
             field<CameraDevice?>(activity, "camera"))
     }
 
