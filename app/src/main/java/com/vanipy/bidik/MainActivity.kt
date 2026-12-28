@@ -877,7 +877,7 @@ class MainActivity : AppCompatActivity() {
             val searchStart = System.currentTimeMillis()
             val path = file.absolutePath
             val clipMs = clipDurationMs
-            val totalFrames = if (clipMs > 0) (clipMs * fps / 1000L).toInt() + 1 else 0
+            val totalFrames = (clipMs * fps / 1000L).toInt() + 1
             fun reportProgress(stage: String, done: Int, total: Int) {
                 val secs = (System.currentTimeMillis() - searchStart) / 1000
                 launch(kotlinx.coroutines.Dispatchers.Main) {
@@ -1321,8 +1321,9 @@ class MainActivity : AppCompatActivity() {
     internal fun shareDiagnostics() {
         // The name carries the same minute the header reports, so two
         // exports never collide in a downloads folder.
-        val export = File(cacheDir, "diagnostics/bidik-diagnostics-" + DiagLog.stamp() + ".txt")
-        export.parentFile?.mkdirs()
+        val dir = File(cacheDir, "diagnostics")
+        dir.mkdirs()
+        val export = File(dir, "bidik-diagnostics-" + DiagLog.stamp() + ".txt")
         export.writeText(DiagLog.exportText(this))
         val uri = fileUri(export)
         val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
