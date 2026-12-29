@@ -782,7 +782,7 @@
   {
    "file": "com/vanipy/bidik/SoundCleaner.kt",
    "measure": "lines",
-   "short": 31,
+   "short": 38,
    "ranges": [
     {
      "line": 48,
@@ -1031,6 +1031,62 @@
       "issue": 10,
       "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
      }
+    },
+    {
+     "line": 400,
+     "reason": "the try around `decoder?.stop()` in the finally: the missed instruction is the entry the compiler emits for a throw out of the body.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device where the decoder has already been torn down when the cleaner releases it would show it; nothing in the app releases it early, and a test cannot make a working decoder throw on stop."
+     }
+    },
+    {
+     "line": 401,
+     "reason": "`decoder?.stop()`: the throw path it is wrapped for.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device where the decoder has already been torn down when the cleaner releases it would show it; nothing in the app releases it early, and a test cannot make a working decoder throw on stop."
+     }
+    },
+    {
+     "line": 402,
+     "reason": "the empty catch for that stop: only a throwing stop reaches it.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device where the decoder has already been torn down when the cleaner releases it would show it; nothing in the app releases it early, and a test cannot make a working decoder throw on stop."
+     }
+    },
+    {
+     "line": 404,
+     "reason": "the try around `decoder?.release()`: the same entry, for a throw out of the release.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device where the decoder has already been torn down when the cleaner releases it would show it; nothing in the app releases it early, and a test cannot make a working decoder throw on stop."
+     }
+    },
+    {
+     "line": 405,
+     "reason": "`decoder?.release()`: the throw path it is wrapped for.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device where the decoder has already been torn down when the cleaner releases it would show it; nothing in the app releases it early, and a test cannot make a working decoder throw on stop."
+     }
+    },
+    {
+     "line": 406,
+     "reason": "the empty catch for that release: only a throwing release reaches it.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device where the decoder has already been torn down when the cleaner releases it would show it; nothing in the app releases it early, and a test cannot make a working decoder throw on stop."
+     }
+    },
+    {
+     "line": 408,
+     "reason": "`extractor.release()`: the missed instructions are the copy of the finally the compiler emits for a throw that leaves the method without passing through the catch above.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a run where the decode fails with something that is not an Exception would show it; the catch above takes every Exception, so only an Error reaches this copy of the finally."
+     }
     }
    ]
   },
@@ -1048,7 +1104,7 @@
   {
    "file": "com/vanipy/bidik/SoundCleaner.kt",
    "measure": "branches",
-   "short": 34,
+   "short": 36,
    "ranges": [
     {
      "line": 92,
@@ -1280,6 +1336,22 @@
      "unverified": {
       "issue": 10,
       "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    },
+    {
+     "line": 401,
+     "reason": "`decoder?.stop()`: the side that is missed is the stop throwing.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device where the decoder has already been torn down when the cleaner releases it would show it; nothing in the app releases it early, and a test cannot make a working decoder throw on stop."
+     }
+    },
+    {
+     "line": 405,
+     "reason": "`decoder?.release()`: the side that is missed is the release throwing.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device where the decoder has already been torn down when the cleaner releases it would show it; nothing in the app releases it early, and a test cannot make a working decoder throw on stop."
      }
     }
    ]
