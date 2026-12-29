@@ -6,7 +6,36 @@
 # Invoked as one line by android-emulator-runner (it splits `script` on newlines).
 set -u
 
-./gradlew -PciEmulator -PdeviceCoverage assembleDebug assembleDebugAndroidTest --no-daemon || exit 1
+# Maven Central rate-limits CI runners - "429 Too Many Requests" on
+# org.robolectric:nativeruntime-dist-compat took three of four runs - and a
+# dependency that fails to download once takes the whole measurement with it: the
+# unit suite never starts, the merged report loses the JVM half, and the gate reads
+# a device-only mixture that looks like a regression. Retry a repository fault a
+# bounded number of times with a widening pause, and fail loudly rather than
+# quietly measuring half the app. A failure that is not a repository fault is not
+# retried: re-running a red test only makes the log longer.
+retry_gradle() {
+  log=$1
+  shift
+  attempt=1
+  while [ "$attempt" -le 3 ]; do
+    if ./gradlew "$@" --no-daemon > "$log" 2>&1; then
+      return 0
+    fi
+    if grep -qE 'Could not (download|resolve|GET)|status code 429|429 Too Many Requests|Read timed out|Connection reset' "$log"; then
+      echo "gradle attempt $attempt hit a repository fault; retrying in $((attempt * 30))s" >&2
+      tail -5 "$log" >&2
+      sleep $((attempt * 30))
+      attempt=$((attempt + 1))
+      continue
+    fi
+    return 1
+  done
+  echo "gradle still failing after three attempts; see $log" >&2
+  return 1
+}
+
+retry_gradle /tmp/assemble.log -PciEmulator -PdeviceCoverage assembleDebug assembleDebugAndroidTest || exit 1
 
 adb install -r app/build/outputs/apk/debug/app-debug.apk || exit 1
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
@@ -102,7 +131,7 @@ ls -l app/build/device-coverage || true
 # earned nothing. Run the suite here, name its result, then merge with -x: the
 # report is written either way and the failure is reported at the end, with the
 # instrumented classes, instead of replacing the coverage with nothing.
-./gradlew testDebugUnitTest --no-daemon > /tmp/unit-tests.log 2>&1
+retry_gradle /tmp/unit-tests.log testDebugUnitTest
 unit_status=$?
 grep -E "tests completed|BUILD" /tmp/unit-tests.log | tail -3 || true
 if [ "$unit_status" -ne 0 ]; then
@@ -112,7 +141,7 @@ if [ "$unit_status" -ne 0 ]; then
 fi
 
 merged=app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml
-./gradlew :app:mergedCoverageReport -x testDebugUnitTest --no-daemon > /tmp/merged-report.log 2>&1
+retry_gradle /tmp/merged-report.log :app:mergedCoverageReport -x testDebugUnitTest
 merge_status=$?
 cat /tmp/merged-report.log
 if [ ! -f "$merged" ]; then
