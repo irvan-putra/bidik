@@ -1044,6 +1044,245 @@
      "reason": "`if (record == null) return false`: both callers pass a record and a buffer that are built together - the playback buffer is non-null only when the playback record is, and the microphone buffer only when the microphone record is - so the record cannot be null at either call site."
     }
    ]
+  },
+  {
+   "file": "com/vanipy/bidik/SoundCleaner.kt",
+   "measure": "branches",
+   "short": 34,
+   "ranges": [
+    {
+     "line": 92,
+     "reason": "the `?: source.parentFile` side of the temp file's parent, reached only by a target with no parent.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a source and target with no parent directory would show it; the app passes files inside its own directories, and a parentless path cannot be opened from the app's working directory."
+     }
+    },
+    {
+     "line": 122,
+     "reason": "`target.parentFile?.mkdirs()`: the safe-call side needs a temp with no parent.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a source and target with no parent directory would show it; the app passes files inside its own directories, and a parentless path cannot be opened from the app's working directory."
+     }
+    },
+    {
+     "line": 147,
+     "reason": "`if (voice > 0)`: both sides of the detector's answer; only the false side has been seen.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a clip with real speech would show it; rnnoise's detector does not call a synthesised tone voice, and the repo has no speech sample."
+     }
+    },
+    {
+     "line": 160,
+     "reason": "`if (!ok) throw`: the true side needs the second decode of a file the first decode read.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a file whose audio decodes once and then fails on the second pass would show it; both decodes run on the same unchanged file inside one clean() call."
+     }
+    },
+    {
+     "line": 163,
+     "reason": "`if (filled > 0)`: the true side needs a clip whose last frame is only partly filled.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a recording with less than one rnnoise frame of sound would show it; the app's recorder cannot produce a take that short and the test clips are a second or more."
+     }
+    },
+    {
+     "line": 165,
+     "reason": "`if (handle == 0L)` in the tail block: the true side needs a clip with no complete frame.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a recording with less than one rnnoise frame of sound would show it; the app's recorder cannot produce a take that short and the test clips are a second or more."
+     }
+    },
+    {
+     "line": 168,
+     "reason": "`writer ?: AacWriter(...)` in the tail block: the right side needs no writer yet.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a recording with less than one rnnoise frame of sound would show it; the app's recorder cannot produce a take that short and the test clips are a second or more."
+     }
+    },
+    {
+     "line": 172,
+     "reason": "`val w = writer ?: throw`: the throw needs a pass that never built a writer.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a recording with less than one rnnoise frame of sound would show it; the app's recorder cannot produce a take that short and the test clips are a second or more."
+     }
+    },
+    {
+     "line": 174,
+     "reason": "`if (w.samples == 0) throw`: the true side needs an encoder that accepts every frame and emits nothing.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    },
+    {
+     "line": 185,
+     "reason": "`if (handle != 0L) Rnnoise.destroy(handle)`: the false side needs a pass that never created a handle.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a recording with less than one rnnoise frame of sound would show it; the app's recorder cannot produce a take that short and the test clips are a second or more."
+     }
+    },
+    {
+     "line": 186,
+     "reason": "`writer?.release()`: the null side needs a pass with no writer.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a recording with less than one rnnoise frame of sound would show it; the app's recorder cannot produce a take that short and the test clips are a second or more."
+     }
+    },
+    {
+     "line": 231,
+     "reason": "the encoder's input-buffer guard: the true side needs the codec to refuse input for the whole count.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    },
+    {
+     "line": 235,
+     "reason": "`if (index < 0) throw`: only the guard running out reaches it.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    },
+    {
+     "line": 236,
+     "reason": "`encoder.getInputBuffer(index)`: the null side needs a buffer the encoder will not hand back.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    },
+    {
+     "line": 257,
+     "reason": "the same guard in finish(): the true side needs the codec to refuse the end-of-stream buffer.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    },
+    {
+     "line": 261,
+     "reason": "`if (index >= 0)`: the false side needs the end-of-stream buffer never to be taken.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    },
+    {
+     "line": 277,
+     "reason": "`if (!expectEos) return`: the false side is the end-of-stream drain, which every pass reaches; the true side is the polling drain.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose audio encoder stalls past the guard would show it; a working emulator encoder always answers."
+     }
+    },
+    {
+     "line": 278,
+     "reason": "`if (System.nanoTime() > deadline)`: the true side needs the encoder to answer nothing for the whole window.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose audio encoder stalls past the guard would show it; a working emulator encoder always answers."
+     }
+    },
+    {
+     "line": 284,
+     "reason": "`if (!started)`: the true side needs the first format change.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a clip with a track carrying no MIME type would show it; every track MediaMuxer writes carries one."
+     }
+    },
+    {
+     "line": 289,
+     "reason": "`index >= 0` in drain: the other side needs a codec that only ever reports try-again.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose audio encoder stalls past the guard would show it; a working emulator encoder always answers."
+     }
+    },
+    {
+     "line": 291,
+     "reason": "the buffer/flags test on a written sample: the false sides need a codec-config buffer or an empty one.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    },
+    {
+     "line": 293,
+     "reason": "`started` in that test: the false side needs a sample before the muxer has started.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a clip with a track carrying no MIME type would show it; every track MediaMuxer writes carries one."
+     }
+    },
+    {
+     "line": 330,
+     "reason": "`candidate.getString(KEY_MIME) ?: continue`: the null side needs a track with no MIME type.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a clip with a track carrying no MIME type would show it; every track MediaMuxer writes carries one."
+     }
+    },
+    {
+     "line": 337,
+     "reason": "`if (audioIndex < 0 || format == null) return false`: the true side needs a file with no audio track.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a file whose audio decodes once and then fails on the second pass would show it; both decodes run on the same unchanged file inside one clean() call."
+     }
+    },
+    {
+     "line": 339,
+     "reason": "`format.getString(KEY_MIME) ?: return false`: the null side needs the audio track to lose its MIME.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a clip with a track carrying no MIME type would show it; every track MediaMuxer writes carries one."
+     }
+    },
+    {
+     "line": 352,
+     "reason": "`if (index >= 0)`: the false side needs the decoder never to offer an input buffer.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    },
+    {
+     "line": 354,
+     "reason": "`if (buffer == null)`: the true side needs a null input buffer from a decoder that offered one.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    },
+    {
+     "line": 379,
+     "reason": "`outIndex >= 0`: the other side needs a decoder that only reports try-again.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose audio encoder stalls past the guard would show it; a working emulator encoder always answers."
+     }
+    },
+    {
+     "line": 381,
+     "reason": "`if (buffer != null && info.size > 0)`: the false sides need an empty or missing output buffer.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AAC encoder refuses or loses an input buffer would show it; the emulator's encoder always takes the audio it is given, and a test cannot make a working codec fail on demand."
+     }
+    }
+   ]
   }
  ]
 }
