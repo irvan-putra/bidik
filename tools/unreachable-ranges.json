@@ -416,7 +416,7 @@
   {
    "file": "com/vanipy/bidik/ScreenRecordService.kt",
    "measure": "lines",
-   "short": 41,
+   "short": 44,
    "ranges": [
     {
      "line": 98,
@@ -464,6 +464,30 @@
      "unverified": {
       "issue": 10,
       "settle": "a phone whose data partition is down to its last few hundred megabytes would show whether the service refuses the take; no test can empty a device's storage deterministically, and the free-space helper is called here without its injectable space reader."
+     }
+    },
+    {
+     "line": 187,
+     "reason": "the catch around `manager.getMediaProjection`: it runs only when the platform refuses a token it issued for another session or one that has already been consumed.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device running Android 13 or older would show it: below 14 the foreground type is not refused, so a consent that carries no usable token reaches this call and the platform throws there. On 14 the refusal happens earlier, which is what the crash fix established."
+     }
+    },
+    {
+     "line": 188,
+     "reason": "the cleanup this catch runs; see the entry for line 187.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device running Android 13 or older would show it: below 14 the foreground type is not refused, so a consent that carries no usable token reaches this call and the platform throws there. On 14 the refusal happens earlier, which is what the crash fix established."
+     }
+    },
+    {
+     "line": 189,
+     "reason": "the return this catch runs; see the entry for line 187.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device running Android 13 or older would show it: below 14 the foreground type is not refused, so a consent that carries no usable token reaches this call and the platform throws there. On 14 the refusal happens earlier, which is what the crash fix established."
      }
     },
     {
