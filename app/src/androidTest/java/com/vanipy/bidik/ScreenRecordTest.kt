@@ -265,6 +265,42 @@ class ScreenRecordTest {
         return null
     }
 
+    /**
+     * A consent that came back OK with no projection token in it.
+     *
+     * This is the crafted input that makes getMediaProjection itself throw, which is the only way
+     * into the service's catch around it: every honest path through the consent dialog hands back a
+     * token the system issued. Nothing may be left running and nothing may be written - a screen
+     * recorder that reports success and captures nothing is the worst answer available.
+     *
+     * Two things this may discover rather than prove, and both are worth knowing: whether the
+     * platform refuses the token at getMediaProjection or later at createVirtualDisplay, and whether
+     * Android 14 lets the mediaProjection foreground type start before a projection exists. If the
+     * second one refuses, the service crashes rather than reporting failed, and that is a product
+     * bug this test found rather than a test to weaken.
+     */
+    @Test
+    fun aStartWithConsentButNoProjectionReportsFailedInsteadOfRecording() {
+        launchMain()
+        clickAppButton("Screen recording")
+        val before = recordingsPresent()
+
+        context.startService(
+            Intent(context, ScreenRecordService::class.java)
+                .setAction(ScreenRecordService.ACTION_START)
+                .putExtra(ScreenRecordService.EXTRA_RESULT_CODE, Activity.RESULT_OK)
+                .putExtra(ScreenRecordService.EXTRA_RESULT_DATA, Intent("com.vanipy.bidik.NO_TOKEN"))
+        )
+        Thread.sleep(5_000)
+
+        assertNull("a consent with no token left a session active", RecordingStore.activeName(context))
+        assertEquals(
+            "a consent with no token wrote a recording",
+            before,
+            recordingsPresent()
+        )
+    }
+
     @Test
     fun animatedRecordingPreservesElapsedTime() {
         val before = recordingsPresent()
