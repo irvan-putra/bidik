@@ -410,11 +410,7 @@ internal class CaptureEngine(
     private fun applyCrop() {
         val coords = cropTexCoords(cropTopPx, cropBottomPx, height, texMatrix[5], texMatrix[13])
             ?: return
-        val floats = texBuffer.asFloatBuffer()
-        floats.put(1, coords[0])
-        floats.put(3, coords[0])
-        floats.put(5, coords[1])
-        floats.put(7, coords[1])
+        writeCropTexCoords(texBuffer.asFloatBuffer(), coords)
     }
 
     private fun stopOnThread(save: Boolean): Boolean {

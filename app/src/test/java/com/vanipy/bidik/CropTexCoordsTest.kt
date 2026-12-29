@@ -1,6 +1,9 @@
 package com.vanipy.bidik
 
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -48,5 +51,23 @@ class CropTexCoordsTest {
         val coords = cropTexCoords(cropTopPx = 10, cropBottomPx = 20, height = 100, a = 2f, b = 0.5f)
 
         assertArrayEquals(floatArrayOf(0.15f, -0.2f), coords!!, 0.0001f)
+    }
+
+    @Test
+    fun theEdgesLandOnTheQuadIsOwnVerticesAndTheColumnsAreLeftAlone() {
+        // The quad's own texture coordinates: (0,0) (1,0) (0,1) (1,1), in the order the shader
+        // reads them. The crop moves rows, so only the v values may change.
+        val buffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder())
+        val quad = buffer.asFloatBuffer()
+        quad.put(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f))
+        val coords = cropTexCoords(cropTopPx = 10, cropBottomPx = 20, height = 100, a = 1f, b = 0f)!!
+
+        writeCropTexCoords(quad, coords)
+
+        // Bottom edge on the first two vertices, top edge on the last two, and every u untouched.
+        val expected = floatArrayOf(0f, 0.8f, 1f, 0.8f, 0f, 0.1f, 1f, 0.1f)
+        for (i in expected.indices) {
+            assertEquals("quad value $i", expected[i], quad.get(i), 0.0001f)
+        }
     }
 }
