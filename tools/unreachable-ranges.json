@@ -1,0 +1,4 @@
+{
+  "note": "Lines and branches no run can take, by construction rather than by accident. Every entry names the file, the measure, how many it is short, the lines, and what would have to break for each line to run. tools/device-gate.py subtracts exactly what this list explains, and fails on a shortfall the list does not explain, on an entry whose lines are no longer missed, and on an entry whose count its own lines do not carry - so the list cannot grow quietly and cannot go stale. A line that is short and not here is a test to write, not an entry to add.",
+  "ranges": []
+}

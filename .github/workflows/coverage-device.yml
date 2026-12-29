@@ -114,25 +114,29 @@ jobs:
       # instrumented run pulled. It is the only report that can hold the code
       # that only runs on a device, so it is the only one where 1.0 on lines and
       # branches means "everything was measured" rather than "everything the JVM
-      # could reach was measured". The targets are unchanged; what changed is
-      # which report they are read from.
+      # could reach was measured".
+      #
+      # The rule is jacoco's, but the judging is not: jacoco cannot subtract a single line, and
+      # some device code cannot run on a working phone at all - an EGL check that exists for a
+      # driver that misbehaves, a stall deadline that exists for a codec that hangs. A ratio gate
+      # can only answer those by excluding a whole file, which is a lie about a file that is
+      # mostly measured. So the gate is tools/device-gate.py over the same report, subtracting
+      # exactly what tools/unreachable-ranges.json explains - each entry naming what would have
+      # to break for that line to run - and failing on any other shortfall, on an entry whose
+      # lines are no longer missed, and on an entry whose count its own lines do not carry.
       - name: The gate over the merged report
         if: always()
         timeout-minutes: 15
         run: |
           set +e
-          # The report first, in its own invocation: the verification reads the execution data
-          # and judges it, but it does not write the XML, so a job that only runs the gate ends
-          # with a verdict and no report to read. Order matters, so they are two commands.
+          # The report first, in its own invocation: the gate reads the XML and judges it, but
+          # nothing writes the report for it, so a job that only runs the gate would end with a
+          # verdict and no report to read. Order matters, so they are two commands.
           ./gradlew :app:mergedCoverageReport -x testDebugUnitTest > "$RUNNER_TEMP/merged-report.log" 2>&1
           echo "merged report exit: $?"
           tail -5 "$RUNNER_TEMP/merged-report.log"
-          ./gradlew :app:mergedCoverageVerification -x testDebugUnitTest > "$RUNNER_TEMP/merged-gate.log" 2>&1
-          code=$?
-          echo "merged gate exit: $code"
-          grep -E "Rule violated|covered ratio" "$RUNNER_TEMP/merged-gate.log" | head -5
-          tail -30 "$RUNNER_TEMP/merged-gate.log"
-          exit $code
+          python3 tools/device-gate.py
+          exit $?
       # The gate: 100 on every measure, per file, with no baseline to sit on. Irvan, 28 December
       # 2026: "no rachet please". See tools/coverage-gate.py.
       # Every file's covered lines are recorded in tools/coverage-baseline.json;
