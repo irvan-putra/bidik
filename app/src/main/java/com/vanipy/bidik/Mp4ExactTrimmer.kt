@@ -303,7 +303,7 @@ object Mp4ExactTrimmer {
             throw IOException("could not finalize the trimmed video")
         }
         return Result(
-            durationMs = if (lastVideoUs >= 0) lastVideoUs / 1000L else 0L,
+            durationMs = durationMsOf(lastVideoUs),
             videoSamples = videoSamples,
             audioSamples = audioSamples,
         )
@@ -362,27 +362,10 @@ object Mp4ExactTrimmer {
     /** Fills the encoder image with black (a frame that would not
      *  decode) so the export keeps its timing. */
     private fun fillBlack(dst: Image, width: Int, height: Int) {
-        for (plane in 0 until 3) {
-            val w = if (plane == 0) width else width / 2
-            val h = if (plane == 0) height else height / 2
-            val value = if (plane == 0) 16.toByte() else 128.toByte()
-            val p = dst.planes[plane]
-            val buf = p.buffer.duplicate()
-            val row = ByteArray(w) { value }
-            if (p.pixelStride == 1) {
-                for (r in 0 until h) {
-                    buf.position(r * p.rowStride)
-                    buf.put(row)
-                }
-            } else {
-                for (r in 0 until h) {
-                    var idx = r * p.rowStride
-                    for (c in 0 until w) {
-                        buf.put(idx, value)
-                        idx += p.pixelStride
-                    }
-                }
-            }
-        }
+        fillBlackPlanes(
+            dst.planes.map { PlaneView(it.buffer, it.rowStride, it.pixelStride) },
+            width,
+            height
+        )
     }
 }
