@@ -52,57 +52,29 @@ object SoundCleaner {
         val framesWithVoice: Int
     ) {
         /** One line for the screen, in plain words and dB. */
-        fun summary(): String {
-            val before = if (beforeDb <= Double.NEGATIVE_INFINITY) {
-                "silent before"
-            } else {
-                "peak ${beforeDb.toInt()} dB before"
-            }
-            return "noise removed ($before, ${afterDb.toInt()} dB after)"
-        }
+        fun summary(): String = cleanSummary(beforeDb, afterDb)
     }
 
     /** Works out whether this file can be cleaned, without writing anything. */
     fun plan(file: File): Plan {
-        if (!Rnnoise.available) {
-            return Plan(
-                Levels(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, false, 0L),
-                usable = false,
-                reason = "the noise remover is not built into this copy of the app"
-            )
-        }
-        val levels = measure(file)
-        if (!levels.hasAudio) {
-            return Plan(levels, usable = false, reason = "this video has no sound to clean")
-        }
-        return Plan(levels, usable = true, reason = "")
+        // The remover is checked first on purpose: a copy without the native library refuses
+        // before it decodes anything.
+        if (!Rnnoise.available) return cleanPlan(silentLevels(), rnnoiseAvailable = false)
+        return cleanPlan(measure(file), rnnoiseAvailable = true)
     }
 
     /** Measures the recording's audio track, decoding it once. */
     fun measure(file: File): Levels {
-        var peak = 0.0
-        var sumSquares = 0.0
-        var samples = 0L
         var rate = 0
         var channels = 1
+        val meter = SoundMeter()
         val found = decode(file) { pcm, frames, chunkChannels, chunkRate ->
             rate = chunkRate
             channels = chunkChannels
-            val count = frames * chunkChannels
-            for (i in 0 until count) {
-                val value = pcm[i].toDouble() / Short.MAX_VALUE
-                val magnitude = kotlin.math.abs(value)
-                if (magnitude > peak) peak = magnitude
-                sumSquares += value * value
-            }
-            samples += count.toLong()
+            meter.add(pcm, frames, chunkChannels)
         }
-        if (!found || samples == 0L) {
-            return Levels(Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY, false, 0L)
-        }
-        val mean = kotlin.math.sqrt(sumSquares / samples)
-        val durationMs = samples * 1000L / (rate.toLong() * channels.toLong())
-        return Levels(AudioGain.dbOf(peak), AudioGain.dbOf(mean), true, durationMs)
+        if (!found) return silentLevels()
+        return meter.levels(rate, channels)
     }
 
     /**
@@ -183,10 +155,7 @@ object SoundCleaner {
                         filled = 0
                     }
                 }
-                onProgress?.invoke(
-                    if (rate > 0) frames * 1000L / rate else 0L,
-                    durationMs
-                )
+                onProgress?.invoke(progressMs(frames, rate), durationMs)
             }
             if (!ok) throw IOException("this recording's sound could not be read")
             // A last, partly filled frame is padded with silence so the
