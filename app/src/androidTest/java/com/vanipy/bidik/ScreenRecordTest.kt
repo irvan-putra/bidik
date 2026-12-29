@@ -959,6 +959,29 @@ class ScreenRecordTest {
     }
 
     /**
+     * A recording cut short: the header is there and the tail is not.
+     *
+     * The still-image test above fails at setDataSource, so it never reaches the state this one does -
+     * a file the retriever opens and then cannot say the duration of, or cannot decode a frame from.
+     * Either way the search answers empty, and the decoder it opened is closed again.
+     */
+    @Test
+    fun aTruncatedRecordingIsAnEmptyLoopSearchNotACrash() {
+        val whole = File(context.cacheDir, "loop-truncate-source.mp4")
+        TestClips.avClip(whole)
+        val truncated = File(context.cacheDir, "loop-truncated.mp4")
+        truncated.writeBytes(whole.readBytes().copyOf(2_048))
+
+        val analysis = LoopSampler.analyzeClip(truncated)
+
+        assertEquals("a truncated recording was sampled as a clip", 0, analysis.sampledFrames)
+        assertTrue(
+            "a truncated recording produced loop candidates: ${analysis.result.candidates}",
+            analysis.result.candidates.isEmpty()
+        )
+    }
+
+    /**
      * A retriever that was never pointed at a clip throws when asked for a
      * frame. The sampler has to turn that into null: the search treats a
      * missing frame as "nothing to compare" and keeps what it already had,
