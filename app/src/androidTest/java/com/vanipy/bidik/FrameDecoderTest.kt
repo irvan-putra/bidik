@@ -79,6 +79,14 @@ class FrameDecoderTest {
     @Test
     fun aFileThatIsNotAVideoDecodesToNothing() {
         FrameDecoder.attach(context)
+        // Decode the real clip first. A failure streak left by an earlier test makes every request
+        // fail fast at the broken-window check, and the decoder's own open-failure path - the rebuild
+        // and the log that say what happened - never runs. A success clears the streak, so the junk
+        // file is the thing under test rather than whatever ran before it.
+        assertNotNull(
+            "the real clip did not decode",
+            FrameDecoder.frameAt(clip().absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
         val notAVideo = File(dir(), "not-a-video.mp4")
         notAVideo.writeBytes(ByteArray(64))
 
