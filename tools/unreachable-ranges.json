@@ -150,6 +150,268 @@
           "reason": "`compileShader`'s check: throws only when the driver's GLSL compiler rejects the shader source. On a device whose compiler rejected it, no frame would ever be drawn, so no recording run can reach the throw."
         }
       ]
+    },
+    {
+      "file": "com/vanipy/bidik/AudioLoudness.kt",
+      "measure": "lines",
+      "short": 36,
+      "ranges": [
+        {
+          "line": 61,
+          "reason": "the generated `copy` and component functions for this field are never called: the result is built once and read by name, so nothing invokes them."
+        },
+        {
+          "line": 125,
+          "reason": "`target.parentFile ?:` - the fallback to the source's parent needs a caller that passes a file with no directory, and every caller passes one inside the recordings directory."
+        },
+        {
+          "line": 152,
+          "reason": "`target.parentFile?.mkdirs()` - the null side needs the same caller with a directory-less file."
+        },
+        {
+          "line": 163,
+          "reason": "`if (!ok) throw` - decode reports false only when the extractor or decoder fails part way through the track."
+        },
+        {
+          "line": 164,
+          "reason": "`writer ?: throw` - the writer is built from the first decoded chunk, so the null side needs a track that decoded nothing at all while decode still reported success."
+        },
+        {
+          "line": 166,
+          "reason": "`if (enc.samples == 0) throw` - the encoder is fed every chunk that decodes, so zero samples needs a codec that accepted input and produced no output."
+        },
+        {
+          "line": 169,
+          "reason": "the catch around the whole encode: it runs only when one of the throws above fires."
+        },
+        {
+          "line": 170,
+          "reason": "the target is deleted only in that same catch."
+        },
+        {
+          "line": 171,
+          "reason": "the throw is re-raised only from that same catch."
+        },
+        {
+          "line": 173,
+          "reason": "`writer?.release()` - the null side needs the encode to fail before the first chunk built a writer."
+        },
+        {
+          "line": 176,
+          "reason": "the catch around the muxer's release: it throws only when the muxer is already stopped or its process died."
+        },
+        {
+          "line": 222,
+          "reason": "the input-queue loop runs only while the encoder's queue is empty for up to two hundred polls - a wedged codec."
+        },
+        {
+          "line": 223,
+          "reason": "the drain inside that loop runs only in the same wedged state."
+        },
+        {
+          "line": 224,
+          "reason": "the poll itself is the same path."
+        },
+        {
+          "line": 226,
+          "reason": "`if (index < 0) throw` - the queue has to stay empty through every poll."
+        },
+        {
+          "line": 227,
+          "reason": "`getInputBuffer(index)` for an index the codec just returned: the null side needs a codec that lost its own buffer."
+        },
+        {
+          "line": 228,
+          "reason": "`?: throw` - the same lost-buffer state."
+        },
+        {
+          "line": 248,
+          "reason": "the second queue loop, in the drain path, runs only in the same wedged state."
+        },
+        {
+          "line": 249,
+          "reason": "its drain is the same path."
+        },
+        {
+          "line": 250,
+          "reason": "its poll is the same path."
+        },
+        {
+          "line": 269,
+          "reason": "`if (System.nanoTime() > deadline)` - the stall deadline fires only when the codec has produced nothing for the whole timeout."
+        },
+        {
+          "line": 270,
+          "reason": "`throw IOException(\"the audio encoder stalled\")` - the same stall."
+        },
+        {
+          "line": 300,
+          "reason": "a catch around a release that throws only when the object is already broken."
+        },
+        {
+          "line": 304,
+          "reason": "the same, for the muxer."
+        },
+        {
+          "line": 322,
+          "reason": "`?: continue` - a track whose format carries no MIME key; every container this app reads writes one."
+        },
+        {
+          "line": 331,
+          "reason": "`?: return false` - the same missing-MIME state on the chosen format."
+        },
+        {
+          "line": 347,
+          "reason": "`inputDone = true` - the end-of-stream branch of the queue loop, taken only when the decoder reports EOS before the input buffer is filled."
+        },
+        {
+          "line": 390,
+          "reason": "the catch around decode: it runs only when the extractor or decoder throws."
+        },
+        {
+          "line": 391,
+          "reason": "`return false` from that catch."
+        },
+        {
+          "line": 393,
+          "reason": "the try that releases the decoder runs only on the failure path."
+        },
+        {
+          "line": 394,
+          "reason": "`decoder?.stop()` - by the time this release runs the decoder has already been let go on the failing path, so both the call and its null side need a state the app cannot reach."
+        },
+        {
+          "line": 395,
+          "reason": "the catch around that stop."
+        },
+        {
+          "line": 397,
+          "reason": "the try around the decoder's release, on the same failure path."
+        },
+        {
+          "line": 398,
+          "reason": "`decoder?.release()` - the same already-gone decoder."
+        },
+        {
+          "line": 399,
+          "reason": "the catch around that release."
+        },
+        {
+          "line": 401,
+          "reason": "`extractor.release()` on the failure path."
+        }
+      ]
+    },
+    {
+      "file": "com/vanipy/bidik/AudioLoudness.kt",
+      "measure": "branches",
+      "short": 33,
+      "ranges": [
+        {
+          "line": 125,
+          "reason": "`target.parentFile ?:` - the fallback to the source's parent needs a caller that passes a file with no directory, and every caller passes one inside the recordings directory."
+        },
+        {
+          "line": 152,
+          "reason": "`target.parentFile?.mkdirs()` - the null side needs the same caller with a directory-less file."
+        },
+        {
+          "line": 163,
+          "reason": "`if (!ok) throw` - decode reports false only when the extractor or decoder fails part way through the track."
+        },
+        {
+          "line": 164,
+          "reason": "`writer ?: throw` - the writer is built from the first decoded chunk, so the null side needs a track that decoded nothing at all while decode still reported success."
+        },
+        {
+          "line": 166,
+          "reason": "`if (enc.samples == 0) throw` - the encoder is fed every chunk that decodes, so zero samples needs a codec that accepted input and produced no output."
+        },
+        {
+          "line": 173,
+          "reason": "`writer?.release()` - the null side needs the encode to fail before the first chunk built a writer."
+        },
+        {
+          "line": 222,
+          "reason": "the input-queue loop runs only while the encoder's queue is empty for up to two hundred polls - a wedged codec."
+        },
+        {
+          "line": 226,
+          "reason": "`if (index < 0) throw` - the queue has to stay empty through every poll."
+        },
+        {
+          "line": 227,
+          "reason": "`getInputBuffer(index)` for an index the codec just returned: the null side needs a codec that lost its own buffer."
+        },
+        {
+          "line": 248,
+          "reason": "the second queue loop, in the drain path, runs only in the same wedged state."
+        },
+        {
+          "line": 252,
+          "reason": "the `else` side of `if (index >= 0)` needs a poll that never gets a buffer - the wedged state again."
+        },
+        {
+          "line": 268,
+          "reason": "`if (!expectEos) return` - the early return needs a drain asked for without end-of-stream while the codec is still saying try again."
+        },
+        {
+          "line": 269,
+          "reason": "`if (System.nanoTime() > deadline)` - the stall deadline fires only when the codec has produced nothing for the whole timeout."
+        },
+        {
+          "line": 275,
+          "reason": "`if (!started)` - the not-started side needs a sample to arrive before the muxer started, which the track book prevents."
+        },
+        {
+          "line": 280,
+          "reason": "the `else` side of `index >= 0` needs the try-again state."
+        },
+        {
+          "line": 282,
+          "reason": "the false side of the sample guard needs a buffer-less or zero-size output."
+        },
+        {
+          "line": 285,
+          "reason": "`if (started)` - the false side needs a muxer that never started."
+        },
+        {
+          "line": 322,
+          "reason": "`?: continue` - a track whose format carries no MIME key; every container this app reads writes one."
+        },
+        {
+          "line": 329,
+          "reason": "the true side of `if (audioIndex < 0 || format == null)` needs a file with no audio track, and every caller passes a file it has already measured as having sound."
+        },
+        {
+          "line": 331,
+          "reason": "`?: return false` - the same missing-MIME state on the chosen format."
+        },
+        {
+          "line": 344,
+          "reason": "the `else` side of `if (index >= 0)` in the decode loop needs a poll that never gets a buffer."
+        },
+        {
+          "line": 346,
+          "reason": "`if (buffer == null)` - the true side needs a codec that handed back an index with no buffer."
+        },
+        {
+          "line": 372,
+          "reason": "the `else` side of `outIndex >= 0` needs the try-again state in the decode loop."
+        },
+        {
+          "line": 374,
+          "reason": "the false side of that sample guard needs a buffer-less or zero-size output."
+        },
+        {
+          "line": 394,
+          "reason": "`decoder?.stop()` - by the time this release runs the decoder has already been let go on the failing path, so both the call and its null side need a state the app cannot reach."
+        },
+        {
+          "line": 398,
+          "reason": "`decoder?.release()` - the same already-gone decoder."
+        }
+      ]
     }
   ]
 }
