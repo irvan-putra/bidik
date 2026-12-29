@@ -27,6 +27,11 @@ What keeps the list honest
   out visibly instead of sitting in the list forever.
 - A reason is required, and it has to say what would have to break for the line to run. An
   entry that cannot say that is a line nobody has understood, not a line nobody can reach.
+- An entry may carry an `unverified` block instead of a proof, for a line whose trigger is a crafted
+  input whose platform behaviour nobody has watched. It must name the issue it is recorded under and
+  what would settle it, and the run reports how many explained lines and branches are unverified
+  separately from the grounded ones - so a doubt is visible as a doubt and its count cannot grow
+  quietly behind a healthy total.
 """
 
 import argparse
@@ -127,6 +132,18 @@ def entry_problems(entry, files):
                 problems.append(f"{key} branches {line}: no branch is missed there any more")
             counted += missed
 
+    unverified = entry.get("unverified")
+    if unverified is not None:
+        if not isinstance(unverified, dict):
+            problems.append(f"{key} {measure}: `unverified` must name an issue and what would settle it")
+        else:
+            issue = unverified.get("issue")
+            settle = (unverified.get("settle") or "").strip()
+            if not isinstance(issue, int):
+                problems.append(f"{key} {measure}: an unverified entry must carry the issue number it is recorded under")
+            if not settle:
+                problems.append(f"{key} {measure}: an unverified entry must say what would settle it")
+
     short = entry.get("short")
     if short != counted:
         problems.append(
@@ -155,12 +172,15 @@ def main():
     seen = set()
     allowed_lines = {}
     allowed_branches = {}
+    unverified_entries = []
     for entry in entries:
         key = (entry.get("file"), entry.get("measure"))
         if key in seen:
             problems.append(f"{key[0]} {key[1]}: more than one entry for the same file and measure")
         seen.add(key)
         problems.extend(entry_problems(entry, files))
+        if entry.get("unverified") is not None:
+            unverified_entries.append(entry)
         if key[1] == "lines":
             allowed_lines.setdefault(key[0], set()).update(
                 one["line"] for one in entry.get("ranges") or [] if isinstance(one.get("line"), int)
@@ -179,6 +199,18 @@ def main():
         for key, lines in allowed_branches.items()
         for line in lines
     )
+    unverified_lines = sum(
+        len([line for line in entry.get("ranges") or [] if isinstance(line.get("line"), int)])
+        for entry in unverified_entries
+        if entry.get("measure") == "lines"
+    )
+    unverified_branches = sum(
+        files[entry["file"]]["branches"].get(one["line"], 0)
+        for entry in unverified_entries
+        if entry.get("measure") == "branches"
+        for one in entry.get("ranges") or []
+        if isinstance(one.get("line"), int)
+    )
     missed_lines = sum(len(f["lines"]) for f in files.values())
     missed_branches = sum(sum(f["branches"].values()) for f in files.values())
 
@@ -188,6 +220,11 @@ def main():
           f"{missed_branches} branches are missed")
     print(f"located entries explain {explained_lines} of those lines and "
           f"{explained_branches} of those branches")
+    if unverified_entries:
+        issues = sorted({e.get("unverified", {}).get("issue") for e in unverified_entries})
+        named = ", ".join(f"#{i}" for i in issues if isinstance(i, int)) or "no issue named"
+        print(f"  of those, {unverified_lines} lines and {unverified_branches} branches are "
+              f"UNVERIFIED - a doubt recorded under {named}, not a proof")
     explained_instructions = sum(
         1
         for key, lines in allowed_lines.items()
