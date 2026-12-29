@@ -83,6 +83,22 @@ class MainActivityTrimSearchTest {
         }
     }
 
+    /**
+     * The search runs on a background dispatcher and posts its answer to the
+     * main looper, so one [idle] can return while the screen still says it is
+     * looking. Drain until the screen has stopped saying that, bounded.
+     */
+    private fun awaitSearchSettled() {
+        repeat(400) {
+            idle()
+            val busy = texts().any {
+                it.contains("looking for loop points") || it.startsWith("loop search:")
+            }
+            if (!busy) return
+            Thread.sleep(5)
+        }
+    }
+
     private fun content(): View = ShadowAlertDialog.getLatestAlertDialog()!!.window!!.decorView
 
     private fun <T : View> all(root: View, type: Class<T>): List<T> {
@@ -108,7 +124,7 @@ class MainActivityTrimSearchTest {
         }
 
         activity.showTrimExport(recording())
-        idle()
+        awaitSearchSettled()
 
         assertTrue("the search never finished: ${texts()}",
             texts().none { it.contains("looking for loop points") })
@@ -125,7 +141,7 @@ class MainActivityTrimSearchTest {
         }
 
         activity.showTrimExport(recording())
-        idle()
+        awaitSearchSettled()
         val candidate = all(content(), Button::class.java)
             .firstOrNull { it.text.toString().startsWith("frames ") }
         assertNotNull("the search offered no candidates: ${texts()}", candidate)
@@ -188,7 +204,7 @@ class MainActivityTrimSearchTest {
         }
 
         activity.showTrimExport(recording())
-        idle()
+        awaitSearchSettled()
 
         assertTrue("a skipped search did not say so: ${texts()}",
             texts().any { it.contains("search skipped") })
@@ -229,7 +245,7 @@ class MainActivityTrimSearchTest {
         }
 
         activity.showTrimExport(file)
-        idle()
+        awaitText("motion capture was on")
 
         assertTrue("the screen did not mention motion capture: ${texts()}",
             texts().any { it.contains("motion capture was on") })
