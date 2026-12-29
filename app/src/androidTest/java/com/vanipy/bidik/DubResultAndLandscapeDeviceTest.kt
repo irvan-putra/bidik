@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.io.File
 import org.junit.Assert.assertNotNull
@@ -26,6 +27,26 @@ import org.junit.runner.RunWith
 class DubResultAndLandscapeDeviceTest {
 
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    /**
+     * What is on screen right now, for a failure message.
+     *
+     * A wait that times out says only that something did not appear. This says
+     * what was there instead - the screen's own words, in order - so the next
+     * red names the screen the test was looking at.
+     */
+    private fun onScreen(): String {
+        val texts = mutableListOf<String>()
+        val dump = java.io.ByteArrayOutputStream()
+        device.dumpWindowHierarchy(dump)
+        val hierarchy = dump.toString()
+        val pattern = Regex("text=\"([^\"]+)\"")
+        for (match in pattern.findAll(hierarchy)) {
+            val text = match.groupValues[1].trim()
+            if (text.isNotEmpty()) texts.add(text)
+        }
+        return texts.joinToString(" | ")
+    }
 
     /** How many mic_input lines the log holds, matched on stage and event. */
     private fun countMicInputs(tail: String): Int =
@@ -60,8 +81,10 @@ class DubResultAndLandscapeDeviceTest {
                 device.wait(Until.hasObject(By.text("Save dub")), 10_000))
             device.pressBack()
 
-            assertTrue("the home screen did not come back",
-                device.wait(Until.hasObject(By.text("device-dub-source.mp4")), 10_000))
+            assertTrue(
+                "the home screen did not come back; on screen: ${onScreen()}",
+                device.wait(Until.hasObject(By.text("device-dub-source.mp4")), 10_000)
+            )
         }
     }
 
@@ -148,8 +171,23 @@ class DubResultAndLandscapeDeviceTest {
             val play = device.wait(Until.findObject(By.text("Play")), 5_000)
             assertNotNull("the dub screen offered no Play action", play)
             play!!.click()
-            Thread.sleep(3_000)
-            device.findObject(By.text("Save dub")).click()
+            // Save dub is disabled until the take has frames, and clicking a
+            // disabled button does nothing at all - the old fixed three-second
+            // sleep then clicked a button that could not save, and the test
+            // waited ninety seconds for a muxer that was never called. Wait for
+            // the button to be enabled instead, and say so when it never is.
+            var save: UiObject2? = null
+            val enabledBy = System.currentTimeMillis() + 30_000
+            while (System.currentTimeMillis() < enabledBy) {
+                save = device.findObject(By.text("Save dub"))
+                if (save != null && save.isEnabled) break
+                Thread.sleep(250)
+            }
+            assertTrue(
+                "the take never gave Save dub anything to save; on screen: ${onScreen()}",
+                save != null && save.isEnabled
+            )
+            save!!.click()
 
             val deadline = System.currentTimeMillis() + 90_000
             var saved = false
