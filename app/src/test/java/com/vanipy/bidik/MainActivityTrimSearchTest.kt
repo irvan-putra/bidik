@@ -270,7 +270,9 @@ class MainActivityTrimSearchTest {
         }
 
         activity.showTrimExport(recording())
-        idle()
+        // The search fails on a background thread and posts its answer, so this
+        // waits for the sentence rather than reading the screen after one idle.
+        awaitText("loop search failed")
 
         assertTrue("a search that could not run did not say so: ${texts()}",
             texts().any { it.contains("loop search failed") })
