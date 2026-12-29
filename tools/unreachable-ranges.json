@@ -1049,6 +1049,17 @@
      }
     }
    ]
+  },
+  {
+   "file": "com/vanipy/bidik/AppAudioRecorder.kt",
+   "measure": "lines",
+   "short": 1,
+   "ranges": [
+    {
+     "line": 240,
+     "reason": "`if (record == null) return false`: both callers pass a record and a buffer that are built together - the playback buffer is non-null only when the playback record is, and the microphone buffer only when the microphone record is - so the record cannot be null at either call site."
+    }
+   ]
   }
  ]
 }
