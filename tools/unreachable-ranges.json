@@ -416,7 +416,7 @@
   {
    "file": "com/vanipy/bidik/ScreenRecordService.kt",
    "measure": "lines",
-   "short": 28,
+   "short": 42,
    "ranges": [
     {
      "line": 166,
@@ -499,12 +499,108 @@
      }
     },
     {
+     "line": 257,
+     "reason": "the catch around the app-audio recorder: it runs only when AppAudioRecorder's own prepare throws, which needs AudioRecord or the playback-capture configuration to fail on a device whose audio stack works.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device whose AudioRecord refuses a playback-capture configuration would show it; the emulator's stack accepts it every run, and there is no way to make a working recorder fail on demand."
+     }
+    },
+    {
+     "line": 258,
+     "reason": "the audio_unavailable log this catch writes; see the entry for line 257.",
+     "unverified": {
+      "issue": 10,
+      "settle": "the same refused-capture-configuration state as line 257."
+     }
+    },
+    {
+     "line": 259,
+     "reason": "the error category this catch logs; see the entry for line 257.",
+     "unverified": {
+      "issue": 10,
+      "settle": "the same refused-capture-configuration state as line 257."
+     }
+    },
+    {
      "line": 310,
      "reason": "`if (cleanedUp) return` at the top of runCountdown: cleanup() is the only thing that sets cleanedUp, it runs on the main looper, and its first act after the flag is handler.removeCallbacksAndMessages(null) - so the queued tick that would call this again is dropped before it can run."
     },
     {
      "line": 321,
      "reason": "`if (cleanedUp) return` at the top of beginFeeding: its callers are startRecording, which calls it before anything can clean up, and runCountdown, whose queued call is removed by cleanup(). cleanup() is the only thing that sets cleanedUp, it runs on the main looper, and its first act after the flag is handler.removeCallbacksAndMessages(null) - so the queued tick that would call this again is dropped before it can run."
+    },
+    {
+     "line": 324,
+     "reason": "the catch around eng.startFeeding(): startFeeding runs on the capture thread and throws only if that thread is gone or the feed cannot be set up at all.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a capture thread that died before feeding would show it; nothing in the app kills that thread, and a test cannot reach into the engine to do it."
+     }
+    },
+    {
+     "line": 325,
+     "reason": "the cleanup this catch runs; see the entry for line 324.",
+     "unverified": {
+      "issue": 10,
+      "settle": "the same dead-capture-thread state as line 324."
+     }
+    },
+    {
+     "line": 326,
+     "reason": "the return this catch runs; see the entry for line 324.",
+     "unverified": {
+      "issue": 10,
+      "settle": "the same dead-capture-thread state as line 324."
+     }
+    },
+    {
+     "line": 329,
+     "reason": "`audioMissing` when a sound option was on and no recorder attached: it needs RECORD_AUDIO to be missing at the moment the service starts, which is the state the permission dialog creates.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
+     }
+    },
+    {
+     "line": 331,
+     "reason": "the audio_unavailable log for that take.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
+     }
+    },
+    {
+     "line": 335,
+     "reason": "`motionLog = null` when MotionLog.start() answers false, which needs the sensor listener or the CSV it opens to fail at start.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device with no working accelerometer would show it; the emulator always reports one, and a test cannot unregister a sensor the platform provides."
+     }
+    },
+    {
+     "line": 336,
+     "reason": "the motion_unavailable log for that take; see the entry for line 335.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device with no working accelerometer would show it; the emulator always reports one, and a test cannot unregister a sensor the platform provides."
+     }
+    },
+    {
+     "line": 340,
+     "reason": "the \"recording without the sound you chose\" notification text for that take.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
+     }
+    },
+    {
+     "line": 354,
+     "reason": "the unavailable sound value in the start log for that take.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
+     }
     },
     {
      "line": 385,
@@ -536,6 +632,14 @@
      "unverified": {
       "issue": 10,
       "settle": "the same revocation-at-cleanup window as line 385."
+     }
+    },
+    {
+     "line": 412,
+     "reason": "the catch around deleting an unsavable motion partial: File.delete answers false for a missing file and throws only when a security manager refuses, and Android has none.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a platform with a security manager in place would show it; Android does not ship one, so no device can."
      }
     },
     {
@@ -573,6 +677,14 @@
     {
      "line": 456,
      "reason": "the false this catch answers, reached only through the same failure and a throwing copy; see the entry for line 450."
+    },
+    {
+     "line": 512,
+     "reason": "the soundMissing extra on the status broadcast for that take.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
+     }
     }
    ]
   }
