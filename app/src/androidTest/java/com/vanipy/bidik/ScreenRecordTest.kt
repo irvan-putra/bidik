@@ -301,6 +301,33 @@ class ScreenRecordTest {
         )
     }
 
+    /**
+     * The microphone alone, with app sound off.
+     *
+     * The two sound options build the same recorder differently: with app sound on it is handed the
+     * projection, with the microphone alone it is handed nothing. Only this shape reaches that second
+     * argument, and a take that is microphone-only is a real thing users ask for - a voice memo over
+     * a silent screen.
+     */
+    @Test
+    fun aMicOnlyTakeCarriesItsSound() {
+        RecordOptions.setSoundEnabled(context, false)
+        RecordOptions.setMicEnabled(context, true)
+        val before = recordingsPresent()
+        startConsentedRecording()
+        val stop = waitForStopControl()
+        Thread.sleep(3_000)
+        stop.click()
+
+        val recording = waitForRecording(30_000, before)
+        assertNotNull("no saved recording: " + windowDump(), recording)
+        val retriever = MediaMetadataRetriever()
+        retriever.setDataSource(recording!!.absolutePath)
+        val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO)
+        retriever.release()
+        assertEquals("a microphone-only take has no audio track", "yes", hasAudio)
+    }
+
     @Test
     fun animatedRecordingPreservesElapsedTime() {
         val before = recordingsPresent()
