@@ -408,19 +408,13 @@ internal class CaptureEngine(
      * the coord for raw row cropTopPx.
      */
     private fun applyCrop() {
-        if (cropTopPx == 0 && cropBottomPx == 0) return
-        val a = texMatrix[5]
-        val b = texMatrix[13]
-        if (a == 0f) return
-        val s0 = cropTopPx.toFloat() / height
-        val s1 = 1f - cropBottomPx.toFloat() / height
-        val tBottom = (s1 - b) / a
-        val tTop = (s0 - b) / a
+        val coords = cropTexCoords(cropTopPx, cropBottomPx, height, texMatrix[5], texMatrix[13])
+            ?: return
         val floats = texBuffer.asFloatBuffer()
-        floats.put(1, tBottom)
-        floats.put(3, tBottom)
-        floats.put(5, tTop)
-        floats.put(7, tTop)
+        floats.put(1, coords[0])
+        floats.put(3, coords[0])
+        floats.put(5, coords[1])
+        floats.put(7, coords[1])
     }
 
     private fun stopOnThread(save: Boolean): Boolean {
