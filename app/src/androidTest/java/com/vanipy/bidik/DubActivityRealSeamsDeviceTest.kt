@@ -1,5 +1,7 @@
 package com.vanipy.bidik
 
+import android.content.Intent
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertNotNull
@@ -33,6 +35,31 @@ class DubActivityRealSeamsDeviceTest {
         return d
     }
 
+    /**
+     * A dub screen on the main thread, handed to [block] while it is up.
+     *
+     * `DubActivity()` on the instrumentation thread throws before any seam runs:
+     * an Activity builds a Handler in its constructor, and that thread has no
+     * Looper. So the screen is launched the way the app launches it, with a real
+     * clip as its source, and the seams are called on the test thread while it
+     * is alive.
+     */
+    private fun <T> onTheDubScreen(block: (DubActivity) -> T): T {
+        val recordings = RecordingStore.dir(context).apply { mkdirs() }
+        val open = File(recordings, "dub-screen-open.mp4")
+        TestClips.avClip(open)
+        val intent = Intent(context, DubActivity::class.java)
+            .putExtra(DubActivity.EXTRA_SOURCE, open.name)
+        var out: T? = null
+        ActivityScenario.launch<DubActivity>(intent).use { scenario ->
+            lateinit var activity: DubActivity
+            scenario.onActivity { activity = it }
+            out = block(activity)
+        }
+        @Suppress("UNCHECKED_CAST")
+        return out as T
+    }
+
     /** A spool holding one second of a loud alternating take. */
     private fun take(name: String): DubSpool {
         val spool = DubSpool(File(dir(), name))
@@ -51,15 +78,16 @@ class DubActivityRealSeamsDeviceTest {
      */
     @Test
     fun theSaveSeamDubsAClipWithTheTakeAsItsAudio() {
-        val activity = DubActivity()
         val source = File(dir(), "seam-source.mp4")
         TestClips.avClip(source)
         val spool = take("seam-take.pcm")
         val target = File(dir(), "seam-dubbed.mp4").apply { delete() }
         val progress = mutableListOf<Pair<Long, Long>>()
 
-        val result = activity.dubMuxer(source, spool, target, false) { done, total ->
-            progress.add(done to total)
+        val result = onTheDubScreen { activity ->
+            activity.dubMuxer(source, spool, target, false) { done, total ->
+                progress.add(done to total)
+            }
         }
 
         assertTrue("the seam copied no video: ${result.videoSamples}", result.videoSamples > 0)
@@ -73,13 +101,14 @@ class DubActivityRealSeamsDeviceTest {
     /** The same seam with the boost on, so the gain arm runs on a device too. */
     @Test
     fun theSaveSeamReportsTheGainWhenTheTakeIsBoosted() {
-        val activity = DubActivity()
         val source = File(dir(), "seam-quiet-source.mp4")
         TestClips.avClip(source)
         val spool = take("seam-quiet-take.pcm")
         val target = File(dir(), "seam-boosted.mp4").apply { delete() }
 
-        val result = activity.dubMuxer(source, spool, target, true, null)
+        val result = onTheDubScreen { activity ->
+            activity.dubMuxer(source, spool, target, true, null)
+        }
 
         assertTrue("a quiet take was not made louder: ${result.gainDb} dB", result.gainDb > 0.0)
         assertTrue("the boosted dub is empty", target.length() > 0)
@@ -94,9 +123,7 @@ class DubActivityRealSeamsDeviceTest {
      */
     @Test
     fun theDeviceListSeamNamesThisDevicesMicrophones() {
-        val activity = DubActivity()
-
-        val details = activity.deviceDetails(context)
+        val details = onTheDubScreen { activity -> activity.deviceDetails(context) }
 
         assertNotNull("the seam returned no list", details)
         assertTrue(
