@@ -476,7 +476,7 @@
     },
     {
      "line": 188,
-     "reason": "the cleanup this catch runs; see the entry for line 187.",
+     "reason": "the cleanup this catch runs; see the entry for the projection catch.",
      "unverified": {
       "issue": 10,
       "settle": "a device running Android 13 or older would show it: below 14 the foreground type is not refused, so a consent that carries no usable token reaches this call and the platform throws there. On 14 the refusal happens earlier, which is what the crash fix established."
@@ -484,7 +484,7 @@
     },
     {
      "line": 189,
-     "reason": "the return this catch runs; see the entry for line 187.",
+     "reason": "the return this catch runs; see the entry for the projection catch.",
      "unverified": {
       "issue": 10,
       "settle": "a device running Android 13 or older would show it: below 14 the foreground type is not refused, so a consent that carries no usable token reaches this call and the platform throws there. On 14 the refusal happens earlier, which is what the crash fix established."
@@ -492,27 +492,27 @@
     },
     {
      "line": 221,
-     "reason": "the catch around the CaptureEngine constructor: the constructor throws only from its two require checks, and both are located as unreachable in the CaptureEngine entries for lines 69 and 70. Nothing else in the constructor throws."
+     "reason": "the catch around the CaptureEngine constructor: the constructor throws only from its two require checks, and both are located as unreachable in the CaptureEngine entries for the constructor's two requires. Nothing else in the constructor throws."
     },
     {
      "line": 222,
-     "reason": "the cleanup this catch runs, reached only through those two requires - see the entry for line 211 and the CaptureEngine entries for lines 69 and 70."
+     "reason": "the cleanup this catch runs, reached only through those two requires - see the entry for the engine-construction catch and the CaptureEngine entries for the constructor's two requires."
     },
     {
      "line": 223,
-     "reason": "the return this catch runs, reached only through those two requires - see the entry for line 211 and the CaptureEngine entries for lines 69 and 70."
+     "reason": "the return this catch runs, reached only through those two requires - see the entry for the engine-construction catch and the CaptureEngine entries for the constructor's two requires."
     },
     {
      "line": 232,
-     "reason": "the catch around eng.prepare(): prepare() runs setup() on the capture thread and rethrows what it throws, and setup()'s only throws are the EGL and encoder checks already located in the CaptureEngine entries for lines 537 to 565. A phone that can record never reaches them."
+     "reason": "the catch around eng.prepare(): prepare() runs setup() on the capture thread and rethrows what it throws, and setup()'s only throws are the EGL and encoder checks already located in the CaptureEngine entries for the EGL checks. A phone that can record never reaches them."
     },
     {
      "line": 233,
-     "reason": "the cleanup this catch runs, reached only when setup() throws - see the entry for line 222 and the CaptureEngine entries for lines 537 to 565."
+     "reason": "the cleanup this catch runs, reached only when setup() throws - see the entry for the prepare catch and the CaptureEngine entries for the EGL checks."
     },
     {
      "line": 234,
-     "reason": "the return this catch runs, reached only when setup() throws - see the entry for line 222 and the CaptureEngine entries for lines 537 to 565."
+     "reason": "the return this catch runs, reached only when setup() throws - see the entry for the prepare catch and the CaptureEngine entries for the EGL checks."
     },
     {
      "line": 242,
@@ -524,7 +524,7 @@
     },
     {
      "line": 243,
-     "reason": "the cleanup this catch runs; see the entry for line 232.",
+     "reason": "the cleanup this catch runs; see the entry for the virtual-display catch.",
      "unverified": {
       "issue": 10,
       "settle": "the same revoked-projection window as line 232 - see that entry."
@@ -532,7 +532,7 @@
     },
     {
      "line": 244,
-     "reason": "the return this catch runs; see the entry for line 232.",
+     "reason": "the return this catch runs; see the entry for the virtual-display catch.",
      "unverified": {
       "issue": 10,
       "settle": "the same revoked-projection window as line 232 - see that entry."
@@ -548,7 +548,7 @@
     },
     {
      "line": 268,
-     "reason": "the audio_unavailable log this catch writes; see the entry for line 257.",
+     "reason": "the audio_unavailable log this catch writes; see the entry for the app-audio recorder catch.",
      "unverified": {
       "issue": 10,
       "settle": "the same refused-capture-configuration state as line 257."
@@ -556,7 +556,7 @@
     },
     {
      "line": 269,
-     "reason": "the error category this catch logs; see the entry for line 257.",
+     "reason": "the error category this catch logs; see the entry for the app-audio recorder catch.",
      "unverified": {
       "issue": 10,
       "settle": "the same refused-capture-configuration state as line 257."
@@ -580,7 +580,7 @@
     },
     {
      "line": 335,
-     "reason": "the cleanup this catch runs; see the entry for line 324.",
+     "reason": "the cleanup this catch runs; see the entry for the feeding catch.",
      "unverified": {
       "issue": 10,
       "settle": "the same dead-capture-thread state as line 324."
@@ -588,7 +588,7 @@
     },
     {
      "line": 336,
-     "reason": "the return this catch runs; see the entry for line 324.",
+     "reason": "the return this catch runs; see the entry for the feeding catch.",
      "unverified": {
       "issue": 10,
       "settle": "the same dead-capture-thread state as line 324."
@@ -620,7 +620,7 @@
     },
     {
      "line": 346,
-     "reason": "the motion_unavailable log for that take; see the entry for line 335.",
+     "reason": "the motion_unavailable log for that take; see the entry for the motion-start refusal.",
      "unverified": {
       "issue": 10,
       "settle": "a device with no working accelerometer would show it; the emulator always reports one, and a test cannot unregister a sensor the platform provides."
@@ -644,7 +644,7 @@
     },
     {
      "line": 396,
-     "reason": "the empty catch for a throwing release; see the entry for line 385.",
+     "reason": "the empty catch for a throwing release; see the entry for the display release.",
      "unverified": {
       "issue": 10,
       "settle": "the same revocation-at-cleanup window as line 385."
@@ -652,7 +652,7 @@
     },
     {
      "line": 401,
-     "reason": "the empty catch for a throwing stop; see the entry for line 390.",
+     "reason": "the empty catch for a throwing stop; see the entry for the projection stop.",
      "unverified": {
       "issue": 10,
       "settle": "the same revocation-at-cleanup window as line 385."
@@ -668,7 +668,7 @@
     },
     {
      "line": 442,
-     "reason": "the empty catch body for that delete, reached only through the same refused-by-a-security-manager state; see the entry for line 431."
+     "reason": "the empty catch body for that delete, reached only through the same refused-by-a-security-manager state; see the entry for the partial delete."
     },
     {
      "line": 460,
@@ -676,27 +676,27 @@
     },
     {
      "line": 461,
-     "reason": "the copy fallback, which runs only after a cross-filesystem rename fails; see the entry for line 450."
+     "reason": "the copy fallback, which runs only after a cross-filesystem rename fails; see the entry for the rename."
     },
     {
      "line": 462,
-     "reason": "the copy itself, reached only through the same cross-filesystem rename failure; see the entry for line 450."
+     "reason": "the copy itself, reached only through the same cross-filesystem rename failure; see the entry for the rename."
     },
     {
      "line": 463,
-     "reason": "the delete of the partial after the copy, reached only through the same failure; see the entry for line 450."
+     "reason": "the delete of the partial after the copy, reached only through the same failure; see the entry for the rename."
     },
     {
      "line": 464,
-     "reason": "the size check after the copy, reached only through the same failure; see the entry for line 450."
+     "reason": "the size check after the copy, reached only through the same failure; see the entry for the rename."
     },
     {
      "line": 465,
-     "reason": "the catch around the copy, reached only through the same failure and then only when the copy throws; see the entry for line 450."
+     "reason": "the catch around the copy, reached only through the same failure and then only when the copy throws; see the entry for the rename."
     },
     {
      "line": 466,
-     "reason": "the false this catch answers, reached only through the same failure and a throwing copy; see the entry for line 450."
+     "reason": "the false this catch answers, reached only through the same failure and a throwing copy; see the entry for the rename."
     },
     {
      "line": 522,
