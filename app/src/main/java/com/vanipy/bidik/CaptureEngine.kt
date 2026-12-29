@@ -79,7 +79,7 @@ internal class CaptureEngine(
     private var codecInput: Surface? = null
     private var encoder: MediaCodec? = null
     private var muxer: MediaMuxer? = null
-    @Volatile private var muxerStarted = false
+    private val muxBook = MuxTrackBook()
     private var trackIndex = -1
     private var surfaceTexture: SurfaceTexture? = null
 
@@ -115,7 +115,7 @@ internal class CaptureEngine(
     internal var audioRecorder: AppAudioRecorder? = null
         set(value) {
             field = value
-            synchronized(muxLock) { expectedTracks = if (value != null) 2 else 1 }
+            synchronized(muxLock) { muxBook.expectAudio(value != null) }
         }
 
     /**
@@ -137,8 +137,6 @@ internal class CaptureEngine(
         .order(ByteOrder.nativeOrder())
 
     private val muxLock = Any()
-    private var expectedTracks = 1
-    private var tracksAdded = 0
 
     /**
      * Serialized access to the muxer from the video and audio threads.
@@ -159,7 +157,7 @@ internal class CaptureEngine(
         ): Boolean {
             synchronized(muxLock) {
                 val mux = muxer
-                if (!muxerStarted || mux == null) return false
+                if (!muxBook.started || mux == null) return false
                 mux.writeSampleData(track, buffer, info)
                 return true
             }
@@ -170,10 +168,9 @@ internal class CaptureEngine(
         synchronized(muxLock) {
             val mux = muxer ?: return -1
             val index = mux.addTrack(format)
-            tracksAdded++
-            if (tracksAdded >= expectedTracks && !muxerStarted) {
+            if (muxBook.trackAdded()) {
                 mux.start()
-                muxerStarted = true
+                muxBook.markStarted()
             }
             return index
         }
@@ -185,11 +182,10 @@ internal class CaptureEngine(
      */
     internal fun dropAudioExpectation() {
         synchronized(muxLock) {
-            expectedTracks = 1
             val mux = muxer
-            if (tracksAdded >= 1 && !muxerStarted && mux != null) {
+            if (muxBook.audioDropped() && mux != null) {
                 mux.start()
-                muxerStarted = true
+                muxBook.markStarted()
             }
         }
     }
@@ -448,7 +444,7 @@ internal class CaptureEngine(
         audioRecorder = null
         val wroteFrames = framesWritten > 0
         var muxerOk = false
-        if (muxerStarted) {
+        if (muxBook.started) {
             try {
                 muxer?.stop()
                 muxerOk = true
@@ -479,12 +475,12 @@ internal class CaptureEngine(
                     val buffer = enc.getOutputBuffer(index)
                     if (buffer != null && info.size > 0 &&
                         info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 &&
-                        muxerStarted
+                        muxBook.started
                     ) {
                         buffer.position(info.offset)
                         buffer.limit(info.offset + info.size)
                         synchronized(muxLock) {
-                            if (muxerStarted) muxer?.writeSampleData(trackIndex, buffer, info)
+                            if (muxBook.started) muxer?.writeSampleData(trackIndex, buffer, info)
                         }
                         framesWritten++
                     }
@@ -537,7 +533,7 @@ internal class CaptureEngine(
         } catch (_: Exception) {
         }
         muxer = null
-        muxerStarted = false
+        muxBook.reset()
         try {
             audioRecorder?.releaseQuietly()
         } catch (_: Exception) {
