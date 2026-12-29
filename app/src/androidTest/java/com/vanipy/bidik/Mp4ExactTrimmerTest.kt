@@ -3,10 +3,13 @@ package com.vanipy.bidik
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.CancellationException
 
 /**
@@ -52,6 +55,30 @@ class Mp4ExactTrimmerTest {
         val result = Mp4ExactTrimmer.trim(source, 0, 900, target)
 
         assertTrue("the cut lost its sound", result.audioSamples > 0)
+    }
+
+    @Test
+    fun aSpanPastTheEndOfTheClipIsRefused() {
+        val source = File(dir(), "past-the-end.mp4")
+        val target = File(dir(), "never-written.mp4")
+        TestClips.avClip(source)
+
+        // Two seconds of clip, asked for a span well after it ends. The handles can be dragged past
+        // the end of a clip whose length was read before a cut, and this guard is what stops the
+        // export writing an empty file and telling him it worked.
+        val failure = try {
+            Mp4ExactTrimmer.trim(source, 5_000, 6_000, target)
+            null
+        } catch (e: IOException) {
+            e
+        }
+
+        assertNotNull("a span past the end was cut instead of refused", failure)
+        assertTrue(
+            "the refusal does not say there were no frames: '${failure!!.message}'",
+            failure.message.orEmpty().contains("no frames in that span")
+        )
+        assertFalse("a refused cut left a file behind", target.exists())
     }
 
     @Test(expected = IllegalArgumentException::class)
