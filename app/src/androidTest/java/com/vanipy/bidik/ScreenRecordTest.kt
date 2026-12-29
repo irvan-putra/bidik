@@ -350,6 +350,32 @@ class ScreenRecordTest {
         assertEquals("a microphone-only take has no audio track", "yes", hasAudio)
     }
 
+    /**
+     * The live dot on its own, with the motion sidecar off.
+     *
+     * The three motion toggles are independent: the dot reads the same sensor stream as the sidecar
+     * but writes no file, so a dot-only take reaches cleanup with a motion log and no partial to move.
+     * That is the shape where the sidecar's save is skipped for want of a file rather than for want of
+     * a recording, and nothing had recorded it.
+     */
+    @Test
+    fun aDotOnlyTakeSavesTheClipAndWritesNoSidecar() {
+        RecordOptions.setDotEnabled(context, true)
+        val before = recordingsPresent()
+        startConsentedRecording()
+        val stop = waitForStopControl()
+        Thread.sleep(2_000)
+        stop.click()
+
+        val recording = waitForRecording(30_000, before)
+        assertNotNull("a dot-only take saved nothing: " + windowDump(), recording)
+        val sidecar = File(
+            RecordingStore.dir(context),
+            recording!!.nameWithoutExtension + ".motion.csv"
+        )
+        assertFalse("a dot-only take wrote a motion sidecar", sidecar.exists())
+    }
+
     @Test
     fun animatedRecordingPreservesElapsedTime() {
         val before = recordingsPresent()
