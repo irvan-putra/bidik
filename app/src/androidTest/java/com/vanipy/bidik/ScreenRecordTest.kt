@@ -22,6 +22,7 @@ import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -219,6 +220,49 @@ class ScreenRecordTest {
             before.size + 1,
             recordingsPresent().size
         )
+    }
+
+    /**
+     * The motion sidecar's own failure path: the CSV partial is taken away while the session runs,
+     * so nothing can be saved beside the clip.
+     *
+     * The clip is the thing the user asked for and the sidecar is an extra, so losing the sidecar
+     * must cost the clip nothing. This is also the only way into the branch that deletes a sidecar
+     * partial nobody can save: the file has to vanish from under the writer, which no JVM test can
+     * do because there is no session to take it from.
+     */
+    @Test
+    fun aMotionSidecarWhosePartialVanishesDoesNotCostTheClip() {
+        RecordOptions.setMotionEnabled(context, true)
+        val before = recordingsPresent()
+        startConsentedRecording()
+        val stop = waitForStopControl()
+
+        val partial = waitForMotionPartial(20_000)
+        assertNotNull("the motion sidecar never started: " + windowDump(), partial)
+        assertTrue("the motion partial could not be removed", partial!!.delete())
+        Thread.sleep(1_000)
+        stop.click()
+
+        val recording = waitForRecording(30_000, before)
+        assertNotNull("a lost motion sidecar cost the clip: " + windowDump(), recording)
+        val sidecar = File(
+            RecordingStore.dir(context),
+            recording!!.nameWithoutExtension + ".motion.csv"
+        )
+        assertFalse("a sidecar was saved after its partial was deleted", sidecar.exists())
+    }
+
+    private fun waitForMotionPartial(timeoutMs: Long): File? {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val found = context.cacheDir.listFiles()?.firstOrNull {
+                it.name.endsWith(".motion.csv.part")
+            }
+            if (found != null) return found
+            Thread.sleep(250)
+        }
+        return null
     }
 
     @Test
