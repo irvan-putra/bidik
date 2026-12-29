@@ -1,5 +1,6 @@
 package com.vanipy.bidik
 
+import android.app.Activity
 import android.app.ActivityManager
 import android.app.Instrumentation
 import android.content.BroadcastReceiver
@@ -186,6 +187,38 @@ class ScreenRecordTest {
         Thread.sleep(2_000)
         assertTrue("denied consent must not create a recording", RecordingStore.list(context).isEmpty())
         assertNull(RecordingStore.activeName(context))
+    }
+
+    /**
+     * A second start while a recording is already running.
+     *
+     * This is the state a stale notification or a second tap reaches, and the one place a JVM test
+     * cannot go: the companion's active flag has a private setter, so the only way into it is a real
+     * session. What the service does with the second start is end the take it already has rather
+     * than run a second one beside it, and that is what this asserts - the clip saves, the session
+     * is gone, and no second take appears.
+     */
+    @Test
+    fun aSecondStartWhileRecordingEndsTheTakeItAlreadyHas() {
+        val before = recordingsPresent()
+        startConsentedRecording()
+        waitForStopControl()
+        assertNotNull("no session was running to start twice", RecordingStore.activeName(context))
+
+        context.startService(
+            Intent(context, ScreenRecordService::class.java)
+                .setAction(ScreenRecordService.ACTION_START)
+                .putExtra(ScreenRecordService.EXTRA_RESULT_CODE, Activity.RESULT_OK)
+        )
+        val recording = waitForRecording(30_000, before)
+
+        assertNotNull("the second start left no saved clip behind: " + windowDump(), recording)
+        assertNull("a second start left a session active", RecordingStore.activeName(context))
+        assertEquals(
+            "the second start began a take of its own",
+            before.size + 1,
+            recordingsPresent().size
+        )
     }
 
     @Test
