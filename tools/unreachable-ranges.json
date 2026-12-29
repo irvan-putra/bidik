@@ -420,11 +420,19 @@
    "ranges": [
     {
      "line": 98,
-     "reason": "the instructions this line carries that stay dark are the generated setter for `active`: every assignment to it is a field write from inside this class, so the accessor Kotlin emits for `private set` is never called. The property itself is read and written on every session."
+     "reason": "the instructions this line carries that stay dark are the property's generated accessors rather than its own code: every assignment to it is a field write from inside this class, so a `private set` accessor has no call site. That reading comes from the declaration and the assignments, not from a coverage experiment - the compiled class was inspected but no run has shown which instruction of the line is the one left over.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a test that reads the property from outside the class would show whether the getter is what stays dark; if it does not move the line, the missed instructions are something else and this entry is wrong."
+     }
     },
     {
      "line": 106,
-     "reason": "the same shape: the generated setter for `activeMotionTrace`, whose assignments at the motion start and in cleanup are field writes from inside the class, so the accessor is never called."
+     "reason": "the instructions this line carries that stay dark are the property's generated accessors rather than its own code: every assignment to it is a field write from inside this class, so a `private set` accessor has no call site. That reading comes from the declaration and the assignments, not from a coverage experiment - the compiled class was inspected but no run has shown which instruction of the line is the one left over.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a test that reads the property from outside the class would show whether the getter is what stays dark; if it does not move the line, the missed instructions are something else and this entry is wrong."
+     }
     },
     {
      "line": 166,
