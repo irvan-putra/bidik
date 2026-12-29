@@ -7,10 +7,13 @@ import android.media.MediaMuxer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.IOException
 
 /**
  * Mp4Trimmer on a device: a copy-cut needs a real container with real
@@ -70,6 +73,43 @@ class Mp4TrimmerTest {
             result.actualStartMs <= 1200
         )
         assertTrue("no video samples in the cut", result.videoSamples > 0)
+    }
+
+    @Test
+    fun aSpanPastTheEndOfTheClipIsRefused() {
+        val source = File(dir(), "past-the-end.mp4")
+        val target = File(dir(), "never-written.mp4")
+        TestClips.avClip(source)
+
+        // Two seconds of clip, asked for a span well after it ends: the handles can be dragged past
+        // the end of a clip whose length was read before the cut, and this guard is what stops an
+        // empty file being handed back as a finished cut.
+        val failure = try {
+            Mp4Trimmer.trim(source, 5_000, 6_000, target)
+            null
+        } catch (e: IOException) {
+            e
+        }
+
+        assertNotNull("a span past the end was cut instead of refused", failure)
+        assertTrue(
+            "the refusal does not say there were no frames: '${failure!!.message}'",
+            failure.message.orEmpty().contains("no frames in that span")
+        )
+        assertFalse("a refused cut left a file behind", target.exists())
+    }
+
+    @Test
+    fun aVideoOnlyClipIsCopiedWithoutWaitingForSound() {
+        val source = File(dir(), "no-sound.mp4")
+        val target = File(dir(), "no-sound-cut.mp4")
+        TestClips.videoOnly(source)
+
+        val result = Mp4Trimmer.trim(source, 0, 900, target)
+
+        assertTrue("no video samples in the cut", result.videoSamples > 0)
+        assertEquals("a clip with no sound reported sound", 0, result.audioSamples)
+        assertTrue("the cut is empty", target.length() > 0)
     }
 
     @Test(expected = IllegalArgumentException::class)
