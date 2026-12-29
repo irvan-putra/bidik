@@ -101,6 +101,15 @@ class MainActivityTrimPreviewTest {
         fields[1].setText("100")
         fields[1].requestFocus()
         fields[1].clearFocus()
+
+        // The preview decode runs on its own single-thread executor, so the
+        // request for the frame lands after the fields are set, not during.
+        // Drain and look again, bounded: one idle() is a race, not a wait.
+        val waitedBy = System.currentTimeMillis() + 2_000
+        while (!asked.drop(before).any { it > 0L } && System.currentTimeMillis() < waitedBy) {
+            idle()
+            Thread.sleep(5)
+        }
         idle()
 
         assertTrue("the frame fields were emptied",
