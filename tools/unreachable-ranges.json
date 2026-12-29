@@ -416,7 +416,7 @@
   {
    "file": "com/vanipy/bidik/ScreenRecordService.kt",
    "measure": "lines",
-   "short": 44,
+   "short": 41,
    "ranges": [
     {
      "line": 98,
@@ -619,24 +619,8 @@
      }
     },
     {
-     "line": 395,
-     "reason": "`virtualDisplay?.release()` and the catch under it: release throws only on a display the system has already torn down, which a live session's own display is not.",
-     "unverified": {
-      "issue": 10,
-      "settle": "a device that revokes the projection while the session is ending would show it; the revocation arrives as a callback after cleanup has released both objects, so no test can make release throw on demand."
-     }
-    },
-    {
      "line": 396,
      "reason": "the empty catch for a throwing release; see the entry for line 385.",
-     "unverified": {
-      "issue": 10,
-      "settle": "the same revocation-at-cleanup window as line 385."
-     }
-    },
-    {
-     "line": 400,
-     "reason": "`projection?.stop()` and the catch under it: stop throws only on a projection the system has already ended, and a live session's own projection has not ended.",
      "unverified": {
       "issue": 10,
       "settle": "the same revocation-at-cleanup window as line 385."
@@ -657,10 +641,6 @@
       "issue": 10,
       "settle": "a platform with a security manager in place would show it; Android does not ship one, so no device can."
      }
-    },
-    {
-     "line": 441,
-     "reason": "the catch around `partial?.delete()`: File.delete answers false for a file that is missing or already gone, and throws only when a security manager refuses - Android has none, and the app deletes only files it created in its own cache dir."
     },
     {
      "line": 442,
@@ -707,7 +687,7 @@
   {
    "file": "com/vanipy/bidik/ScreenRecordService.kt",
    "measure": "branches",
-   "short": 16,
+   "short": 13,
    "ranges": [
     {
      "line": 165,
@@ -756,26 +736,6 @@
       "issue": 10,
       "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
      }
-    },
-    {
-     "line": 395,
-     "reason": "`virtualDisplay?.release()` inside a try: the missed side is a release that throws.",
-     "unverified": {
-      "issue": 10,
-      "settle": "a device that revokes the projection while the session is ending would show it; the revocation arrives as a callback after cleanup has released both objects, so no test can make release or stop throw on demand."
-     }
-    },
-    {
-     "line": 400,
-     "reason": "`projection?.stop()` inside a try: the missed side is a stop that throws.",
-     "unverified": {
-      "issue": 10,
-      "settle": "a device that revokes the projection while the session is ending would show it; the revocation arrives as a callback after cleanup has released both objects, so no test can make release or stop throw on demand."
-     }
-    },
-    {
-     "line": 441,
-     "reason": "`partial?.delete()` inside a try: the missed side is a delete that throws, which needs a security manager Android does not have."
     },
     {
      "line": 460,
