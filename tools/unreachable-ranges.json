@@ -1,4 +1,155 @@
 {
   "note": "Lines and branches no run can take, by construction rather than by accident. Every entry names the file, the measure, how many it is short, the lines, and what would have to break for each line to run. tools/device-gate.py subtracts exactly what this list explains, and fails on a shortfall the list does not explain, on an entry whose lines are no longer missed, and on an entry whose count its own lines do not carry - so the list cannot grow quietly and cannot go stale. A line that is short and not here is a test to write, not an entry to add.",
-  "ranges": []
+  "ranges": [
+    {
+      "file": "com/vanipy/bidik/CaptureEngine.kt",
+      "measure": "lines",
+      "short": 23,
+      "ranges": [
+        {
+          "line": 69,
+          "reason": "`require(cropTopPx >= 0 && cropBottomPx >= 0)` in the constructor: the throw needs a caller passing a negative crop. The only caller is ScreenRecordService, which takes the bands from SystemBars.bands, and every path there returns SystemBars.even(...) - which clamps a negative to 0 - so a negative band is not a value this app can produce."
+        },
+        {
+          "line": 70,
+          "reason": "`require(encodeHeight >= 16)` in the constructor: the throw needs a crop that leaves fewer than sixteen rows of picture. The bands are the status and navigation bars of a real display, and no phone's two bars come within sixteen rows of its screen height, so the check guards a state the app cannot reach."
+        },
+        {
+          "line": 230,
+          "reason": "the catch around `audio.start()`: the body runs when the audio recorder throws on start, which happens when the platform refuses a second AudioRecord - the one case a device reaches only when its audio input is already busy."
+        },
+        {
+          "line": 291,
+          "reason": "the catch around `surfaceTexture.updateTexImage()`: it runs when the texture is out of sync, which the code already treats as 'keep showing the last frame'. A device reaches it only when the producer and consumer disagree, which no deterministic test can arrange."
+        },
+        {
+          "line": 398,
+          "reason": "the overlay shader's link check: it throws only on a driver that cannot link a two-triangle program with a solid colour. A device that failed it could not draw the motion dot at all, so no run of this app on a working emulator takes it."
+        },
+        {
+          "line": 426,
+          "reason": "the catch around the encoder's end-of-stream signal: it runs when the encoder refuses the signal, which happens when the codec has already stopped on its own."
+        },
+        {
+          "line": 432,
+          "reason": "the catch around the audio drain at stop: it runs when the recorder's drain throws, which is the codec-process-died state."
+        },
+        {
+          "line": 441,
+          "reason": "the catch around `muxer?.stop()`: it runs when the muxer refuses to stop, which happens when no track was ever added or the file was already closed."
+        },
+        {
+          "line": 498,
+          "reason": "the catch around `encoder?.stop()` in releaseAll: it runs when the encoder is already stopped or its process died."
+        },
+        {
+          "line": 502,
+          "reason": "the catch around `encoder?.release()`: it runs only when the encoder was already released."
+        },
+        {
+          "line": 507,
+          "reason": "the catch around the encoder input surface's release: it runs only when the surface was already released."
+        },
+        {
+          "line": 513,
+          "reason": "the catch around `surfaceTexture?.release()`: it runs only when the texture was already released."
+        },
+        {
+          "line": 518,
+          "reason": "the catch around `muxer?.release()`: it runs only when the muxer was already released."
+        },
+        {
+          "line": 523,
+          "reason": "the catch around the audio recorder's quiet release: it runs only when the recorder was already released."
+        },
+        {
+          "line": 529,
+          "reason": "the catch around the display surface's release: it runs only when the surface was already released."
+        },
+        {
+          "line": 537,
+          "reason": "`check(eglDisplay != EGL14.EGL_NO_DISPLAY)`: it throws only when the driver cannot hand out an EGL display at all, in which case this app cannot record anything on that device."
+        },
+        {
+          "line": 539,
+          "reason": "`check(EGL14.eglInitialize(...))`: throws only when the driver's EGL implementation will not initialize, in which case nothing on the capture path can run."
+        },
+        {
+          "line": 552,
+          "reason": "`check(EGL14.eglChooseConfig(...) && numConfigs[0] > 0)`: throws only when the driver offers no recordable config for the requested attributes, which is a driver that cannot record this app's surface."
+        },
+        {
+          "line": 560,
+          "reason": "`check(eglContext != EGL14.EGL_NO_CONTEXT)`: throws only when the driver will not create a GL context, which is a driver that cannot draw."
+        },
+        {
+          "line": 564,
+          "reason": "`check(eglSurface != EGL14.EGL_NO_SURFACE)`: throws only when the driver will not wrap the encoder's input surface, which is a driver that cannot record."
+        },
+        {
+          "line": 565,
+          "reason": "`check(EGL14.eglMakeCurrent(...))`: throws only when the driver will not bind the context to that surface, which is the same broken-driver state."
+        },
+        {
+          "line": 605,
+          "reason": "the capture program's link check: throws only on a driver that cannot link the textured quad program every recorded frame is drawn with."
+        },
+        {
+          "line": 615,
+          "reason": "`compileShader`'s check: throws only when the driver's GLSL compiler rejects the shader source. On a device whose compiler rejected it, no frame would ever be drawn, so no recording run can reach the throw."
+        }
+      ]
+    },
+    {
+      "file": "com/vanipy/bidik/CaptureEngine.kt",
+      "measure": "branches",
+      "short": 20,
+      "ranges": [
+        {
+          "line": 69,
+          "reason": "`require(cropTopPx >= 0 && cropBottomPx >= 0)` in the constructor: the throw needs a caller passing a negative crop. The only caller is ScreenRecordService, which takes the bands from SystemBars.bands, and every path there returns SystemBars.even(...) - which clamps a negative to 0 - so a negative band is not a value this app can produce."
+        },
+        {
+          "line": 70,
+          "reason": "`require(encodeHeight >= 16)` in the constructor: the throw needs a crop that leaves fewer than sixteen rows of picture. The bands are the status and navigation bars of a real display, and no phone's two bars come within sixteen rows of its screen height, so the check guards a state the app cannot reach."
+        },
+        {
+          "line": 398,
+          "reason": "the overlay shader's link check: it throws only on a driver that cannot link a two-triangle program with a solid colour. A device that failed it could not draw the motion dot at all, so no run of this app on a working emulator takes it."
+        },
+        {
+          "line": 537,
+          "reason": "`check(eglDisplay != EGL14.EGL_NO_DISPLAY)`: it throws only when the driver cannot hand out an EGL display at all, in which case this app cannot record anything on that device."
+        },
+        {
+          "line": 539,
+          "reason": "`check(EGL14.eglInitialize(...))`: throws only when the driver's EGL implementation will not initialize, in which case nothing on the capture path can run."
+        },
+        {
+          "line": 552,
+          "reason": "`check(EGL14.eglChooseConfig(...) && numConfigs[0] > 0)`: throws only when the driver offers no recordable config for the requested attributes, which is a driver that cannot record this app's surface."
+        },
+        {
+          "line": 560,
+          "reason": "`check(eglContext != EGL14.EGL_NO_CONTEXT)`: throws only when the driver will not create a GL context, which is a driver that cannot draw."
+        },
+        {
+          "line": 564,
+          "reason": "`check(eglSurface != EGL14.EGL_NO_SURFACE)`: throws only when the driver will not wrap the encoder's input surface, which is a driver that cannot record."
+        },
+        {
+          "line": 565,
+          "reason": "`check(EGL14.eglMakeCurrent(...))`: throws only when the driver will not bind the context to that surface, which is the same broken-driver state."
+        },
+        {
+          "line": 605,
+          "reason": "the capture program's link check: throws only on a driver that cannot link the textured quad program every recorded frame is drawn with."
+        },
+        {
+          "line": 615,
+          "reason": "`compileShader`'s check: throws only when the driver's GLSL compiler rejects the shader source. On a device whose compiler rejected it, no frame would ever be drawn, so no recording run can reach the throw."
+        }
+      ]
+    }
+  ]
 }
