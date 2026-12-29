@@ -170,7 +170,17 @@ class ScreenRecordService : Service() {
         }
         delaySec = RecordOptions.delaySeconds(this)
         autoStopSec = RecordOptions.autoStopSeconds(this)
-        startForegroundWithNotification()
+        // Android 14 refuses the mediaProjection foreground type until the projection behind it
+        // exists, and a consent result that carries no usable token never becomes one: the call
+        // throws SecurityException and an uncaught one kills the process. A take that cannot get its
+        // projection is a take that cannot start, so the refusal is reported like any other failure
+        // and the service stops itself rather than sitting there as a plain started service.
+        try {
+            startForegroundWithNotification()
+        } catch (e: Exception) {
+            cleanup(save = false, failed = true, error = e)
+            return
+        }
         val manager = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val mp = try {
             manager.getMediaProjection(resultCode, data)

@@ -285,14 +285,36 @@ class ScreenRecordTest {
         clickAppButton("Screen recording")
         val before = recordingsPresent()
 
-        context.startService(
-            Intent(context, ScreenRecordService::class.java)
-                .setAction(ScreenRecordService.ACTION_START)
-                .putExtra(ScreenRecordService.EXTRA_RESULT_CODE, Activity.RESULT_OK)
-                .putExtra(ScreenRecordService.EXTRA_RESULT_DATA, Intent("com.vanipy.bidik.NO_TOKEN"))
+        val states = java.util.Collections.synchronizedList(ArrayList<String>())
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: Context?, intent: Intent?) {
+                intent?.getStringExtra(ScreenRecordService.EXTRA_STATE)?.let { states.add(it) }
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter(ScreenRecordService.ACTION_STATUS),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
         )
-        Thread.sleep(5_000)
+        try {
+            context.startService(
+                Intent(context, ScreenRecordService::class.java)
+                    .setAction(ScreenRecordService.ACTION_START)
+                    .putExtra(ScreenRecordService.EXTRA_RESULT_CODE, Activity.RESULT_OK)
+                    .putExtra(ScreenRecordService.EXTRA_RESULT_DATA, Intent("com.vanipy.bidik.NO_TOKEN"))
+            )
+            val deadline = System.currentTimeMillis() + 20_000
+            while (System.currentTimeMillis() < deadline && states.isEmpty()) Thread.sleep(250)
+        } finally {
+            context.unregisterReceiver(receiver)
+        }
+        awaitServiceStopped()
 
+        assertTrue(
+            "the service never told the user what happened: " + states + " " + windowDump(),
+            states.contains(ScreenRecordService.STATE_FAILED)
+        )
         assertNull("a consent with no token left a session active", RecordingStore.activeName(context))
         assertEquals(
             "a consent with no token wrote a recording",

@@ -467,31 +467,31 @@
      }
     },
     {
-     "line": 211,
+     "line": 221,
      "reason": "the catch around the CaptureEngine constructor: the constructor throws only from its two require checks, and both are located as unreachable in the CaptureEngine entries for lines 69 and 70. Nothing else in the constructor throws."
     },
     {
-     "line": 212,
+     "line": 222,
      "reason": "the cleanup this catch runs, reached only through those two requires - see the entry for line 211 and the CaptureEngine entries for lines 69 and 70."
     },
     {
-     "line": 213,
+     "line": 223,
      "reason": "the return this catch runs, reached only through those two requires - see the entry for line 211 and the CaptureEngine entries for lines 69 and 70."
     },
     {
-     "line": 222,
+     "line": 232,
      "reason": "the catch around eng.prepare(): prepare() runs setup() on the capture thread and rethrows what it throws, and setup()'s only throws are the EGL and encoder checks already located in the CaptureEngine entries for lines 537 to 565. A phone that can record never reaches them."
     },
     {
-     "line": 223,
+     "line": 233,
      "reason": "the cleanup this catch runs, reached only when setup() throws - see the entry for line 222 and the CaptureEngine entries for lines 537 to 565."
     },
     {
-     "line": 224,
+     "line": 234,
      "reason": "the return this catch runs, reached only when setup() throws - see the entry for line 222 and the CaptureEngine entries for lines 537 to 565."
     },
     {
-     "line": 232,
+     "line": 242,
      "reason": "the catch around mp.createVirtualDisplay: it throws only when the projection is already dead or the surface it is given is gone, and the surface here is the engine's, which prepare() has just proved usable.",
      "unverified": {
       "issue": 10,
@@ -499,7 +499,7 @@
      }
     },
     {
-     "line": 233,
+     "line": 243,
      "reason": "the cleanup this catch runs; see the entry for line 232.",
      "unverified": {
       "issue": 10,
@@ -507,7 +507,7 @@
      }
     },
     {
-     "line": 234,
+     "line": 244,
      "reason": "the return this catch runs; see the entry for line 232.",
      "unverified": {
       "issue": 10,
@@ -515,7 +515,7 @@
      }
     },
     {
-     "line": 257,
+     "line": 267,
      "reason": "the catch around the app-audio recorder: it runs only when AppAudioRecorder's own prepare throws, which needs AudioRecord or the playback-capture configuration to fail on a device whose audio stack works.",
      "unverified": {
       "issue": 10,
@@ -523,7 +523,7 @@
      }
     },
     {
-     "line": 258,
+     "line": 268,
      "reason": "the audio_unavailable log this catch writes; see the entry for line 257.",
      "unverified": {
       "issue": 10,
@@ -531,7 +531,7 @@
      }
     },
     {
-     "line": 259,
+     "line": 269,
      "reason": "the error category this catch logs; see the entry for line 257.",
      "unverified": {
       "issue": 10,
@@ -539,15 +539,15 @@
      }
     },
     {
-     "line": 310,
+     "line": 320,
      "reason": "`if (cleanedUp) return` at the top of runCountdown: cleanup() is the only thing that sets cleanedUp, it runs on the main looper, and its first act after the flag is handler.removeCallbacksAndMessages(null) - so the queued tick that would call this again is dropped before it can run."
     },
     {
-     "line": 321,
+     "line": 331,
      "reason": "`if (cleanedUp) return` at the top of beginFeeding: its callers are startRecording, which calls it before anything can clean up, and runCountdown, whose queued call is removed by cleanup(). cleanup() is the only thing that sets cleanedUp, it runs on the main looper, and its first act after the flag is handler.removeCallbacksAndMessages(null) - so the queued tick that would call this again is dropped before it can run."
     },
     {
-     "line": 324,
+     "line": 334,
      "reason": "the catch around eng.startFeeding(): startFeeding runs on the capture thread and throws only if that thread is gone or the feed cannot be set up at all.",
      "unverified": {
       "issue": 10,
@@ -555,7 +555,7 @@
      }
     },
     {
-     "line": 325,
+     "line": 335,
      "reason": "the cleanup this catch runs; see the entry for line 324.",
      "unverified": {
       "issue": 10,
@@ -563,7 +563,7 @@
      }
     },
     {
-     "line": 326,
+     "line": 336,
      "reason": "the return this catch runs; see the entry for line 324.",
      "unverified": {
       "issue": 10,
@@ -571,7 +571,7 @@
      }
     },
     {
-     "line": 329,
+     "line": 339,
      "reason": "`audioMissing` when a sound option was on and no recorder attached: it needs RECORD_AUDIO to be missing at the moment the service starts, which is the state the permission dialog creates.",
      "unverified": {
       "issue": 10,
@@ -579,7 +579,7 @@
      }
     },
     {
-     "line": 331,
+     "line": 341,
      "reason": "the audio_unavailable log for that take.",
      "unverified": {
       "issue": 10,
@@ -587,7 +587,7 @@
      }
     },
     {
-     "line": 335,
+     "line": 345,
      "reason": "`motionLog = null` when MotionLog.start() answers false, which needs the sensor listener or the CSV it opens to fail at start.",
      "unverified": {
       "issue": 10,
@@ -595,7 +595,7 @@
      }
     },
     {
-     "line": 336,
+     "line": 346,
      "reason": "the motion_unavailable log for that take; see the entry for line 335.",
      "unverified": {
       "issue": 10,
@@ -603,7 +603,7 @@
      }
     },
     {
-     "line": 340,
+     "line": 350,
      "reason": "the \"recording without the sound you chose\" notification text for that take.",
      "unverified": {
       "issue": 10,
@@ -611,7 +611,7 @@
      }
     },
     {
-     "line": 354,
+     "line": 364,
      "reason": "the unavailable sound value in the start log for that take.",
      "unverified": {
       "issue": 10,
@@ -619,7 +619,7 @@
      }
     },
     {
-     "line": 385,
+     "line": 395,
      "reason": "`virtualDisplay?.release()` and the catch under it: release throws only on a display the system has already torn down, which a live session's own display is not.",
      "unverified": {
       "issue": 10,
@@ -627,7 +627,7 @@
      }
     },
     {
-     "line": 386,
+     "line": 396,
      "reason": "the empty catch for a throwing release; see the entry for line 385.",
      "unverified": {
       "issue": 10,
@@ -635,7 +635,7 @@
      }
     },
     {
-     "line": 390,
+     "line": 400,
      "reason": "`projection?.stop()` and the catch under it: stop throws only on a projection the system has already ended, and a live session's own projection has not ended.",
      "unverified": {
       "issue": 10,
@@ -643,7 +643,7 @@
      }
     },
     {
-     "line": 391,
+     "line": 401,
      "reason": "the empty catch for a throwing stop; see the entry for line 390.",
      "unverified": {
       "issue": 10,
@@ -651,7 +651,7 @@
      }
     },
     {
-     "line": 412,
+     "line": 422,
      "reason": "the catch around deleting an unsavable motion partial: File.delete answers false for a missing file and throws only when a security manager refuses, and Android has none.",
      "unverified": {
       "issue": 10,
@@ -659,43 +659,43 @@
      }
     },
     {
-     "line": 431,
+     "line": 441,
      "reason": "the catch around `partial?.delete()`: File.delete answers false for a file that is missing or already gone, and throws only when a security manager refuses - Android has none, and the app deletes only files it created in its own cache dir."
     },
     {
-     "line": 432,
+     "line": 442,
      "reason": "the empty catch body for that delete, reached only through the same refused-by-a-security-manager state; see the entry for line 431."
     },
     {
-     "line": 450,
+     "line": 460,
      "reason": "`if (partial.renameTo(target))` and its fallback: renameTo answers false only when the two files are on different filesystems, and both are under the app's own data dir - the partial in cacheDir, the target in filesDir from RecordingStore.dir - so they are on one filesystem on every device."
     },
     {
-     "line": 451,
+     "line": 461,
      "reason": "the copy fallback, which runs only after a cross-filesystem rename fails; see the entry for line 450."
     },
     {
-     "line": 452,
+     "line": 462,
      "reason": "the copy itself, reached only through the same cross-filesystem rename failure; see the entry for line 450."
     },
     {
-     "line": 453,
+     "line": 463,
      "reason": "the delete of the partial after the copy, reached only through the same failure; see the entry for line 450."
     },
     {
-     "line": 454,
+     "line": 464,
      "reason": "the size check after the copy, reached only through the same failure; see the entry for line 450."
     },
     {
-     "line": 455,
+     "line": 465,
      "reason": "the catch around the copy, reached only through the same failure and then only when the copy throws; see the entry for line 450."
     },
     {
-     "line": 456,
+     "line": 466,
      "reason": "the false this catch answers, reached only through the same failure and a throwing copy; see the entry for line 450."
     },
     {
-     "line": 512,
+     "line": 522,
      "reason": "the soundMissing extra on the status broadcast for that take.",
      "unverified": {
       "issue": 10,
@@ -718,15 +718,15 @@
      }
     },
     {
-     "line": 310,
+     "line": 320,
      "reason": "`if (cleanedUp) return` in runCountdown: the missed branch is the return, unreachable for the reason the line entry gives - cleanup() drops every queued tick on the same looper."
     },
     {
-     "line": 321,
+     "line": 331,
      "reason": "`if (cleanedUp) return` in beginFeeding: the missed branch is the return, unreachable for the reason the line entry gives."
     },
     {
-     "line": 329,
+     "line": 339,
      "reason": "`audioWanted && (audioRecorder == null || audioFailed)`: the missed sides need a sound option on with no recorder attached.",
      "unverified": {
       "issue": 10,
@@ -734,7 +734,7 @@
      }
     },
     {
-     "line": 330,
+     "line": 340,
      "reason": "`if (audioMissing)`: the missed side is the take that wanted sound and got none.",
      "unverified": {
       "issue": 10,
@@ -742,7 +742,7 @@
      }
     },
     {
-     "line": 339,
+     "line": 349,
      "reason": "the audioMissing arm of the notification text: only that take reaches it.",
      "unverified": {
       "issue": 10,
@@ -750,7 +750,7 @@
      }
     },
     {
-     "line": 354,
+     "line": 364,
      "reason": "the unavailable arm of the sound value in the start log: only that take reaches it.",
      "unverified": {
       "issue": 10,
@@ -758,7 +758,7 @@
      }
     },
     {
-     "line": 385,
+     "line": 395,
      "reason": "`virtualDisplay?.release()` inside a try: the missed side is a release that throws.",
      "unverified": {
       "issue": 10,
@@ -766,7 +766,7 @@
      }
     },
     {
-     "line": 390,
+     "line": 400,
      "reason": "`projection?.stop()` inside a try: the missed side is a stop that throws.",
      "unverified": {
       "issue": 10,
@@ -774,19 +774,19 @@
      }
     },
     {
-     "line": 431,
+     "line": 441,
      "reason": "`partial?.delete()` inside a try: the missed side is a delete that throws, which needs a security manager Android does not have."
     },
     {
-     "line": 450,
+     "line": 460,
      "reason": "`if (partial.renameTo(target))`: the missed side is the rename answering false, which needs the two files on different filesystems - both are under the app's own data dir."
     },
     {
-     "line": 454,
+     "line": 464,
      "reason": "`target.length() > 0` after the copy: only the fallback that cannot run reaches it."
     },
     {
-     "line": 512,
+     "line": 522,
      "reason": "`if (soundMissing)`: the extra is set only on the take that wanted sound and got none.",
      "unverified": {
       "issue": 10,
