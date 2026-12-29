@@ -118,6 +118,92 @@ class MainActivityTrimPreviewTest {
             asked.drop(before).any { it > 0L })
     }
 
+    /**
+     * A frame the decoder could not produce. Nothing is drawn, and the picture
+     * that was there stays - a null frame is not an instruction to clear it.
+     */
+    @Test
+    fun aFrameTheDecoderCannotProduceLeavesThePictureAlone() {
+        val activity = screen()
+        val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        activity.trimFrameSource = { FakeFrames(20_000L) }
+        activity.previewFrame = { _, _, _ ->
+            calls.incrementAndGet()
+            null
+        }
+        activity.showTrimExport(recording())
+        idle()
+        val fields = all(content(), EditText::class.java)
+        fields[0].setText("10")
+        fields[1].setText("100")
+        fields[1].requestFocus()
+        fields[1].clearFocus()
+
+        val waitedBy = System.currentTimeMillis() + 2_000
+        while (calls.get() == 0 && System.currentTimeMillis() < waitedBy) {
+            idle()
+            Thread.sleep(5)
+        }
+        idle()
+
+        assertTrue("the preview was never asked for a frame", calls.get() > 0)
+        val preview = activity.trimDialogViews!!.first
+        assertEquals("a frame that never came back was drawn anyway",
+            null, preview.drawable)
+    }
+
+    /**
+     * A frame for a request the screen has already replaced. The picture has to
+     * come from the newest request, not from the one that happened to finish
+     * last: a decode that was overtaken while a person typed must not paint
+     * over the frame they are looking at.
+     *
+     * The first decode finishes and posts its result to the main looper; the
+     * second request is issued before that looper is drained, so the first
+     * result arrives for a request that is no longer the current one - the same
+     * order a fast typist produces, without depending on thread timing.
+     */
+    @Test
+    fun aFrameForARequestTheScreenHasReplacedIsNotDrawn() {
+        val activity = screen()
+        val calls = java.util.concurrent.atomic.AtomicInteger(0)
+        activity.trimFrameSource = { FakeFrames(20_000L) }
+        activity.previewFrame = { _, _, _ ->
+            // The width says which request made it.
+            Bitmap.createBitmap(8 + calls.incrementAndGet(), 8, Bitmap.Config.ARGB_8888)
+        }
+        activity.showTrimExport(recording())
+        idle()
+        val fields = all(content(), EditText::class.java)
+        fields[0].setText("10")
+        fields[1].setText("100")
+        fields[1].requestFocus()
+        fields[1].clearFocus()
+
+        val decodedBy = System.currentTimeMillis() + 2_000
+        while (calls.get() == 0 && System.currentTimeMillis() < decodedBy) Thread.sleep(5)
+        val firstRequest = calls.get()
+        assertTrue("the first frame was never decoded", firstRequest > 0)
+
+        // A second request, issued while the first result is still only posted.
+        fields[1].setText("200")
+        fields[1].requestFocus()
+        fields[1].clearFocus()
+
+        val preview = activity.trimDialogViews!!.first
+        val waitedBy = System.currentTimeMillis() + 3_000
+        var width = 0
+        while (System.currentTimeMillis() < waitedBy) {
+            idle()
+            width = preview.drawable?.intrinsicWidth ?: 0
+            if (width == 8 + calls.get() && calls.get() > firstRequest) break
+            Thread.sleep(5)
+        }
+        assertTrue("the second request was never made", calls.get() > firstRequest)
+        assertEquals("the picture did not come from the latest request",
+            8 + calls.get(), width)
+    }
+
     @Test
     fun scrubbingTheStripMovesTheFieldsAndAsksForThatFrame() {
         val activity = screen()
