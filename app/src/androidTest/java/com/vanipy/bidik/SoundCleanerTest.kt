@@ -67,6 +67,26 @@ class SoundCleanerTest {
         assertTrue("the summary says nothing: '${result.summary()}'", result.summary().isNotBlank())
     }
 
+    /**
+     * A file that is not a clip at all: junk bytes with an mp4 name.
+     *
+     * The decoder's own failure path - setDataSource refusing the file - is the one way into the
+     * catch that turns a broken file into an empty measurement instead of a crash, and the screen
+     * can reach it with anything a user picks that turns out not to be a recording. Nothing may be
+     * thrown and nothing may be offered for cleaning.
+     */
+    @Test
+    fun aFileThatIsNotAClipIsAnEmptyMeasurementNotACrash() {
+        val junk = File(dir(), "not-a-clip.mp4")
+        junk.writeBytes(ByteArray(4_096) { (it % 251).toByte() })
+
+        val levels = SoundCleaner.measure(junk)
+
+        assertFalse("junk was measured as having sound", levels.hasAudio)
+        assertFalse("junk was offered for cleaning", SoundCleaner.plan(junk).usable)
+        assertTrue("a broken file wrote something", junk.length() > 0)
+    }
+
     @Test(expected = IOException::class)
     fun cleaningASilentRecordingIsRefused() {
         val source = File(dir(), "silent-source.mp4")
