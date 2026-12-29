@@ -29,7 +29,12 @@ class DiagnosticsExportDeviceTest {
 
     @Test
     fun theExportedLogCanBeReadBackThroughTheAppsProvider() {
-        DiagLog.log(context, "capture", "failed", detail = "category=device_export_test")
+        // The marker goes in the event, not the detail: a detail is written
+        // through DiagLog's allowlist, which keeps known shapes and replaces
+        // anything else with "[details omitted]" so user text cannot ride out
+        // in an export. An event name is a constant the code writes, so it
+        // survives as it is.
+        DiagLog.log(context, "capture", "device_export_test", detail = "category=io_error")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { it.shareDiagnostics() }
         }
@@ -52,6 +57,10 @@ class DiagnosticsExportDeviceTest {
         assertTrue(
             "the export must carry the line this test wrote",
             text.contains("device_export_test")
+        )
+        assertTrue(
+            "a detail the allowlist knows must survive the export: ${text.takeLast(200)}",
+            text.contains("category=io_error")
         )
     }
 }

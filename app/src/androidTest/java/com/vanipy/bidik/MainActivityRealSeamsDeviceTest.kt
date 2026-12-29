@@ -117,23 +117,41 @@ class MainActivityRealSeamsDeviceTest {
                 }
                 outputFormat = drain(codec, info, out, outputFormat, false) ?: outputFormat
             }
-            val index = codec.dequeueInputBuffer(10_000)
-            if (index >= 0) {
-                codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-            }
-            // Bounded: an encoder that never reports the end of stream must fail
-            // this test with a message, not hang the emulator job forever.
-            var attempts = 0
-            while (attempts < 200) {
-                attempts++
-                outputFormat = drain(codec, info, out, outputFormat, true) ?: outputFormat
-                if (out.isNotEmpty() &&
-                    (out.last().flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-                ) {
-                    break
+            // The encoder can still be holding every input buffer at the moment
+            // the last frame goes in, and one that is never told the stream ended
+            // has no reason to report the end of it. So wait for a buffer to come
+            // back - draining while waiting, so nothing it produces is stuck
+            // behind - and only then queue the flag. This used to take one 10 ms
+            // look at the buffer queue and move on, which on the emulator's
+            // software encoder meant the flag was never queued at all and the
+            // failure below read as an encoder that never reported the end.
+            var eosQueued = false
+            val eosQueuedBy = System.currentTimeMillis() + INPUT_BUFFER_WAIT_MS
+            while (!eosQueued && System.currentTimeMillis() < eosQueuedBy) {
+                val index = codec.dequeueInputBuffer(10_000)
+                if (index >= 0) {
+                    codec.queueInputBuffer(index, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    eosQueued = true
+                } else {
+                    outputFormat = drain(codec, info, out, outputFormat, true) ?: outputFormat
                 }
             }
-            if (attempts >= 200) {
+            if (!eosQueued) {
+                throw AssertionError("the $mime encoder never took the end-of-stream flag")
+            }
+            // Bounded by the clock rather than by a count: a software encoder on
+            // an emulator takes seconds to flush what it has queued, and an
+            // encoder that never reports the end must fail this test with a
+            // message rather than hang the emulator job.
+            var reported = out.isNotEmpty() &&
+                (out.last().flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+            val reportedBy = System.currentTimeMillis() + EOS_WAIT_MS
+            while (!reported && System.currentTimeMillis() < reportedBy) {
+                outputFormat = drain(codec, info, out, outputFormat, true) ?: outputFormat
+                reported = out.isNotEmpty() &&
+                    (out.last().flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+            }
+            if (!reported) {
                 throw AssertionError("the $mime encoder never reported the end of stream")
             }
         } finally {
@@ -221,5 +239,9 @@ class MainActivityRealSeamsDeviceTest {
         const val FPS = 30
         const val FRAME_COUNT = 60
         const val AUDIO_SAMPLE_COUNT = 86
+        /** How long an encoder gets to hand back an input buffer for the flag. */
+        const val INPUT_BUFFER_WAIT_MS = 30_000L
+        /** How long it gets to report the end of stream once it has the flag. */
+        const val EOS_WAIT_MS = 60_000L
     }
 }
