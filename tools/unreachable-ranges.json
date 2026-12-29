@@ -416,8 +416,16 @@
   {
    "file": "com/vanipy/bidik/ScreenRecordService.kt",
    "measure": "lines",
-   "short": 42,
+   "short": 44,
    "ranges": [
+    {
+     "line": 98,
+     "reason": "the instructions this line carries that stay dark are the generated setter for `active`: every assignment to it is a field write from inside this class, so the accessor Kotlin emits for `private set` is never called. The property itself is read and written on every session."
+    },
+    {
+     "line": 106,
+     "reason": "the same shape: the generated setter for `activeMotionTrace`, whose assignments at the motion start and in cleanup are field writes from inside the class, so the accessor is never called."
+    },
     {
      "line": 166,
      "reason": "the failed log for a take with no free space - the guard before it needs a recordings dir with almost nothing left.",
@@ -681,6 +689,97 @@
     {
      "line": 512,
      "reason": "the soundMissing extra on the status broadcast for that take.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
+     }
+    }
+   ]
+  },
+  {
+   "file": "com/vanipy/bidik/ScreenRecordService.kt",
+   "measure": "branches",
+   "short": 16,
+   "ranges": [
+    {
+     "line": 165,
+     "reason": "`if (!RecordingStore.hasFreeSpace(this))`: the missed branch is the refusal, which is the same no-free-space state the line entries name.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a phone whose data partition is down to its last few hundred megabytes would show whether the service refuses the take; no test can empty a device's storage deterministically."
+     }
+    },
+    {
+     "line": 310,
+     "reason": "`if (cleanedUp) return` in runCountdown: the missed branch is the return, unreachable for the reason the line entry gives - cleanup() drops every queued tick on the same looper."
+    },
+    {
+     "line": 321,
+     "reason": "`if (cleanedUp) return` in beginFeeding: the missed branch is the return, unreachable for the reason the line entry gives."
+    },
+    {
+     "line": 329,
+     "reason": "`audioWanted && (audioRecorder == null || audioFailed)`: the missed sides need a sound option on with no recorder attached.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
+     }
+    },
+    {
+     "line": 330,
+     "reason": "`if (audioMissing)`: the missed side is the take that wanted sound and got none.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
+     }
+    },
+    {
+     "line": 339,
+     "reason": "the audioMissing arm of the notification text: only that take reaches it.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
+     }
+    },
+    {
+     "line": 354,
+     "reason": "the unavailable arm of the sound value in the start log: only that take reaches it.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
+     }
+    },
+    {
+     "line": 385,
+     "reason": "`virtualDisplay?.release()` inside a try: the missed side is a release that throws.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device that revokes the projection while the session is ending would show it; the revocation arrives as a callback after cleanup has released both objects, so no test can make release or stop throw on demand."
+     }
+    },
+    {
+     "line": 390,
+     "reason": "`projection?.stop()` inside a try: the missed side is a stop that throws.",
+     "unverified": {
+      "issue": 10,
+      "settle": "a device that revokes the projection while the session is ending would show it; the revocation arrives as a callback after cleanup has released both objects, so no test can make release or stop throw on demand."
+     }
+    },
+    {
+     "line": 431,
+     "reason": "`partial?.delete()` inside a try: the missed side is a delete that throws, which needs a security manager Android does not have."
+    },
+    {
+     "line": 450,
+     "reason": "`if (partial.renameTo(target))`: the missed side is the rename answering false, which needs the two files on different filesystems - both are under the app's own data dir."
+    },
+    {
+     "line": 454,
+     "reason": "`target.length() > 0` after the copy: only the fallback that cannot run reaches it."
+    },
+    {
+     "line": 512,
+     "reason": "`if (soundMissing)`: the extra is set only on the take that wanted sound and got none.",
      "unverified": {
       "issue": 10,
       "settle": "a device run where RECORD_AUDIO is denied for a sound-enabled take would show it; this harness grants the permission before the run and revoking it to create the state kills the process the tests live in, so the harness is the thing that would have to change - a per-test permission state, deliberately added."
