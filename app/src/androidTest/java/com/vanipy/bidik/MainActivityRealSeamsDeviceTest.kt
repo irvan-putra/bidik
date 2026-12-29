@@ -36,6 +36,17 @@ class MainActivityRealSeamsDeviceTest {
 
     private class Sample(val data: ByteArray, val presentationTimeUs: Long, val flags: Int)
 
+    /**
+     * Whether the encoder reported the end of its stream.
+     *
+     * It is tracked here and not read off the last sample because the end is
+     * usually reported on an empty buffer: a buffer with the flag and no data
+     * is not a sample, so it never reaches the list, and the old check on
+     * `out.last().flags` waited the full timeout for a flag the encoder had
+     * already sent.
+     */
+    private var endOfStreamSeen = false
+
     /** Two seconds of colour with silence beside it, made by the device. */
     private fun makeFixture(): File {
         val out = File(context.cacheDir, "seam-fixture.mp4").apply { delete() }
@@ -98,6 +109,7 @@ class MainActivityRealSeamsDeviceTest {
         }
         codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         codec.start()
+        endOfStreamSeen = false
         val out = mutableListOf<Sample>()
         val info = MediaCodec.BufferInfo()
         var outputFormat: MediaFormat? = null
@@ -143,15 +155,11 @@ class MainActivityRealSeamsDeviceTest {
             // an emulator takes seconds to flush what it has queued, and an
             // encoder that never reports the end must fail this test with a
             // message rather than hang the emulator job.
-            var reported = out.isNotEmpty() &&
-                (out.last().flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
             val reportedBy = System.currentTimeMillis() + EOS_WAIT_MS
-            while (!reported && System.currentTimeMillis() < reportedBy) {
+            while (!endOfStreamSeen && System.currentTimeMillis() < reportedBy) {
                 outputFormat = drain(codec, info, out, outputFormat, true) ?: outputFormat
-                reported = out.isNotEmpty() &&
-                    (out.last().flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
             }
-            if (!reported) {
+            if (!endOfStreamSeen) {
                 throw AssertionError("the $mime encoder never reported the end of stream")
             }
         } finally {
@@ -186,7 +194,10 @@ class MainActivityRealSeamsDeviceTest {
             buffer.get(data)
             if (info.size > 0) into += Sample(data, info.presentationTimeUs, info.flags)
             codec.releaseOutputBuffer(index, false)
-            if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return format
+            if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
+                endOfStreamSeen = true
+                return format
+            }
         }
     }
 
