@@ -55,12 +55,12 @@ class DubResultAndLandscapeDeviceTest {
         }
 
     /**
-     * The dub screen's activity-result callback.
+     * The dub screen's activity-result callback, on the way back.
      *
      * To run it, the dub screen has to be started by the home screen's launcher
-     * and then answer with a result, which is exactly what a person does: tap
-     * Dub, record, save. The callback is what puts the new file in the list, so
-     * the assertion is that the list gained a row.
+     * and then answer with a result. This test's answer is a back press, which
+     * is the cancelled result: the callback runs, no dub is added, and the home
+     * screen that started it has to be the screen in front again.
      */
     @Test
     fun theDubScreenAnswersBackToTheScreenThatOpenedIt() {
@@ -70,20 +70,33 @@ class DubResultAndLandscapeDeviceTest {
         if (!source.exists()) source.writeBytes(ByteArray(4_096))
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            device.wait(Until.hasObject(By.text("device-dub-source.mp4")), 10_000)
+            // A row prints the name and the size in one line, so the clip is
+            // matched inside that line rather than as the whole of it.
+            assertTrue(
+                "the home list never showed the seeded clip; on screen: ${onScreen()}",
+                device.wait(Until.hasObject(By.textContains("device-dub-source.mp4")), 10_000)
+            )
             val dub = device.wait(Until.findObject(By.text("Dub")), 5_000)
             assertNotNull("the home screen offered no Dub action", dub)
             dub!!.click()
 
             // The dub screen is up: it is the one with a Play button and a
-            // Save dub button. Answer it the way a saved take does.
+            // Save dub button. Answer it the way back does.
             assertTrue("the dub screen did not open",
                 device.wait(Until.hasObject(By.text("Save dub")), 10_000))
             device.pressBack()
 
+            // Save dub is the dub screen's alone, so its absence is the dub
+            // screen closing. The clip's name cannot be the marker for the way
+            // back: the dub screen titles itself "Dub <name>", so a name match
+            // is true on the very screen this test is trying to leave.
+            assertTrue(
+                "back did not leave the dub screen; on screen: ${onScreen()}",
+                device.wait(Until.gone(By.text("Save dub")), 10_000)
+            )
             assertTrue(
                 "the home screen did not come back; on screen: ${onScreen()}",
-                device.wait(Until.hasObject(By.text("device-dub-source.mp4")), 10_000)
+                device.wait(Until.hasObject(By.textContains("device-dub-source.mp4")), 10_000)
             )
         }
     }
