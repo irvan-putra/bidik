@@ -1069,6 +1069,48 @@ class ScreenRecordTest {
     }
 
     /**
+     * A recording with no index is an empty search, not a crash.
+     *
+     * A recorder killed while it is still writing leaves a file with its first boxes and no index: the
+     * header is there, the media data is there, and the box that says where the samples sit never got
+     * written. That is a file a user can end up with, and opening it must not take the trim screen down.
+     *
+     * The fixture is built rather than damaged: the real clip's ftyp, then a media data box, and nothing
+     * after it. The index is deliberately absent rather than corrupted, because absent is the state the
+     * interrupted writer leaves.
+     */
+    @Test
+    fun aRecordingWithNoIndexIsAnEmptySearchNotACrash() {
+        val whole = File(context.cacheDir, "no-index-source.mp4")
+        TestClips.avClip(whole)
+        val bytes = whole.readBytes()
+        val boxes = topLevelBoxes(bytes)
+        val ftyp = boxes.firstOrNull { it.type == "ftyp" }
+        assertNotNull("the clip has no ftyp box: ${boxes.map { it.type }}", ftyp)
+
+        val payload = ByteArray(256) { (it % 251).toByte() }
+        val mdat = ByteArray(8 + payload.size)
+        val size = mdat.size
+        mdat[0] = (size ushr 24).toByte()
+        mdat[1] = (size ushr 16).toByte()
+        mdat[2] = (size ushr 8).toByte()
+        mdat[3] = size.toByte()
+        "mdat".toByteArray(Charsets.ISO_8859_1).copyInto(mdat, 4)
+        payload.copyInto(mdat, 8)
+
+        val truncated = File(context.cacheDir, "no-index.mp4")
+        truncated.writeBytes(bytes.copyOf(ftyp!!.end) + mdat)
+
+        val analysis = LoopSampler.analyzeClip(truncated)
+
+        assertEquals("a recording with no index was sampled as a clip", 0, analysis.sampledFrames)
+        assertTrue(
+            "a recording with no index produced loop candidates: ${analysis.result.candidates}",
+            analysis.result.candidates.isEmpty()
+        )
+    }
+
+    /**
      * A retriever that has been released throws when it is asked for a frame, and
      * the sampler has to turn that into null: the search treats a missing frame as
      * "nothing to compare" and keeps what it already had, and one frame the decoder
