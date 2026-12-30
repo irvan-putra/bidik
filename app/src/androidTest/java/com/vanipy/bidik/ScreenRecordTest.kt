@@ -993,32 +993,72 @@ class ScreenRecordTest {
         )
     }
 
+    /** One top-level box: its type, where its payload starts, and where the box ends. */
+    private class Box(val type: String, val payloadStart: Int, val end: Int)
+
+    /**
+     * The top-level boxes of an MP4, walked by their own size fields.
+     *
+     * A search for the four bytes "mdat" or "moov" finds them wherever they fall, including inside the
+     * media data - and the first version of the test below did exactly that and read the file wrong.
+     * Walking by size is the only reading that knows where a box ends.
+     */
+    private fun topLevelBoxes(bytes: ByteArray): List<Box> {
+        val out = ArrayList<Box>()
+        var pos = 0
+        fun u32(at: Int): Long =
+            ((bytes[at].toLong() and 0xFF) shl 24) or
+                ((bytes[at + 1].toLong() and 0xFF) shl 16) or
+                ((bytes[at + 2].toLong() and 0xFF) shl 8) or
+                (bytes[at + 3].toLong() and 0xFF)
+        while (pos + 8 <= bytes.size) {
+            var size = u32(pos)
+            val type = String(bytes, pos + 4, 4, Charsets.ISO_8859_1)
+            var header = 8
+            if (size == 1L) {
+                if (pos + 16 > bytes.size) break
+                size = 0
+                for (i in 8 until 16) size = (size shl 8) or (bytes[pos + i].toLong() and 0xFF)
+                header = 16
+            }
+            if (size < header) break
+            val end = (pos + size).coerceAtMost(bytes.size.toLong()).toInt()
+            out.add(Box(type, pos + header, end))
+            pos = end
+        }
+        return out
+    }
+
     /**
      * A recording whose media data is gone but whose index is intact.
      *
-     * The index sits at the end of these clips and the media data before it, so the file is kept whole
-     * and only the media bytes between the mdat header and the moov are zeroed. The extractor still
-     * opens it and still reports a duration; every frame decode fails, so the search answers empty from
-     * its very first sample. That is the state a recording written to a full disk, or copied while it
-     * was being written, leaves behind.
+     * The box order of these clips is ftyp, moov, free, mdat - the index is at the front - so keeping the
+     * head of the file and losing the tail keeps the index and takes the samples. That is the state a
+     * recording written to a full disk, or copied while it was still being written, leaves behind: the
+     * file still opens and still reports a duration, and no frame can be decoded from it.
      *
-     * A genuinely truncated file is not constructible from this muxer and is not what this is: with the
-     * index written last, a file cut short has no index at all, will not open, and lands on the
-     * setDataSource path the still-image test above already covers.
+     * The cut lands just past the media data's header, so the very first sample is already missing - the
+     * search samples from zero and stops at the first frame it cannot decode, and a cut that left the
+     * first frames intact would have sampled a third of the clip and failed its own assertion.
      */
     @Test
     fun aRecordingWhoseMediaDataIsGoneIsAnEmptyLoopSearchNotACrash() {
+        FrameDecoder.attach(context)
         val whole = File(context.cacheDir, "loop-media-source.mp4")
         TestClips.avClip(whole)
-        val damaged = File(context.cacheDir, "loop-media-gone.mp4")
         val bytes = whole.readBytes()
-        val mdat = boxAt(bytes, "mdat")
-        val moov = boxAt(bytes, "moov")
-        assertTrue("the clip has no mdat box", mdat >= 0)
-        assertTrue("the clip has no moov box after its mdat", moov > mdat)
-        for (i in mdat + 4 until moov) bytes[i] = 0
-        damaged.writeBytes(bytes)
+        val boxes = topLevelBoxes(bytes)
+        val mdat = boxes.firstOrNull { it.type == "mdat" }
+        assertNotNull("the clip has no media data box: ${boxes.map { it.type }}", mdat)
+        val keep = mdat!!.payloadStart + 8
+        assertTrue("the cut would keep the whole media data", keep < mdat.end)
+        val damaged = File(context.cacheDir, "loop-media-gone.mp4")
+        damaged.writeBytes(bytes.copyOf(keep))
 
+        assertTrue(
+            "the damaged clip does not open, so its index did not survive: ${boxes.map { it.type }}",
+            FrameDecoder.durationMs(damaged.absolutePath) > 0L
+        )
         val analysis = LoopSampler.analyzeClip(damaged)
 
         assertEquals("a clip with no media data was sampled as a clip", 0, analysis.sampledFrames)
@@ -1026,16 +1066,6 @@ class ScreenRecordTest {
             "a clip with no media data produced loop candidates: ${analysis.result.candidates}",
             analysis.result.candidates.isEmpty()
         )
-    }
-
-    /** The offset of [type]'s box type field in [bytes], or -1 when it is not there. */
-    private fun boxAt(bytes: ByteArray, type: String): Int {
-        val needle = type.toByteArray()
-        outer@ for (i in 0..bytes.size - needle.size) {
-            for (j in needle.indices) if (bytes[i + j] != needle[j]) continue@outer
-            return i
-        }
-        return -1
     }
 
     /**
