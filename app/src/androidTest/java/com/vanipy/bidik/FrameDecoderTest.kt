@@ -2,6 +2,7 @@ package com.vanipy.bidik
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -93,6 +94,35 @@ class FrameDecoderTest {
         assertNull(
             "a junk file produced a frame",
             FrameDecoder.frameAt(notAVideo.absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+    }
+
+    /**
+     * The two entry points a broken file reaches before any frame is asked for.
+     *
+     * A file the extractor will not open has no duration and no grids: the duration answers zero and the
+     * grid pass answers null instead of throwing, which is what keeps the trim screen and the loop search
+     * alive when a user picks something that turns out not to be a recording. Neither answer had a test
+     * that got past the first frame request.
+     */
+    @Test
+    fun aFileThatIsNotAClipHasNoDurationAndNoGrids() {
+        FrameDecoder.attach(context)
+        val junk = File(dir(), "not-a-clip-at-all.mp4")
+        junk.writeBytes(ByteArray(128) { (it % 97).toByte() })
+
+        assertEquals(0L, FrameDecoder.durationMs(junk.absolutePath))
+        assertNull(
+            "a junk file produced grids",
+            FrameDecoder.gridsForAnalysis(
+                path = junk.absolutePath,
+                gridW = 8,
+                gridH = 6,
+                maxGrids = 12,
+                budgetMs = 5_000L,
+                onProgress = { _, _ -> },
+                shouldStop = { false }
+            )
         )
     }
 
