@@ -164,15 +164,25 @@ object FrameDecoder {
         ForegroundGate.await()
         if (System.currentTimeMillis() < brokenUntilMs) return null
         var category = "operation_failed"
+        // A null frame means one of two different things, and only one of them is a fault: the retriever
+        // could not open the file or a frame request threw (a hard failure), or the file has no frame to
+        // give - no video track at all, or nothing at this time. The window below is for the first kind.
+        // Arming it on the second is what made a voice memo stop the next video from decoding.
+        var hardFailure = false
         var full = try {
             val r = ensureOpenOnWorker(path)
             if (r == null) {
+                hardFailure = true
                 null
             } else {
-                getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST) { category = it }
-                    ?: getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) { category = it }
+                getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST) { category = it; hardFailure = true }
+                    ?: getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) {
+                        category = it
+                        hardFailure = true
+                    }
             }
         } catch (e: Exception) {
+            hardFailure = true
             null
         }
         if (full == null) {
@@ -181,17 +191,22 @@ object FrameDecoder {
             full = try {
                 val r = ensureOpenOnWorker(path)
                 if (r == null) {
+                    hardFailure = true
                     null
                 } else {
-                    getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST) { category = it }
-                        ?: getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) { category = it }
+                    getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST) { category = it; hardFailure = true }
+                        ?: getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) {
+                            category = it
+                            hardFailure = true
+                        }
                 }
             } catch (e: Exception) {
+                hardFailure = true
                 null
             }
         }
         if (full == null) {
-            brokenUntilMs = System.currentTimeMillis() + BROKEN_WINDOW_MS
+            if (hardFailure) brokenUntilMs = System.currentTimeMillis() + BROKEN_WINDOW_MS
             appContext?.let {
                 DiagLog.log(it, "decode", "frame failed",
                     detail = "t=${timeUs / 1000L} category=$category")

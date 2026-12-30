@@ -193,6 +193,61 @@ class FrameDecoderTest {
         )
     }
 
+    /**
+     * The broken window still does its job: a real decode failure makes the next requests cheap.
+     *
+     * A junk file cannot be opened at all, which is a hard failure, so the window arms and the very next
+     * request - for a clip that would otherwise decode - is refused without touching the file. Once the
+     * window passes, the same clip decodes again. This test fails if the window is ever disarmed.
+     */
+    @Test
+    fun aDecodeFailureStillMakesTheNextRequestsCheap() {
+        FrameDecoder.attach(context)
+        // A good decode first: it clears any window an earlier test left armed, so what follows is this
+        // test's own doing rather than the class's history.
+        assertNotNull(
+            "the real clip did not decode",
+            FrameDecoder.frameAt(clip().absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+        val junk = File(dir(), "window-junk.mp4")
+        junk.writeBytes(ByteArray(96) { (it % 61).toByte() })
+
+        assertNull(FrameDecoder.frameAt(junk.absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP))
+        assertNull(
+            "a hard decode failure did not arm the window: the next request reached the decoder",
+            FrameDecoder.frameAt(clip().absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+        Thread.sleep(3_500)
+        assertNotNull(
+            "the decoder did not recover once the window passed",
+            FrameDecoder.frameAt(clip().absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+    }
+
+    /**
+     * A clip with no video track is not a failure, and must not stop the next video from decoding.
+     *
+     * This is the user-visible half of the same window: before this, asking a voice memo for a frame armed
+     * the window, and the next video the user opened was refused for three seconds. The first decode in
+     * this test clears the window so the second is the only thing that can arm it.
+     */
+    @Test
+    fun aClipWithNoVideoDoesNotStopTheNextVideoFromDecoding() {
+        FrameDecoder.attach(context)
+        assertNotNull(
+            "the real clip did not decode",
+            FrameDecoder.frameAt(clip().absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+        val audioOnly = File(dir(), "window-audio-only.mp4")
+        TestClips.audioOnly(audioOnly)
+
+        assertNull(FrameDecoder.frameAt(audioOnly.absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP))
+        assertNotNull(
+            "a file with no video track stopped the next video from decoding",
+            FrameDecoder.frameAt(clip().absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+    }
+
     @Test
     fun theClipIsReducedToGridsForTheLoopSearch() {
         FrameDecoder.attach(context)
