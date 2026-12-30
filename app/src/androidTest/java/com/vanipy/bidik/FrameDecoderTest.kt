@@ -254,21 +254,26 @@ class FrameDecoderTest {
     }
 
     /**
-     * Where the index sits in a clip this suite builds.
+     * Where the index sits in a clip this suite builds, as the clips measure it.
      *
-     * The construction used for a clip whose media data is gone - keep the file, zero the media, leave the
-     * index - only means anything if the index is not at the front. This asserts the layout it depends on:
-     * ftyp first, exactly one moov, at the end, and not fragmented. If a future encoder writes the index
-     * first, this test says so instead of leaving that construction quietly testing nothing.
+     * The construction used for a clip whose media data is gone - keep the head, lose the tail - only means
+     * anything if the index is in the head and the media data is in the tail. This asserts the layout that
+     * construction depends on: ftyp first, exactly one moov, the moov before the mdat, and not fragmented.
+     * The order is asserted as it was measured ([ftyp, moov, free, mdat]), not as an encoder is assumed to
+     * write it. If a future encoder moves the index, this says so instead of leaving that construction
+     * quietly testing nothing.
      */
     @Test
-    fun aBuiltClipCarriesItsIndexAtTheEnd() {
+    fun aBuiltClipCarriesItsIndexBeforeTheMediaData() {
         val boxes = topLevelBoxes(clip())
 
         assertEquals("the first box is not ftyp: $boxes", "ftyp", boxes.first())
         assertEquals("the clip is fragmented: $boxes", 0, boxes.count { it == "moof" })
         assertEquals("more than one index: $boxes", 1, boxes.count { it == "moov" })
-        assertEquals("the index is not the last box: $boxes", "moov", boxes.last())
+        val index = boxes.indexOf("moov")
+        val media = boxes.indexOf("mdat")
+        assertTrue("the clip has no media data: $boxes", media >= 0)
+        assertTrue("the index is not before the media data: $boxes", index < media)
     }
 
     @Test
