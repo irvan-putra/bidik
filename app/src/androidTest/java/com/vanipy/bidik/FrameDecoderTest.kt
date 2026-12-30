@@ -126,6 +126,38 @@ class FrameDecoderTest {
         )
     }
 
+    /**
+     * A clip cut short in the middle of the grid pass.
+     *
+     * The pass reads the extractor until it runs out of samples, and a file that ends early is the one
+     * way to that path that does not need a broken codec: the loop has to end at end-of-input, give
+     * back what it has, and let go of the decoder. A truncated recording is a real thing - a phone that
+     * ran out of space, a file copied while it was still being written.
+     */
+    @Test
+    fun aTruncatedClipEndsTheGridPassInsteadOfHanging() {
+        FrameDecoder.attach(context)
+        val whole = File(dir(), "grids-truncate-source.mp4")
+        TestClips.avClip(whole)
+        val truncated = File(dir(), "grids-truncated.mp4")
+        truncated.writeBytes(whole.readBytes().copyOf(3_000))
+
+        val grids = FrameDecoder.gridsForAnalysis(
+            path = truncated.absolutePath,
+            gridW = 8,
+            gridH = 6,
+            maxGrids = 12,
+            budgetMs = 10_000L,
+            onProgress = { _, _ -> },
+            shouldStop = { false }
+        )
+
+        assertTrue(
+            "a truncated clip produced a full pass: ${grids?.size}",
+            grids == null || grids.size < 12
+        )
+    }
+
     @Test
     fun theClipIsReducedToGridsForTheLoopSearch() {
         FrameDecoder.attach(context)
