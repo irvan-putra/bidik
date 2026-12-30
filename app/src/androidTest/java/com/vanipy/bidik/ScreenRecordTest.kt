@@ -994,26 +994,48 @@ class ScreenRecordTest {
     }
 
     /**
-     * A recording cut short: the header is there and the tail is not.
+     * A recording whose media data is gone but whose index is intact.
      *
-     * The still-image test above fails at setDataSource, so it never reaches the state this one does -
-     * a file the retriever opens and then cannot say the duration of, or cannot decode a frame from.
-     * Either way the search answers empty, and the decoder it opened is closed again.
+     * The index sits at the end of these clips and the media data before it, so the file is kept whole
+     * and only the media bytes between the mdat header and the moov are zeroed. The extractor still
+     * opens it and still reports a duration; every frame decode fails, so the search answers empty from
+     * its very first sample. That is the state a recording written to a full disk, or copied while it
+     * was being written, leaves behind.
+     *
+     * A genuinely truncated file is not constructible from this muxer and is not what this is: with the
+     * index written last, a file cut short has no index at all, will not open, and lands on the
+     * setDataSource path the still-image test above already covers.
      */
     @Test
-    fun aTruncatedRecordingIsAnEmptyLoopSearchNotACrash() {
-        val whole = File(context.cacheDir, "loop-truncate-source.mp4")
+    fun aRecordingWhoseMediaDataIsGoneIsAnEmptyLoopSearchNotACrash() {
+        val whole = File(context.cacheDir, "loop-media-source.mp4")
         TestClips.avClip(whole)
-        val truncated = File(context.cacheDir, "loop-truncated.mp4")
-        truncated.writeBytes(whole.readBytes().copyOf(2_048))
+        val damaged = File(context.cacheDir, "loop-media-gone.mp4")
+        val bytes = whole.readBytes()
+        val mdat = boxAt(bytes, "mdat")
+        val moov = boxAt(bytes, "moov")
+        assertTrue("the clip has no mdat box", mdat >= 0)
+        assertTrue("the clip has no moov box after its mdat", moov > mdat)
+        for (i in mdat + 4 until moov) bytes[i] = 0
+        damaged.writeBytes(bytes)
 
-        val analysis = LoopSampler.analyzeClip(truncated)
+        val analysis = LoopSampler.analyzeClip(damaged)
 
-        assertEquals("a truncated recording was sampled as a clip", 0, analysis.sampledFrames)
+        assertEquals("a clip with no media data was sampled as a clip", 0, analysis.sampledFrames)
         assertTrue(
-            "a truncated recording produced loop candidates: ${analysis.result.candidates}",
+            "a clip with no media data produced loop candidates: ${analysis.result.candidates}",
             analysis.result.candidates.isEmpty()
         )
+    }
+
+    /** The offset of [type]'s box type field in [bytes], or -1 when it is not there. */
+    private fun boxAt(bytes: ByteArray, type: String): Int {
+        val needle = type.toByteArray()
+        outer@ for (i in 0..bytes.size - needle.size) {
+            for (j in needle.indices) if (bytes[i + j] != needle[j]) continue@outer
+            return i
+        }
+        return -1
     }
 
     /**
