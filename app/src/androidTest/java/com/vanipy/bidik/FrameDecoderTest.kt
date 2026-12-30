@@ -228,6 +228,38 @@ class FrameDecoderTest {
         )
     }
 
+    /**
+     * A file with no video track answers a duration and no frame, and neither is a decoder fault.
+     *
+     * The duration is asked first, so the file is opened by that call and the decoder's own answer about
+     * whether it carries video is read from this file rather than left over from the clip before it. The
+     * frame request that follows is the case the window is not for: a file with no picture is not a broken
+     * decoder, and the video the user opens next has to decode straight away.
+     */
+    @Test
+    fun aClipWithNoVideoAnswersADurationAndNoFrame() {
+        FrameDecoder.attach(context)
+        assertNotNull(
+            "the real clip did not decode",
+            FrameDecoder.frameAt(clip().absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+        val audioOnly = File(dir(), "duration-no-video.mp4")
+        TestClips.audioOnly(audioOnly)
+
+        assertTrue(
+            "a file with no video track did not report a duration",
+            FrameDecoder.durationMs(audioOnly.absolutePath) > 0L
+        )
+        assertNull(
+            "a file with no video track produced a frame",
+            FrameDecoder.frameAt(audioOnly.absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+        assertNotNull(
+            "a file with no video track stopped the next video from decoding",
+            FrameDecoder.frameAt(clip().absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+    }
+
     /** The top-level box types of an MP4, in the order they appear in the file. */
     private fun topLevelBoxes(file: File): List<String> {
         val bytes = file.readBytes()
