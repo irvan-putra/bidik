@@ -248,6 +248,49 @@ class FrameDecoderTest {
         )
     }
 
+    /** The top-level box types of an MP4, in the order they appear in the file. */
+    private fun topLevelBoxes(file: File): List<String> {
+        val bytes = file.readBytes()
+        val out = ArrayList<String>()
+        var pos = 0
+        fun u32(at: Int): Long =
+            ((bytes[at].toLong() and 0xFF) shl 24) or
+                ((bytes[at + 1].toLong() and 0xFF) shl 16) or
+                ((bytes[at + 2].toLong() and 0xFF) shl 8) or
+                (bytes[at + 3].toLong() and 0xFF)
+        while (pos + 8 <= bytes.size) {
+            var size = u32(pos)
+            val type = String(bytes, pos + 4, 4, Charsets.ISO_8859_1)
+            out.add(type)
+            if (size == 1L) {
+                if (pos + 16 > bytes.size) break
+                size = 0
+                for (i in 8 until 16) size = (size shl 8) or (bytes[pos + i].toLong() and 0xFF)
+            }
+            if (size < 8L) break
+            pos += size.toInt()
+        }
+        return out
+    }
+
+    /**
+     * Where the index sits in a clip this suite builds.
+     *
+     * The construction used for a clip whose media data is gone - keep the file, zero the media, leave the
+     * index - only means anything if the index is not at the front. This asserts the layout it depends on:
+     * ftyp first, exactly one moov, at the end, and not fragmented. If a future encoder writes the index
+     * first, this test says so instead of leaving that construction quietly testing nothing.
+     */
+    @Test
+    fun aBuiltClipCarriesItsIndexAtTheEnd() {
+        val boxes = topLevelBoxes(clip())
+
+        assertEquals("the first box is not ftyp: $boxes", "ftyp", boxes.first())
+        assertEquals("the clip is fragmented: $boxes", 0, boxes.count { it == "moof" })
+        assertEquals("more than one index: $boxes", 1, boxes.count { it == "moov" })
+        assertEquals("the index is not the last box: $boxes", "moov", boxes.last())
+    }
+
     @Test
     fun theClipIsReducedToGridsForTheLoopSearch() {
         FrameDecoder.attach(context)
