@@ -87,6 +87,15 @@ object FrameDecoder {
     private var openPath: String? = null
     private var brokenUntilMs = 0L
 
+    /**
+     * Whether the file the retriever has open carries a video track at all.
+     *
+     * A frame request on a file with no video answers nothing or throws, and neither says the decoder is
+     * broken - it says the file has no picture. Only a file that claims to have video can fail to give a
+     * frame in a way that means the decoder needs a rest.
+     */
+    private var openHasVideo = true
+
     private val worker = Thread {
         while (true) {
             queue.take().run()
@@ -136,6 +145,7 @@ object FrameDecoder {
         val r = MediaMetadataRetriever()
         return try {
             r.setDataSource(path)
+            openHasVideo = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) != "no"
             retriever = r
             openPath = path
             r
@@ -147,6 +157,7 @@ object FrameDecoder {
 
     private fun closeOnWorker() {
         try { retriever?.release() } catch (_: Exception) { /* best-effort */ }
+        openHasVideo = true
         retriever = null
         openPath = null
     }
@@ -164,25 +175,27 @@ object FrameDecoder {
         ForegroundGate.await()
         if (System.currentTimeMillis() < brokenUntilMs) return null
         var category = "operation_failed"
-        // A null frame means one of two different things, and only one of them is a fault: the retriever
-        // could not open the file or a frame request threw (a hard failure), or the file has no frame to
-        // give - no video track at all, or nothing at this time. The window below is for the first kind.
-        // Arming it on the second is what made a voice memo stop the next video from decoding.
-        var hardFailure = false
+        // A null frame means one of two different things and only one is a fault. A file the retriever
+        // will not open is a fault. A frame request that answers nothing, or throws, on a file with no
+        // video track at all is not - that is a file with no picture in it, which is a normal thing to
+        // hand a decoder (a voice memo, a sound-only recording). Arming the window for that is what made
+        // the next video the user opened refuse to decode for three seconds.
+        var openFailed = false
+        var frameThrew = false
         var full = try {
             val r = ensureOpenOnWorker(path)
             if (r == null) {
-                hardFailure = true
+                openFailed = true
                 null
             } else {
-                getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST) { category = it; hardFailure = true }
+                getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST) { category = it; frameThrew = true }
                     ?: getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) {
                         category = it
-                        hardFailure = true
+                        frameThrew = true
                     }
             }
         } catch (e: Exception) {
-            hardFailure = true
+            frameThrew = true
             null
         }
         if (full == null) {
@@ -191,22 +204,24 @@ object FrameDecoder {
             full = try {
                 val r = ensureOpenOnWorker(path)
                 if (r == null) {
-                    hardFailure = true
+                    openFailed = true
                     null
                 } else {
-                    getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST) { category = it; hardFailure = true }
+                    getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST) { category = it; frameThrew = true }
                         ?: getFrame(r, timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) {
                             category = it
-                            hardFailure = true
+                            frameThrew = true
                         }
                 }
             } catch (e: Exception) {
-                hardFailure = true
+                frameThrew = true
                 null
             }
         }
         if (full == null) {
-            if (hardFailure) brokenUntilMs = System.currentTimeMillis() + BROKEN_WINDOW_MS
+            if (openFailed || (frameThrew && openHasVideo)) {
+                brokenUntilMs = System.currentTimeMillis() + BROKEN_WINDOW_MS
+            }
             appContext?.let {
                 DiagLog.log(it, "decode", "frame failed",
                     detail = "t=${timeUs / 1000L} category=$category")
