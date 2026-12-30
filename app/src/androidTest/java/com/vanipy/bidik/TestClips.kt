@@ -13,6 +13,25 @@ import java.io.File
  */
 object TestClips {
 
+    /**
+     * A clip that cannot be built has to say so, and say where.
+     *
+     * A builder that throws a bare null-pointer or a codec exception reads downstream as "the decoder
+     * produced no frame", which blames the code under test for a clip that never existed - and did, in run
+     * 52649149034, where two FrameDecoder tests failed with "no frame was decoded" and the real fault was
+     * upstream in this file. Every stage a clip is built from names itself now.
+     */
+    private fun <T> stage(what: String, block: () -> T): T =
+        try {
+            block()
+        } catch (e: Throwable) {
+            throw IllegalStateException(
+                "TestClips: a clip could not be built at '" + what + "': " +
+                    e.javaClass.simpleName + ": " + e.message,
+                e
+            )
+        }
+
     const val W = 320
     const val H = 240
     const val FPS = 30
@@ -32,19 +51,29 @@ object TestClips {
             setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
-        val video = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        video.configure(vFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        video.start()
+        val video = stage("avClip video encoder") {
+            MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        }
+        stage("avClip video configure") {
+            video.configure(vFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        }
+        stage("avClip video start") { video.start() }
 
         val aFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, 1).apply {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, 96000)
         }
-        val audio = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
-        audio.configure(aFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        audio.start()
+        val audio = stage("avClip audio encoder") {
+            MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        }
+        stage("avClip audio configure") {
+            audio.configure(aFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        }
+        stage("avClip audio start") { audio.start() }
 
-        val muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val muxer = stage("avClip muxer") {
+            MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        }
         var vTrack = -1
         var aTrack = -1
         var started = false
@@ -70,7 +99,10 @@ object TestClips {
                         )
                         vInDone = true
                     } else {
-                        val image = video.getInputImage(idx)!!
+                        val image = video.getInputImage(idx)
+                            ?: throw IllegalStateException(
+                                "TestClips: the video encoder handed back no input image for buffer " + idx
+                            )
                         val buffer = image.planes[0].buffer
                         for (i in 0 until buffer.capacity()) {
                             buffer.put(i, ((frames / FPS) * 60 % 255).toByte())
@@ -159,11 +191,17 @@ object TestClips {
             setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
             setInteger(MediaFormat.KEY_BIT_RATE, 96000)
         }
-        val audio = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
-        audio.configure(aFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        audio.start()
+        val audio = stage("audioOnly encoder") {
+            MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        }
+        stage("audioOnly configure") {
+            audio.configure(aFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        }
+        stage("audioOnly start") { audio.start() }
 
-        val muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val muxer = stage("audioOnly muxer") {
+            MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        }
         var aTrack = -1
         var started = false
         val aInfo = MediaCodec.BufferInfo()
@@ -227,10 +265,16 @@ object TestClips {
             setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
-        val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-        encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        encoder.start()
-        val muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val encoder = stage("videoOnly encoder") {
+            MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+        }
+        stage("videoOnly configure") {
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        }
+        stage("videoOnly start") { encoder.start() }
+        val muxer = stage("videoOnly muxer") {
+            MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        }
         var track = -1
         var started = false
         val info = MediaCodec.BufferInfo()
@@ -248,7 +292,10 @@ object TestClips {
                         )
                         inputDone = true
                     } else {
-                        val image = encoder.getInputImage(idx)!!
+                        val image = encoder.getInputImage(idx)
+                            ?: throw IllegalStateException(
+                                "TestClips: the video encoder handed back no input image for buffer " + idx
+                            )
                         val plane = image.planes[0]
                         val buffer = plane.buffer
                         for (i in 0 until buffer.capacity()) {
