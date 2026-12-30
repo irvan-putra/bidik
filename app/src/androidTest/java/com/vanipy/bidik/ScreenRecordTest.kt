@@ -376,6 +376,41 @@ class ScreenRecordTest {
         assertFalse("a dot-only take wrote a motion sidecar", sidecar.exists())
     }
 
+    /**
+     * The same cancel as the countdown test above, with the motion log running.
+     *
+     * A cancel is the only cleanup where a take is torn down with the motion log live and nothing saved,
+     * so it is the only way to the side of the sidecar's save where the take is not usable. Without it
+     * that side reads as unreachable when it is merely untested - and a user does cancel during the
+     * countdown with the shake or dot option on.
+     */
+    @Test
+    fun aCancelDuringTheCountdownWithMotionOnKeepsNoSidecar() {
+        RecordOptions.setMotionEnabled(context, true)
+        RecordOptions.setDelaySeconds(context, 5)
+        val states = recordStatusStates()
+        val before = recordingsPresent()
+        startConsentedRecording()
+
+        assertTrue(
+            "expected the countdown state, got $states",
+            waitForState(states, ScreenRecordService.STATE_STARTING, 10_000)
+        )
+        context.startService(
+            Intent(context, ScreenRecordService::class.java)
+                .setAction(ScreenRecordService.ACTION_STOP)
+        )
+        assertTrue(
+            "a stop during the countdown must cancel the take, saw $states",
+            waitForState(states, ScreenRecordService.STATE_CANCELED, 15_000)
+        )
+        assertEquals("a canceled take must leave no recording behind", before, recordingsPresent())
+        assertTrue(
+            "a canceled take left a motion sidecar behind",
+            RecordingStore.dir(context).listFiles()?.none { it.name.endsWith(".motion.csv") } ?: true
+        )
+    }
+
     @Test
     fun animatedRecordingPreservesElapsedTime() {
         val before = recordingsPresent()
