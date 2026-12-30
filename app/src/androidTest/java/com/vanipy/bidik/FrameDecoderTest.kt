@@ -158,6 +158,41 @@ class FrameDecoderTest {
         )
     }
 
+    /**
+     * A clip with sound and no picture: a voice memo, or a screen recording of silence.
+     *
+     * Nothing in the suite could hand the decoder a file with no video track before this, because both
+     * clip builders carry one. The grid pass has to answer null - there is nothing to decode - while the
+     * duration is still a real duration, so a caller can tell "no picture" from "not a file".
+     */
+    @Test
+    fun anAudioOnlyClipHasNoVideoTrackToDecode() {
+        FrameDecoder.attach(context)
+        val audioOnly = File(dir(), "audio-only.mp4")
+        TestClips.audioOnly(audioOnly)
+
+        assertTrue(
+            "an audio-only clip has no duration",
+            FrameDecoder.durationMs(audioOnly.absolutePath) > 0L
+        )
+        assertNull(
+            "an audio-only clip produced grids",
+            FrameDecoder.gridsForAnalysis(
+                path = audioOnly.absolutePath,
+                gridW = 8,
+                gridH = 6,
+                maxGrids = 12,
+                budgetMs = 10_000L,
+                onProgress = { _, _ -> },
+                shouldStop = { false }
+            )
+        )
+        assertNull(
+            "an audio-only clip produced a frame",
+            FrameDecoder.frameAt(audioOnly.absolutePath, 0L, 160, FrameDecoder.PRIORITY_STRIP)
+        )
+    }
+
     @Test
     fun theClipIsReducedToGridsForTheLoopSearch() {
         FrameDecoder.attach(context)

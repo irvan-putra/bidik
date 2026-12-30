@@ -146,6 +146,74 @@ object TestClips {
     }
 
 
+    /**
+     * An audio-only MP4: AAC sound and no video track at all.
+     *
+     * The other two builders both carry a video track, so nothing in the suite could hand a decoder a
+     * file that has no picture in it - the state a voice memo or a sound-only screen recording creates.
+     */
+    fun audioOnly(out: File, seconds: Int = 2) {
+        out.parentFile?.mkdirs()
+        out.delete()
+        val aFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, 1).apply {
+            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            setInteger(MediaFormat.KEY_BIT_RATE, 96000)
+        }
+        val audio = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        audio.configure(aFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        audio.start()
+
+        val muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        var aTrack = -1
+        var started = false
+        val aInfo = MediaCodec.BufferInfo()
+        val totalSamples = seconds * RATE.toLong()
+        var fed = 0L
+        var aInDone = false
+        var aOutDone = false
+
+        while (!aOutDone) {
+            if (!aInDone) {
+                val idx = audio.dequeueInputBuffer(5000)
+                if (idx >= 0) {
+                    if (fed >= totalSamples) {
+                        audio.queueInputBuffer(
+                            idx, 0, 0, fed * 1000000L / RATE,
+                            MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                        )
+                        aInDone = true
+                    } else {
+                        val buf = audio.getInputBuffer(idx)!!
+                        buf.clear()
+                        val samples = minOf(1024L, totalSamples - fed).toInt()
+                        for (s in 0 until samples) {
+                            buf.putShort(((s % 64) * 200 - 6400).toShort())
+                        }
+                        audio.queueInputBuffer(idx, 0, samples * 2, fed * 1000000L / RATE, 0)
+                        fed += samples
+                    }
+                }
+            }
+            val i = audio.dequeueOutputBuffer(aInfo, 5000)
+            if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                aTrack = muxer.addTrack(audio.outputFormat)
+                muxer.start()
+                started = true
+            } else if (i >= 0) {
+                if (aInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                    aOutDone = true
+                } else if (started && aTrack >= 0 && aInfo.size > 0) {
+                    muxer.writeSampleData(aTrack, audio.getOutputBuffer(i)!!, aInfo)
+                }
+                audio.releaseOutputBuffer(i, false)
+            }
+        }
+        audio.stop()
+        audio.release()
+        muxer.stop()
+        muxer.release()
+    }
+
     /** A video-only MP4: one second of AVC, no audio track. */
     fun videoOnly(out: File) {
         out.parentFile?.mkdirs()
