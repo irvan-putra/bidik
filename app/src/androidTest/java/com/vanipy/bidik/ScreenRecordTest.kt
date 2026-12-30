@@ -1069,14 +1069,50 @@ class ScreenRecordTest {
     }
 
     /**
-     * A retriever that was never pointed at a clip throws when asked for a
-     * frame. The sampler has to turn that into null: the search treats a
-     * missing frame as "nothing to compare" and keeps what it already had,
-     * and one undecodable frame must never take the whole recording down.
+     * A retriever that has been released throws when it is asked for a frame, and
+     * the sampler has to turn that into null: the search treats a missing frame as
+     * "nothing to compare" and keeps what it already had, and one frame the decoder
+     * refuses must never take the whole recording down.
+     *
+     * The released retriever is the one state this can be handed that the platform
+     * answers by throwing rather than by returning nothing: an empty retriever was
+     * tried first and it answers null, which the sampler reaches without its catch
+     * ever running.
      */
     @Test
-    fun aRetrieverWithNoClipAnswersNullInsteadOfThrowing() {
-        assertNull(LoopSampler.sampleGrid(MediaMetadataRetriever(), 0L))
+    fun aReleasedRetrieverAnswersNullInsteadOfThrowing() {
+        val retriever = MediaMetadataRetriever()
+        val clip = File(context.cacheDir, "released-retriever.mp4")
+        TestClips.avClip(clip)
+        retriever.setDataSource(clip.absolutePath)
+        retriever.release()
+
+        assertNull(LoopSampler.sampleGrid(retriever, 0L))
+    }
+
+    /**
+     * A frame that already arrives at the grid's own size is read without a copy.
+     *
+     * The decoder can hand back a bitmap that is already 64x36 - a scaled preview,
+     * or a clip whose own size matches the grid - and the reduction must read it
+     * rather than scale a copy of it.
+     */
+    @Test
+    fun aFrameAlreadyAtTheGridSizeIsReadWithoutACopy() {
+        val pixels = IntArray(LoopAnalyzer.GRID_W * LoopAnalyzer.GRID_H) { i ->
+            val v = (i % 256)
+            (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        val frame = Bitmap.createBitmap(
+            pixels, LoopAnalyzer.GRID_W, LoopAnalyzer.GRID_H, Bitmap.Config.ARGB_8888
+        )
+
+        val luma = LoopSampler.gridOf(frame)
+
+        assertEquals("the grid is not the size asked for", pixels.size, luma.size)
+        assertEquals("the first luma sample is not the pixel's own grey", 0, luma[0].toInt())
+        assertEquals("the last luma sample is not the pixel's own grey", (pixels.size - 1) % 256,
+            luma[luma.size - 1].toInt() and 0xFF)
     }
 
     /**
