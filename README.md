@@ -53,19 +53,19 @@ A browser version of the loop search and the GIF writer is at
 
 Open work, grouped by area. Each line is one issue and the issue holds the detail.
 
-**Recording**
+### Recording
 
 - [Recording pill](https://github.com/irvan-putra/bidik/issues/1)
 - [Record only the intended screen](https://github.com/irvan-putra/bidik/issues/2)
 - [Gameplay capture: tap positions (microphone and motion are built)](https://github.com/irvan-putra/bidik/issues/3)
 
-**Coverage and checks**
+### Coverage and checks
 
 - [Measure what the page runs when a clip is analysed and exported](https://github.com/irvan-putra/bidik/issues/5)
 - [Mutation testing: PIT on the JVM unit tests, the gate and the first measurement](https://github.com/irvan-putra/bidik/issues/6)
 - [Feature: a device coverage gate that can subtract a line instead of a file](https://github.com/irvan-putra/bidik/issues/14)
 
-**Device tests**
+### Device tests
 
 - [The export does not carry the line the test wrote](https://github.com/irvan-putra/bidik/issues/8)
 - [The device test waits for a video encoder an emulator does not have](https://github.com/irvan-putra/bidik/issues/9)
