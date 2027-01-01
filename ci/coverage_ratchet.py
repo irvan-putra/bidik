@@ -180,11 +180,16 @@ def main(argv=None):
         return 2
     comparable, other_scopes = scoped(slice_entries(document, slice_name), scope)
     if other_scopes:
-        print("coverage ratchet: %d point(s) for %s were recorded in scope %s and this run was "
-              "judged in scope %s, so they set no floor - a floor and a verdict from two scopes is "
-              "not a comparison" % (len(slice_entries(document, slice_name)) - len(comparable),
-                                    slice_name, ", ".join(sorted(other_scopes)), scope),
-              file=sys.stderr)
+        skipped = [(point, entry) for point, entry in slice_entries(document, slice_name)
+                   if (point, entry) not in comparable]
+        print("coverage ratchet: %d point(s) for %s were recorded in another scope, so they set no "
+              "floor:" % (len(skipped), slice_name), file=sys.stderr)
+        for point, entry in skipped[-5:]:
+            print("  run %s %s: scope %s"
+                  % (point.get("run_id"), (point.get("run_at") or "")[:10], entry.get("scope")),
+                  file=sys.stderr)
+        print("coverage ratchet: this run was judged in scope %s - a floor and a verdict from two "
+              "scopes is not a comparison" % scope, file=sys.stderr)
     best = floors(comparable)
     sources = tolerance_sources(comparable)
 
@@ -196,9 +201,11 @@ def main(argv=None):
         return 2
 
     if not best:
-        print("coverage ratchet: %s has no floor recorded yet in scope %s, so this run recorded a "
-              "baseline and did not compare: %s" % (slice_name, scope, ", ".join(
-                  "%s %.2f%%" % (m, current[m]) for m in MEASURES if m in current)))
+        # No percentages here. A baseline is a record, not a verdict: printing the figures beside
+        # "did not compare" invites them to be read as one, and a number nobody compared is not a
+        # pass (Irvan, 1 January 2027).
+        print("coverage ratchet: %s has no comparable point in scope %s, so this run recorded a "
+              "baseline and did not compare - no figure here is a verdict" % (slice_name, scope))
         # A baseline is a pass: the ratchet ran, it read the figures and it recorded what it
         # found. Leaving the marker off made a first run fail on a step whose only job is to prove
         # the ratchet ran, which is a red no run could clear (bidik, 1 January 2027).
