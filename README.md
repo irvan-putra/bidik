@@ -62,7 +62,6 @@ Open work, grouped by area. Each line is one issue and the issue holds the detai
 ### Coverage and checks
 
 - [Measure what the page runs when a clip is analysed and exported](https://github.com/irvan-putra/bidik/issues/5)
-- [Mutation testing: PIT on the JVM unit tests, the gate and the first measurement](https://github.com/irvan-putra/bidik/issues/6)
 - [Feature: a device coverage gate that can subtract a line instead of a file](https://github.com/irvan-putra/bidik/issues/14)
 
 ### Device tests
