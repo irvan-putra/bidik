@@ -3379,6 +3379,28 @@
           }
         }
       ]
+    },
+    {
+      "run_id": "53107715289",
+      "run_at": "2027-01-01T07:58:36Z",
+      "statements": 100.0,
+      "branches": 100.0,
+      "functions": 100.0,
+      "lines": 100.0,
+      "commit": "e13ac13c2c7340a3c8a81636d6a02ab464590fe5",
+      "tree": "aee9285d21d1ce350ff88be03afe66e488fe70d9",
+      "slices": [
+        {
+          "slice": "jvm",
+          "scope": "jvm",
+          "source": "268327b2556f5d329439f3270c6adea9a21e1fae",
+          "statements": 100.0,
+          "branches": 100.0,
+          "functions": 100.0,
+          "lines": 100.0,
+          "counts": {}
+        }
+      ]
     }
   ]
 }
