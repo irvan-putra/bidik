@@ -36,31 +36,46 @@ MEASURES = ("statements", "branches", "functions", "lines")
 
 
 def load_totals(path):
+    """(figures, scope): the measures, and the scope the gate measured them in."""
     with open(path, encoding="utf-8") as handle:
         document = json.load(handle)
-    return {m: float(document[m]) for m in MEASURES if isinstance(document.get(m), (int, float))}
+    figures = {m: float(document[m]) for m in MEASURES if isinstance(document.get(m), (int, float))}
+    return figures, document.get("scope")
 
 
 def slice_entries(document, slice_name):
-    """The entries of one slice that a floor or a noise figure may be read from."""
+    """The entries of one slice, with the scope each was measured in."""
+    entries = []
     for point in document.get("points", []):
         slices = point.get("slices") or []
         matching = [entry for entry in slices if entry.get("slice") == slice_name]
         candidates = matching if matching else ([point] if not slices else [])
-        # Only a point measured in this scope can set a floor: before 1 January 2027 the
-        # history was recorded from the report-level counters, which is a different
-        # measurement of the same report.
         for entry in candidates:
-            if entry.get("scope") == "coverage-gate":
-                yield point, entry
+            if entry.get("scope"):
+                entries.append((point, entry))
+    return entries
 
 
-def floors(history, slice_name):
-    """The best each measure has ever recorded for this slice."""
-    with open(history, encoding="utf-8") as handle:
-        document = json.load(handle)
+def scoped(entries, scope):
+    """(comparable, other_scopes): the entries judged in this run's scope, and the scopes of those
+    that were not.
+
+    A floor recorded in one scope cannot be compared with a run judged in another: 74.3 measured
+    from the whole report is not a floor for a product-only run that reads 100.00, and a gate
+    built on the pair cannot fail. The two are refused rather than compared, and the line names
+    both scopes so the reader knows which two measurements are being kept apart.
+    """
+    if not scope:
+        return entries, set()
+    comparable = [(point, entry) for point, entry in entries if entry.get("scope") == scope]
+    others = {entry.get("scope") for _point, entry in entries if entry.get("scope") != scope}
+    return comparable, others
+
+
+def floors(entries):
+    """The best each measure has ever recorded for this slice, in this run's scope."""
     best = {}
-    for _point, entry in slice_entries(document, slice_name):
+    for _point, entry in entries:
         for measure in MEASURES:
             value = entry.get(measure)
             if isinstance(value, (int, float)) and (measure not in best or value > best[measure]):
@@ -68,7 +83,7 @@ def floors(history, slice_name):
     return best
 
 
-def tolerance_sources(history, slice_name):
+def tolerance_sources(entries):
     """Where each tolerance came from: the widest same-tree gap, and the two figures that made it.
 
     The number is not picked. Two points recorded at the same tree measured the same code, so
@@ -79,10 +94,8 @@ def tolerance_sources(history, slice_name):
     The pair travels with the figure so the run can print it: a tolerance nobody can audit is the
     same disease in a quieter form.
     """
-    with open(history, encoding="utf-8") as handle:
-        document = json.load(handle)
     at_source = {}
-    for point, entry in slice_entries(document, slice_name):
+    for point, entry in entries:
         source = entry.get("source") or point.get("source")
         if not source:
             continue
@@ -102,9 +115,9 @@ def tolerance_sources(history, slice_name):
     return widest
 
 
-def tolerances(history, slice_name):
+def tolerances(entries):
     """How far each measure may sit below its floor: the widest gap between two points at one tree."""
-    return {measure: found[0] for measure, found in tolerance_sources(history, slice_name).items()}
+    return {measure: found[0] for measure, found in tolerance_sources(entries).items()}
 
 
 def judge(current, best, noise):
@@ -149,7 +162,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     try:
-        current = load_totals(args.totals)
+        current, scope = load_totals(args.totals)
     except (OSError, ValueError) as exc:
         print("coverage ratchet: no usable figures (%s)" % exc, file=sys.stderr)
         return 2
@@ -159,12 +172,21 @@ def main(argv=None):
 
     slice_name = args.slice or "total"
     try:
-        best = floors(args.history, slice_name)
-        sources = tolerance_sources(args.history, slice_name)
+        with open(args.history, encoding="utf-8") as handle:
+            document = json.load(handle)
     except (OSError, ValueError) as exc:
         print("coverage ratchet: no readable history (%s), so nothing can be held" % exc,
               file=sys.stderr)
         return 2
+    comparable, other_scopes = scoped(slice_entries(document, slice_name), scope)
+    if other_scopes:
+        print("coverage ratchet: %d point(s) for %s were recorded in scope %s and this run was "
+              "judged in scope %s, so they set no floor - a floor and a verdict from two scopes is "
+              "not a comparison" % (len(slice_entries(document, slice_name)) - len(comparable),
+                                    slice_name, ", ".join(sorted(other_scopes)), scope),
+              file=sys.stderr)
+    best = floors(comparable)
+    sources = tolerance_sources(comparable)
 
     missing = [m for m in best if m not in current]
     if missing:
@@ -174,9 +196,16 @@ def main(argv=None):
         return 2
 
     if not best:
-        print("coverage ratchet: %s has no floor recorded yet, so this run recorded a baseline "
-              "and did not compare: %s" % (slice_name, ", ".join(
+        print("coverage ratchet: %s has no floor recorded yet in scope %s, so this run recorded a "
+              "baseline and did not compare: %s" % (slice_name, scope, ", ".join(
                   "%s %.2f%%" % (m, current[m]) for m in MEASURES if m in current)))
+        # A baseline is a pass: the ratchet ran, it read the figures and it recorded what it
+        # found. Leaving the marker off made a first run fail on a step whose only job is to prove
+        # the ratchet ran, which is a red no run could clear (bidik, 1 January 2027).
+        if args.marker:
+            with open(args.marker, "w", encoding="utf-8") as handle:
+                handle.write("coverage ratchet recorded a baseline for %s in scope %s\n"
+                             % (slice_name, scope))
         return 0
 
     print("coverage ratchet: %s, held to the best this slice has recorded" % slice_name)

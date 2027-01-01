@@ -212,6 +212,12 @@ def main(argv=None):
     ap.add_argument("--lcov")
     ap.add_argument("--istanbul")
     ap.add_argument("--history", default=DEFAULT)
+    ap.add_argument("--totals-from", default=None,
+                    help="read the four measures from a gate --totals-json file, so the point and "
+                         "the run the ratchet judges are one measurement in one scope")
+    ap.add_argument("--scope", default="coverage-gate",
+                    help="the scope these figures were measured in; the ratchet only compares a "
+                         "floor with a run judged in the same scope")
     ap.add_argument("--run-id", default=os.environ.get("GITHUB_RUN_ID"))
     ap.add_argument("--commit", default=None, help="the commit this measurement belongs to "
                     "(default: GITHUB_SHA)")
@@ -229,7 +235,13 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     counts = None
-    if args.jacoco:
+    if args.totals_from:
+        document = json.load(open(args.totals_from, encoding="utf-8"))
+        counts = {m: document[m] for m in ("statements", "branches", "functions", "lines")
+                  if isinstance(document.get(m), (int, float))}
+        if document.get("scope"):
+            args.scope = document["scope"]
+    elif args.jacoco:
         counts = parse_jacoco(open(args.jacoco, encoding="utf-8").read())
     elif args.lcov:
         counts = parse_lcov(open(args.lcov, encoding="utf-8").read())
@@ -264,7 +276,7 @@ def main(argv=None):
         # The scope this point was measured in. Only a point carrying this marker can set a floor,
         # because before 1 January 2027 the history was recorded from report-level counters, which
         # is a different measurement of the same report.
-        entry = {"slice": args.slice, "scope": "coverage-gate"}
+        entry = {"slice": args.slice, "scope": args.scope}
         source = source_hash(point.get("commit"), args.source_path)
         if source:
             entry["source"] = source

@@ -168,7 +168,7 @@ def totals_of(files):
     return out
 
 
-def both_figures(files, label, ratchet=False, totals_json=None):
+def both_figures(files, label, ratchet=False, totals_json=None, scope=None):
     """The gate the whole repository must pass, and the product on its own beside it.
 
     The two come from one report and one pass, so they cannot disagree. The total is the one the
@@ -181,8 +181,14 @@ def both_figures(files, label, ratchet=False, totals_json=None):
     totals_json so the floor and this run come from one scope.
     """
     if totals_json:
+        totals = totals_of(files)
+        # The scope these figures were measured in. A floor recorded in one scope cannot be
+        # compared with a run judged in another, and ci/coverage_ratchet.py refuses to try; this
+        # is what lets it know which scope it is looking at.
+        if scope:
+            totals["scope"] = scope
         with open(totals_json, "w", encoding="utf-8") as handle:
-            json.dump(totals_of(files), handle, indent=1)
+            json.dump(totals, handle, indent=1)
             handle.write("\n")
     product = {n: c for n, c in files.items() if is_product(n)}
     total_ok = gate_shortfalls(files, label + ", tests included")
@@ -236,7 +242,7 @@ def check_merged(args):
         return 1
 
     return both_figures(files, "the merged report", ratchet=args.ratchet,
-                        totals_json=args.totals_json)
+                        totals_json=args.totals_json, scope="merged")
 
 
 def compare_two_measurements(args, files, label, exclude=()):
@@ -313,7 +319,7 @@ def check_jvm(args):
         return 1
 
     return both_figures(jvm_files, "the JVM report", ratchet=args.ratchet,
-                        totals_json=args.totals_json)
+                        totals_json=args.totals_json, scope="jvm")
 
 
 def main():
