@@ -46,7 +46,7 @@ env:
   # The one ratchet, fetched from patuh at this commit instead of carried in the tree. Moving it is a
   # bump of this line, in the same run of patuh's tools/bump_pins.py that moves the guard pins, and
   # patuh's tools/ratchet_dry_run.py replays the new file against every repository's history first.
-  RATCHET_REF: 02c2d5a0521e7996aae63665cefedbc600a4af7f
+  RATCHET_REF: 18b01ec4bd64f8216ed91e663b3586d8a187b87b
 jobs:
   test:
     runs-on: ubuntu-latest
