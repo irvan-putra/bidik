@@ -165,6 +165,12 @@ def totals_of(files):
         total = missed + covered
         if total:
             out[measure] = round(100.0 * covered / total, 2)
+            # The counts travel with the percentage. A point carrying only a percentage is a
+            # measurement of nothing the page can weight: patuh reads lines_total to tell a
+            # measured figure from a percentage of zero, and a point without it shows as "no
+            # lines measured" on the coverage page even when the run measured plenty.
+            out[measure + "_covered"] = covered
+            out[measure + "_total"] = total
     return out
 
 

@@ -239,6 +239,13 @@ def main(argv=None):
         document = json.load(open(args.totals_from, encoding="utf-8"))
         counts = {m: document[m] for m in ("statements", "branches", "functions", "lines")
                   if isinstance(document.get(m), (int, float))}
+        # The counts, when the gate wrote them: the page needs lines_total to tell a measured
+        # figure from a percentage of zero, and the aggregate weights by these.
+        for measure in ("statements", "branches", "functions", "lines"):
+            for suffix in ("_covered", "_total"):
+                value = document.get(measure + suffix)
+                if isinstance(value, int):
+                    counts[measure + suffix] = value
         if document.get("scope"):
             args.scope = document["scope"]
     elif args.jacoco:
@@ -290,9 +297,13 @@ def main(argv=None):
         }
         point["slices"] = [entry]
     if args.totals_json:
+        written = {m: point.get(m) for m in MEASURES if point.get(m) is not None}
+        for measure in MEASURES:
+            for suffix in ("_covered", "_total"):
+                if point.get(measure + suffix) is not None:
+                    written[measure + suffix] = point[measure + suffix]
         with open(args.totals_json, "w", encoding="utf-8") as f:
-            json.dump({m: point.get(m) for m in MEASURES if point.get(m) is not None},
-                      f, indent=1)
+            json.dump(written, f, indent=1)
             f.write("\n")
     added, why = append(doc, point)
     with open(args.history, "w", encoding="utf-8") as f:
