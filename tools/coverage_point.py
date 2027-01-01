@@ -223,6 +223,11 @@ def main(argv=None):
                     "(default: GITHUB_SHA)")
     ap.add_argument("--tree", default=None, help="the tree it read (default: git rev-parse HEAD^{tree})")
     ap.add_argument("--now", default=None)
+    ap.add_argument("--whole", action="store_true",
+                    help="this slice measured every class the repository ships, so it is the "
+                         "repository's own figure; the coverage page reads the last point marked "
+                         "this way and ignores a half, which cannot contain the classes only a "
+                         "device runs")
     ap.add_argument("--partial", action="store_true",
                     help="this slice is not the repository's own figure (a half that cannot contain "
                          "the classes only a device runs): its numbers go in the slice, where the "
@@ -291,6 +296,11 @@ def main(argv=None):
         # because before 1 January 2027 the history was recorded from report-level counters, which
         # is a different measurement of the same report.
         entry = {"slice": args.slice, "scope": args.scope}
+        if args.whole:
+            # The marker the coverage page reads: this slice covers the whole repository, so it is
+            # the row's figure. Without it patuh cannot tell a half from the whole and reports
+            # whichever ran last (bidik, 1 January 2027).
+            entry["whole"] = True
         source = source_hash(point.get("commit"), args.source_path)
         if source:
             entry["source"] = source

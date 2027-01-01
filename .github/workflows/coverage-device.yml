@@ -199,8 +199,11 @@ jobs:
           # which is what carries the scope with it. A point recorded from the raw report carries
           # the default scope, and a floor in one scope against a verdict in another is refused -
           # which would leave this slice recording a baseline on every run and never comparing.
+          # --whole: the merged report is every class the app ships, so this slice is the
+          # repository's figure. The jvm slice in unit-check is a half and is recorded without it,
+          # which is what stops the page reporting whichever half ran last.
           python3 tools/coverage_point.py --totals-from "$RUNNER_TEMP/merged-totals.json" \
-            --history coverage-point/point.json --slice merged --source-path app
+            --history coverage-point/point.json --slice merged --source-path app --whole
       - name: Gate coverage at the recorded best
         if: always()
         run: |
