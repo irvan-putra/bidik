@@ -26,6 +26,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
+env:
+  # The one ratchet, fetched from patuh at this commit instead of carried in the tree. Moving it is a
+  # bump of this line, in the same run of patuh's tools/bump_pins.py that moves the guard pins, and
+  # patuh's tools/ratchet_dry_run.py replays the new file against every repository's history first.
+  RATCHET_REF: 02c2d5a0521e7996aae63665cefedbc600a4af7f
 jobs:
   coverage:
     runs-on: ubuntu-latest
@@ -204,10 +209,15 @@ jobs:
           # which is what stops the page reporting whichever half ran last.
           python3 tools/coverage_point.py --totals-from "$RUNNER_TEMP/merged-totals.json" \
             --history coverage-point/point.json --slice merged --source-path app --whole
+      - name: Fetch the ratchet
+        # The file this job is judged by, from patuh at RATCHET_REF. It prints the sha it fetched.
+        if: always()
+        run: sh ci/fetch-ratchet.sh
+
       - name: Gate coverage at the recorded best
         if: always()
         run: |
-          python3 ci/coverage_ratchet.py --totals "$RUNNER_TEMP/merged-totals.json" \
+          python3 "$RUNNER_TEMP/coverage_ratchet.py" --totals "$RUNNER_TEMP/merged-totals.json" \
             --history coverage-history.json --slice merged --marker coverage-ratchet.ok
       # A gate that did not run must not look green: the marker is written only by a passing
       # ratchet, and this step fails the job when it is missing.

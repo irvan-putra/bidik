@@ -42,6 +42,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: false
 
+env:
+  # The one ratchet, fetched from patuh at this commit instead of carried in the tree. Moving it is a
+  # bump of this line, in the same run of patuh's tools/bump_pins.py that moves the guard pins, and
+  # patuh's tools/ratchet_dry_run.py replays the new file against every repository's history first.
+  RATCHET_REF: 02c2d5a0521e7996aae63665cefedbc600a4af7f
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -164,12 +169,17 @@ jobs:
         run: |
           python3 tools/coverage-gate.py --mode jvm --previous "$PREVIOUS" --ratchet \
             --totals-json "$RUNNER_TEMP/jvm-totals.json"
+      - name: Fetch the ratchet
+        # The file this job is judged by, from patuh at RATCHET_REF. It prints the sha it fetched.
+        if: always()
+        run: sh ci/fetch-ratchet.sh
+
       - name: Gate coverage at the recorded best
         if: always() && steps.report.outputs.report != ''
         # The floor only rises. A run below it by more than the measurement's own noise fails,
         # and the noise is read from two points that measured the same source rather than picked.
         run: |
-          python3 ci/coverage_ratchet.py --totals "$RUNNER_TEMP/jvm-totals.json" \
+          python3 "$RUNNER_TEMP/coverage_ratchet.py" --totals "$RUNNER_TEMP/jvm-totals.json" \
             --history coverage-history.json --slice jvm --marker coverage-ratchet-jvm.ok
       # The gate above no longer fails on its own, so nothing else would notice a step that was
       # skipped or that never ran. The marker is written only by a passing ratchet (tangkai's
