@@ -6,6 +6,14 @@ branches, functions and lines, with no exclusions and no ignore list. A file at 
 any other, and a new file starts at whatever it actually covers rather than disappearing into an
 average. The only ways to green are to write the test or to delete the code a test cannot reach.
 
+The bar changed on 31 December 2026 (Irvan: "let's rachet them and let's see how many red we
+will still have"). This script still measures and still names every shortfall, and it still
+refuses a device list that nothing measures, but with --ratchet it does not fail on the
+shortfalls themselves: ci/coverage_ratchet.py holds the best each slice has recorded and fails
+only when a measure falls below that by more than the measurement's own noise. 100 stays the
+goal, not the failing gate. Without --ratchet this is the 27 December gate, and it is still
+what --mode jvm runs when nothing asks for the ratchet.
+
 Per file, not only the total: a total alone lets a new file at zero hide behind a file that
 improved.
 
@@ -44,6 +52,7 @@ Usage
 """
 
 import argparse
+import json
 import os
 import re
 import sys
@@ -141,16 +150,47 @@ def is_product(key):
     )
 
 
-def both_figures(files, label):
+def totals_of(files):
+    """The four measures over the files this pass judged, as the ratchet reads them.
+
+    Summed from the per-file counters rather than read from the report root: the root carries
+    every class the report holds, and --mode jvm judges a subset of it. A floor taken from one
+    scope and a run judged in another is the comparison this avoids.
+    """
+    out = {}
+    for measure, counter in (("statements", "INSTRUCTION"), ("branches", "BRANCH"),
+                             ("functions", "METHOD"), ("lines", "LINE")):
+        missed = sum(c[counter][0] for c in files.values())
+        covered = sum(c[counter][1] for c in files.values())
+        total = missed + covered
+        if total:
+            out[measure] = round(100.0 * covered / total, 2)
+    return out
+
+
+def both_figures(files, label, ratchet=False, totals_json=None):
     """The gate the whole repository must pass, and the product on its own beside it.
 
     The two come from one report and one pass, so they cannot disagree. The total is the one the
     rule is stated over - every file this repository writes, tests included - and the product
     figure is what says what the app itself leaves unproven.
+
+    With ratchet=True the shortfalls are printed and the exit code is left to
+    ci/coverage_ratchet.py: the bar is the best this repository has recorded, and a run below it
+    by more than the measurement's own noise is what fails. The figures are written to
+    totals_json so the floor and this run come from one scope.
     """
+    if totals_json:
+        with open(totals_json, "w", encoding="utf-8") as handle:
+            json.dump(totals_of(files), handle, indent=1)
+            handle.write("\n")
     product = {n: c for n, c in files.items() if is_product(n)}
     total_ok = gate_shortfalls(files, label + ", tests included")
     product_ok = gate_shortfalls(product, label + ", product only")
+    if ratchet:
+        print("the shortfalls above are information: the bar is the best this repository has "
+              "recorded, and ci/coverage_ratchet.py is what fails a run")
+        return 0
     return 0 if total_ok == 0 and product_ok == 0 else 1
 
 
@@ -195,7 +235,8 @@ def check_merged(args):
     if compare_two_measurements(args, files, "merged"):
         return 1
 
-    return both_figures(files, "the merged report")
+    return both_figures(files, "the merged report", ratchet=args.ratchet,
+                        totals_json=args.totals_json)
 
 
 def compare_two_measurements(args, files, label, exclude=()):
@@ -271,7 +312,8 @@ def check_jvm(args):
               "has to exist. The device list is where a file is measured, not an exemption.")
         return 1
 
-    return both_figures(jvm_files, "the JVM report")
+    return both_figures(jvm_files, "the JVM report", ratchet=args.ratchet,
+                        totals_json=args.totals_json)
 
 
 def main():
@@ -279,6 +321,11 @@ def main():
     ap.add_argument("--mode", choices=("merged", "jvm"), default="merged")
     ap.add_argument("--report")
     ap.add_argument("--device-list", default=DEVICE_LIST)
+    ap.add_argument("--ratchet", action="store_true",
+                    help="print the shortfalls but leave the verdict to ci/coverage_ratchet.py, "
+                         "which holds the best this repository has recorded")
+    ap.add_argument("--totals-json", default=None,
+                    help="write the four measures of the scope judged, for the ratchet")
     ap.add_argument("--previous",
                     help="a second report of the same commit, from the previous run of "
                          "the same workflow; a counter that differs between the two is "
