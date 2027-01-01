@@ -223,6 +223,12 @@ def main(argv=None):
                     "(default: GITHUB_SHA)")
     ap.add_argument("--tree", default=None, help="the tree it read (default: git rev-parse HEAD^{tree})")
     ap.add_argument("--now", default=None)
+    ap.add_argument("--partial", action="store_true",
+                    help="this slice is not the repository's own figure (a half that cannot contain "
+                         "the classes only a device runs): its numbers go in the slice, where the "
+                         "ratchet reads them, and the point carries none at the top level, so the "
+                         "coverage page reads the last whole-repository point rather than whichever "
+                         "half happened to run last")
     ap.add_argument("--slice", default=None,
                     help="the slice these figures belong to (jvm or merged); the ratchet reads "
                          "floors and noise per slice, so a point without one cannot set a floor")
@@ -280,6 +286,7 @@ def main(argv=None):
     if tree:
         point["tree"] = tree
     if args.slice:
+        measured = dict(point)
         # The scope this point was measured in. Only a point carrying this marker can set a floor,
         # because before 1 January 2027 the history was recorded from report-level counters, which
         # is a different measurement of the same report.
@@ -288,14 +295,22 @@ def main(argv=None):
         if source:
             entry["source"] = source
         for measure in MEASURES:
-            if point.get(measure) is not None:
-                entry[measure] = point[measure]
+            if measured.get(measure) is not None:
+                entry[measure] = measured[measure]
         entry["counts"] = {
-            measure: [point.get(measure + "_covered"), point.get(measure + "_total")]
+            measure: [measured.get(measure + "_covered"), measured.get(measure + "_total")]
             for measure in MEASURES
-            if point.get(measure + "_total")
+            if measured.get(measure + "_total")
         }
         point["slices"] = [entry]
+    if args.partial:
+        # A half of the app is not the repository's figure. patuh reads the last point carrying a
+        # lines figure, so a product-only 100.0 sitting where the whole-app figure belongs says the
+        # repository is at 100 when it is at 97.58 (bidik, 1 January 2027). The numbers are in the
+        # slice, which is where the ratchet reads them.
+        for measure in MEASURES:
+            for suffix in ("", "_covered", "_total"):
+                point.pop(measure + suffix, None)
     if args.totals_json:
         written = {m: point.get(m) for m in MEASURES if point.get(m) is not None}
         for measure in MEASURES:

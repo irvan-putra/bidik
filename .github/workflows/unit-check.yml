@@ -270,8 +270,12 @@ jobs:
         run: |
           test -f "$RUNNER_TEMP/jvm-totals.json" || { echo "the gate wrote no totals, so there is no figure to record"; exit 0; }
           mkdir -p coverage-point
+          # --partial: the JVM half cannot contain the classes only a device runs, so it is not the
+          # repository's figure. Its numbers go in the slice, where the ratchet reads them, and the
+          # point carries none at the top level, so the coverage page reads the last
+          # whole-repository point rather than whichever half happened to run last.
           python3 tools/coverage_point.py --totals-from "$RUNNER_TEMP/jvm-totals.json" --history coverage-point/point.json \
-            --slice jvm --source-path app
+            --slice jvm --source-path app --partial
       - name: Upload this run's point for the recorder
         if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
