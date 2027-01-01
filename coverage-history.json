@@ -3106,6 +3106,40 @@
       "lines_total": 7558
     },
     {
+      "run_id": "52690012913",
+      "run_at": "2026-12-30T05:51:55Z",
+      "statements": 97.2,
+      "statements_covered": 41016,
+      "statements_total": 42196,
+      "branches": 90.16,
+      "branches_covered": 2923,
+      "branches_total": 3242,
+      "functions": 98.93,
+      "functions_covered": 1296,
+      "functions_total": 1310,
+      "lines": 97.58,
+      "lines_covered": 7375,
+      "lines_total": 7558,
+      "commit": "4ffb0645b491a10b7792dc6f8a7369dc1fd294c0",
+      "slices": [
+        {
+          "slice": "merged",
+          "scope": "coverage-gate",
+          "source": "268327b2556f5d329439f3270c6adea9a21e1fae",
+          "statements": 97.2,
+          "branches": 90.16,
+          "functions": 98.93,
+          "lines": 97.58,
+          "counts": {
+            "statements": [41016, 42196],
+            "branches": [2923, 3242],
+            "functions": [1296, 1310],
+            "lines": [7375, 7558]
+          }
+        }
+      ]
+    },
+    {
       "run_id": "52689752224",
       "run_at": "2026-12-30T06:16:24Z",
       "statements": 77.12,
@@ -3312,35 +3346,36 @@
       "tree": "4b48461a54d9e37a51a5513e045ab755195cc8c1"
     },
     {
-      "run_id": "52690012913",
-      "run_at": "2026-12-30T05:51:55Z",
-      "statements": 97.2,
-      "statements_covered": 41016,
+      "run_id": "53104849278",
+      "run_at": "2027-01-01T07:30:14Z",
+      "statements": 77.12,
+      "statements_covered": 32543,
       "statements_total": 42196,
-      "branches": 90.16,
-      "branches_covered": 2923,
+      "branches": 66.96,
+      "branches_covered": 2171,
       "branches_total": 3242,
-      "functions": 98.93,
-      "functions_covered": 1296,
+      "functions": 88.39,
+      "functions_covered": 1158,
       "functions_total": 1310,
-      "lines": 97.58,
-      "lines_covered": 7375,
+      "lines": 74.3,
+      "lines_covered": 5616,
       "lines_total": 7558,
-      "commit": "4ffb0645b491a10b7792dc6f8a7369dc1fd294c0",
+      "commit": "532308af23b3ad1f4e810fc607d191c89bd70c8d",
+      "tree": "a7c402348eeebf0583f868b55fe4c24bc74b8189",
       "slices": [
         {
-          "slice": "merged",
+          "slice": "jvm",
           "scope": "coverage-gate",
           "source": "268327b2556f5d329439f3270c6adea9a21e1fae",
-          "statements": 97.2,
-          "branches": 90.16,
-          "functions": 98.93,
-          "lines": 97.58,
+          "statements": 77.12,
+          "branches": 66.96,
+          "functions": 88.39,
+          "lines": 74.3,
           "counts": {
-            "statements": [41016, 42196],
-            "branches": [2923, 3242],
-            "functions": [1296, 1310],
-            "lines": [7375, 7558]
+            "statements": [32543, 42196],
+            "branches": [2171, 3242],
+            "functions": [1158, 1310],
+            "lines": [5616, 7558]
           }
         }
       ]
