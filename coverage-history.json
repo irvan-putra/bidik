@@ -3489,6 +3489,41 @@
           "counts": {}
         }
       ]
+    },
+    {
+      "run_id": "53135946154",
+      "run_at": "2027-01-01T12:44:08Z",
+      "statements": 100.0,
+      "branches": 100.0,
+      "functions": 100.0,
+      "lines": 100.0,
+      "statements_covered": 30231,
+      "statements_total": 30231,
+      "branches_covered": 2025,
+      "branches_total": 2025,
+      "functions_covered": 1006,
+      "functions_total": 1006,
+      "lines_covered": 5148,
+      "lines_total": 5148,
+      "commit": "53b15a577704005c5f84f7b0befe10fbcaafa0e4",
+      "tree": "52fe473bdf4a20e63d2f62673219c51652dcb6ba",
+      "slices": [
+        {
+          "slice": "jvm",
+          "scope": "jvm",
+          "source": "268327b2556f5d329439f3270c6adea9a21e1fae",
+          "statements": 100.0,
+          "branches": 100.0,
+          "functions": 100.0,
+          "lines": 100.0,
+          "counts": {
+            "statements": [30231, 30231],
+            "branches": [2025, 2025],
+            "functions": [1006, 1006],
+            "lines": [5148, 5148]
+          }
+        }
+      ]
     }
   ]
 }
