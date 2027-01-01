@@ -3721,6 +3721,42 @@
           }
         }
       ]
+    },
+    {
+      "run_id": "53162497988",
+      "run_at": "2027-01-01T16:39:37Z",
+      "statements": 97.2,
+      "branches": 90.16,
+      "functions": 98.93,
+      "lines": 97.58,
+      "statements_covered": 41016,
+      "statements_total": 42196,
+      "branches_covered": 2923,
+      "branches_total": 3242,
+      "functions_covered": 1296,
+      "functions_total": 1310,
+      "lines_covered": 7375,
+      "lines_total": 7558,
+      "commit": "843e39d809e7e958a36861efd2353ce4e87bed9a",
+      "tree": "e33773c294bc6bcb5f2a7b8a589beb348ca0628a",
+      "slices": [
+        {
+          "slice": "merged",
+          "scope": "merged",
+          "whole": true,
+          "source": "268327b2556f5d329439f3270c6adea9a21e1fae",
+          "statements": 97.2,
+          "branches": 90.16,
+          "functions": 98.93,
+          "lines": 97.58,
+          "counts": {
+            "statements": [41016, 42196],
+            "branches": [2923, 3242],
+            "functions": [1296, 1310],
+            "lines": [7375, 7558]
+          }
+        }
+      ]
     }
   ]
 }
