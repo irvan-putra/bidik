@@ -8,7 +8,7 @@
 name: record-coverage
 on:
   workflow_run:
-    workflows: ["unit-check"]
+    workflows: ["unit-check", "coverage-device"]
     types: [completed]
 permissions:
   contents: write

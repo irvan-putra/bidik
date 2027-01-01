@@ -148,16 +148,37 @@ jobs:
           fi
           echo "::error::the report was not produced, so nothing was measured and nothing is short: ${report} is missing or empty. The tests did not run to completion. Look at the resolution failure above (HTTP ${RESOLUTION_CODE:-not seen}), not at the coverage figure."
           exit 1
-      - name: JVM coverage gate
+      - name: JVM coverage, measured and named
         if: always() && steps.report.outputs.report != ''
-        # 100% of instructions, branches, functions and lines for every file no
-        # device API is needed for. Files that need a codec, MediaProjection,
-        # AudioRecord or JNI are listed in tools/device-only.txt and are checked
-        # by the merged gate in coverage-device.yml instead. A source file in
-        # neither set fails this step.
+        # Every file no device API is needed for, measured and every shortfall named. Files that
+        # need a codec, MediaProjection, AudioRecord or JNI are listed in tools/device-only.txt
+        # and are judged by the merged slice in coverage-device.yml instead; a source file in
+        # neither set still fails here.
+        #
+        # --ratchet: the bar is the best this repository has recorded (Irvan, 31 December 2026),
+        # so the shortfalls are printed and the verdict belongs to ci/coverage_ratchet.py below.
+        # The totals are written here so the floor and the run judged come from one measurement
+        # in one scope.
         env:
           PREVIOUS: ${{ steps.earlier.outputs.previous }}
-        run: python3 tools/coverage-gate.py --mode jvm --previous "$PREVIOUS"
+        run: |
+          python3 tools/coverage-gate.py --mode jvm --previous "$PREVIOUS" --ratchet \
+            --totals-json "$RUNNER_TEMP/jvm-totals.json"
+      - name: Gate coverage at the recorded best
+        if: always() && steps.report.outputs.report != ''
+        # The floor only rises. A run below it by more than the measurement's own noise fails,
+        # and the noise is read from two points that measured the same source rather than picked.
+        run: |
+          python3 ci/coverage_ratchet.py --totals "$RUNNER_TEMP/jvm-totals.json" \
+            --history coverage-history.json --slice jvm --marker coverage-ratchet-jvm.ok
+      # The gate above no longer fails on its own, so nothing else would notice a step that was
+      # skipped or that never ran. The marker is written only by a passing ratchet (tangkai's
+      # shape, copied): a gate that did not run must not look green.
+      - name: The ratchet actually ran
+        if: always()
+        run: |
+          test -f coverage-ratchet-jvm.ok || {
+            echo "the coverage ratchet did not run or did not pass, so this job is red"; exit 1; }
       - name: Coverage by class
         if: always() && steps.report.outputs.report != ''
         run: |
@@ -244,7 +265,8 @@ jobs:
         run: |
           test -f app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml || { echo "no jacoco report found, so nothing was recorded"; exit 0; }
           mkdir -p coverage-point
-          python3 tools/coverage_point.py --jacoco app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml --history coverage-point/point.json
+          python3 tools/coverage_point.py --jacoco app/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml --history coverage-point/point.json \
+            --slice jvm --source-path app
       - name: Upload this run's point for the recorder
         if: always() && github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4

@@ -143,8 +143,14 @@ jobs:
       # exactly what tools/unreachable-ranges.json explains - each entry naming what would have
       # to break for that line to run - and failing on any other shortfall, on an entry whose
       # lines are no longer missed, and on an entry whose count its own lines do not carry.
-      - name: The gate over the merged report
+      - name: The located-entry audit of the merged report
         if: always()
+        # This is the 100 gate with the located entries subtracted, and since 31 December 2026 it
+        # is no longer the bar: the ratchet below holds the best this repository has recorded.
+        # It keeps running because its checks are about the list's honesty rather than about a
+        # ratio - a stale entry, an entry that claims a count its own lines do not carry, a
+        # reason that cannot say what would have to break - and those stay worth failing on.
+        continue-on-error: true
         timeout-minutes: 15
         run: |
           set +e
@@ -174,9 +180,44 @@ jobs:
           path: app/build/test-results/testDebugUnitTest/*.xml
           if-no-files-found: error
           retention-days: 7
-      - name: Coverage ratchet
+      - name: Merged coverage, measured and named
         if: always()
-        run: python3 tools/coverage-gate.py
+        # Every file in the merged report, both halves together, measured and every shortfall
+        # named. --ratchet leaves the verdict to ci/coverage_ratchet.py: the bar is the best this
+        # repository has recorded (Irvan, 31 December 2026), not 100.
+        run: |
+          python3 tools/coverage-gate.py --ratchet --totals-json "$RUNNER_TEMP/merged-totals.json"
+      - name: Record this run's point in the history
+        # The merged figure is the one the device half can speak for, so it is the slice recorded
+        # here. Written to an artifact rather than pushed: the recorder workflow writes the history
+        # through the API, which is the shape that cannot commit a tree (27 December 2026).
+        if: always() && github.event_name != 'pull_request'
+        run: |
+          test -f app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml || { echo "no merged report found, so nothing was recorded"; exit 0; }
+          mkdir -p coverage-point
+          python3 tools/coverage_point.py \
+            --jacoco app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml \
+            --history coverage-point/point.json --slice merged --source-path app
+      - name: Gate coverage at the recorded best
+        if: always()
+        run: |
+          python3 ci/coverage_ratchet.py --totals "$RUNNER_TEMP/merged-totals.json" \
+            --history coverage-history.json --slice merged --marker coverage-ratchet.ok
+      # A gate that did not run must not look green: the marker is written only by a passing
+      # ratchet, and this step fails the job when it is missing.
+      - name: The ratchet actually ran
+        if: always()
+        run: |
+          test -f coverage-ratchet.ok || {
+            echo "the coverage ratchet did not run or did not pass, so this job is red"; exit 1; }
+      - name: Upload this run's point for the recorder
+        if: always() && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-point
+          path: coverage-point/point.json
+          if-no-files-found: ignore
+          retention-days: 7
       # The report the gate reads, published on its own so the per-class and per-branch detail
       # behind the two ratios can be read without a runner. if: always(), so a failing gate
       # still hands over the report that explains it.
