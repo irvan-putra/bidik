@@ -195,8 +195,11 @@ jobs:
         run: |
           test -f app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml || { echo "no merged report found, so nothing was recorded"; exit 0; }
           mkdir -p coverage-point
-          python3 tools/coverage_point.py \
-            --jacoco app/build/reports/jacoco/mergedCoverageReport/mergedCoverageReport.xml \
+          # --totals-from, not --jacoco: the point is built from the figures the ratchet judges,
+          # which is what carries the scope with it. A point recorded from the raw report carries
+          # the default scope, and a floor in one scope against a verdict in another is refused -
+          # which would leave this slice recording a baseline on every run and never comparing.
+          python3 tools/coverage_point.py --totals-from "$RUNNER_TEMP/merged-totals.json" \
             --history coverage-point/point.json --slice merged --source-path app
       - name: Gate coverage at the recorded best
         if: always()
