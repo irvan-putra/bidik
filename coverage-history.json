@@ -3365,7 +3365,7 @@
       "slices": [
         {
           "slice": "jvm",
-          "scope": "coverage-gate",
+          "scope": "jvm",
           "source": "268327b2556f5d329439f3270c6adea9a21e1fae",
           "statements": 77.12,
           "branches": 66.96,
