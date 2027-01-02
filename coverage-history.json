@@ -3826,6 +3826,29 @@
           }
         }
       ]
+    },
+    {
+      "run_id": "53227381793",
+      "run_at": "2027-01-02T01:34:58Z",
+      "commit": "8c36a92be47eb8798668338a059e7b13ede43625",
+      "tree": "253eb333b48cb6ab1632ded6d432d5eaef0be404",
+      "slices": [
+        {
+          "slice": "jvm",
+          "scope": "jvm",
+          "source": "268327b2556f5d329439f3270c6adea9a21e1fae",
+          "statements": 100.0,
+          "branches": 100.0,
+          "functions": 100.0,
+          "lines": 100.0,
+          "counts": {
+            "statements": [30231, 30231],
+            "branches": [2025, 2025],
+            "functions": [1006, 1006],
+            "lines": [5148, 5148]
+          }
+        }
+      ]
     }
   ]
 }
